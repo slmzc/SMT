@@ -7,6 +7,11 @@ Repo baseline: **SMIA v0.4.2** + unreleased M5a/M5b (SMIA numbering). Stack: Nex
 > `ROADMAP.md`, `CHANGELOG.md`, code comments, `docs/*` use **SMIA v1.0** numbers (M0–M14).
 > This file uses **SMR 2.0** numbers (M0–M18), written `SMR-Mx`.
 
+## Status after v0.7.1 (M17/M18 partial, 2026-12-01)
+- Added `backtest.ts` harness + tests (look-ahead-safe) and `docs/runbook.md`, `docs/backup-restore.md`. M17 and M18 stay **partial** (see tracker gaps).
+- Verification limits of that session: no network, so `npm ci` was impossible; the new files were checked with strict tsc and an esbuild/assert shim only. **Run `npm ci && npm run ci` first.**
+- Remaining partial: M1, M4, M5, M9, M10, M11, M14, M15 (plus the M17/M18 gaps). Next free migration: 0021.
+
 ## Status after v0.7.0 (SMR-M7: score v2 hardening + qualification lifecycle, 2026-12-01)
 - **Done:** configurable score-2 (`SMR_SCORE_V2_CONFIG`, weights sum to 100, validated), single-win guard (>50% of profit from one position blocks Elite, >75% also blocks Qualified), spec lifecycle (Discovered, Investigating, Emerging, Qualified, Elite, Watch, Rejected, Excluded) with one-rung moves, hysteresis, confidence minimums and evidence-gate demotion; manual override needs a user actor + note (>= 10 chars), pins the state, and is append-only in history. Migration **0020** (`wallet_lifecycle`, `wallet_lifecycle_history`). Wallet page has the lifecycle panel; manual and scheduled re-evaluation share `reevaluateWallet`.
 - **Owner decisions taken (change them deliberately, never silently):** (1) weights = the spec set 25/20/15/10/10/10/5/5, which is what `score-v2.ts` already used; `score-1` in `scoring-config.ts` is untouched. (2) lifecycle states = the spec's eight; the candidate-queue statuses (new/queued/investigating/qualified/rejected/archived) and `wallets.status` remain separate flags and are NOT synchronised with the lifecycle state yet.

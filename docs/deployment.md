@@ -20,3 +20,6 @@ Redeploy the previous build from the host. Migrations are forward-only: write a 
 
 ## Note on hosting
 GitHub Pages alone cannot run SMIA (needs server code, secrets, DB, queues). Use GitHub for source/CI only.
+
+## Operations
+See `runbook.md` (scheduled endpoints, budgets, troubleshooting) and `backup-restore.md` (migrations, backups, restore).

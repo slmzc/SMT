@@ -53,3 +53,4 @@ export * from "./score-v2";
 export * from "./early-buyers";
 export * from "./memory-early-buyers";
 export * from "./wallet-lifecycle";
+export * from "./backtest";

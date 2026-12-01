@@ -35,8 +35,8 @@ export const SMR_MILESTONES: readonly SmrMilestone[] = [
   { id: "M14", title: "Scheduler, resumability & budgets", status: "partial", href: "/radar/settings", gap: "Discovery runs are scheduled and budget-capped; there is no general job table covering every pipeline." },
   { id: "M15", title: "Radar dashboard & investigation UX", status: "partial", href: "/", gap: "Overview dashboard added; Early Entry / Emerging / Elite views, saved filters and Live Activity view are not built." },
   { id: "M16", title: "Alerts & Telegram", status: "planned", href: null, gap: null },
-  { id: "M17", title: "Backtesting, data quality & security", status: "partial", href: null, gap: "Secret scan, access password and deny-by-default RLS exist; no backtest harness." },
-  { id: "M18", title: "Deployment & handover", status: "partial", href: null, gap: "Deployment guide exists; worker, runbook and backup/restore guide are missing." },
+  { id: "M17", title: "Backtesting, data quality & security", status: "partial", href: null, gap: "Secret scan, access password, deny-by-default RLS and a look-ahead-safe backtest harness (precision, coverage, stability, data-quality metrics; pure functions in backtest.ts) exist. Not built: harness wiring to stored wallet data/UI, token-signal horizon evaluation and a formal issues/remediation list." },
+  { id: "M18", title: "Deployment & handover", status: "partial", href: null, gap: "Deployment guide, operator runbook and backup/restore guide exist. The worker is scheduled HTTP endpoints (no persistent process); no scheduler config is shipped and restore has not been rehearsed." },
 ];
 
 export function summarizeSmr(list: readonly SmrMilestone[] = SMR_MILESTONES) {

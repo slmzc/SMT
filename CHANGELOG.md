@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.7.1] - 2026-12-01
+
+### SMR-M17 / SMR-M18 partial progress (docs + pure harness; milestones remain "partial")
+
+- **M17:** `packages/shared/src/backtest.ts` — reproducible backtest harness: `runWalletBacktest` (scorer only receives observations with `ts <= asOf`; outcomes judged in `(asOf, asOf + horizon]`), precision, coverage, `qualificationStability`, `dataQuality` (duplicates, missing wallet, bad timestamps), `assertNoLookAhead`, `formatBacktestReport` (always prints caveats: survivorship, caller-supplied ground truth, small samples). Tests in `tests/backtest.test.ts`. Not wired to stored data or a UI; score weights untouched.
+- **M18:** `docs/runbook.md` (scheduled endpoints as the worker, secrets, operator tasks, troubleshooting, rollback, smoke test) and `docs/backup-restore.md` (migrations, backups, restore, retention). `docs/deployment.md` links to both.
+- Tracker gaps for M17/M18 updated. No database migration. Not run here: full `npm run ci` (dependencies could not be installed offline); the new module was checked with strict `tsc` and its tests executed through an esbuild/assert shim — run `npm ci && npm run ci` before deploying.
+
 ## [0.7.0] - 2026-12-01
 
 ### SMR-M7: Smart Money score v2 hardening & qualification lifecycle
