@@ -1,0 +1,544 @@
+import { PGlite } from "@electric-sql/pglite";
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { beforeAll, describe, expect, it } from "vitest";
+import { CANDIDATE_STATUSES, canTransition } from "../src";
+
+const dir = join(__dirname, "../../../supabase/migrations");
+const A = "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM";
+let db: PGlite;
+
+async function ingest(source: string, dedupe: string, seen: string, address = A, chain = "solana") {
+  const r = await db.query<{ out_wallet_id: string; out_wallet_created: boolean; out_event_added: boolean; out_status: string }>(
+    "select * from ingest_discovery($1,$2,$3,$4,$5,$6::timestamptz)",
+    [chain, address, source, "reason", dedupe, seen],
+  );
+  return r.rows[0]!;
+}
+
+beforeAll(async () => {
+  db = new PGlite();
+  // Stub Supabase roles so the RLS migration can be applied verbatim.
+  await db.exec("create role anon; create role authenticated; create role service_role;");
+  for (const f of readdirSync(dir).filter((x) => x.endsWith(".sql")).sort()) {
+    await db.exec(readFileSync(join(dir, f), "utf8"));
+  }
+});
+
+describe("SQL migrations", () => {
+  it("apply cleanly and create the M1 tables", async () => {
+    const r = await db.query<{ table_name: string }>("select table_name from information_schema.tables where table_schema='public'");
+    const names = r.rows.map((x) => x.table_name);
+    for (const t of ["wallets", "wallet_tags", "wallet_scores", "wallet_metrics_snapshots", "discovery_events", "user_notes", "audit_log", "known_entities", "wallet_overview"]) {
+      expect(names).toContain(t);
+    }
+  });
+
+  it("ingest_discovery dedupes wallets, merges provenance and is idempotent", async () => {
+    const r1 = await ingest("src-a", "k1", "2026-11-10T00:00:00Z");
+    const r2 = await ingest("src-b", "k1", "2026-11-05T00:00:00Z");
+    const r3 = await ingest("src-b", "k1", "2026-11-05T00:00:00Z"); // repeat
+    expect(r1.out_wallet_created).toBe(true);
+    expect(r2.out_wallet_created).toBe(false);
+    expect(r2.out_wallet_id).toBe(r1.out_wallet_id);
+    expect([r1.out_event_added, r2.out_event_added, r3.out_event_added]).toEqual([true, true, false]);
+    const w = await db.query<{ n: number; first_seen_at: Date }>("select count(*)::int n, min(first_seen_at) first_seen_at from wallets");
+    expect(w.rows[0]!.n).toBe(1);
+    expect(w.rows[0]!.first_seen_at.toISOString()).toBe("2026-11-05T00:00:00.000Z");
+    const e = await db.query<{ n: number }>("select count(*)::int n from discovery_events");
+    expect(e.rows[0]!.n).toBe(2);
+  });
+
+  it("never reactivates archived/excluded wallets on ingestion", async () => {
+    const other = "DYw8jCTfwHNRJhhmFcbXvVDTqWMEVFBX6ZKUmG5CNSKK";
+    const id = (await ingest("src-a", "k9", "2026-11-11T00:00:00Z", other)).out_wallet_id;
+    await db.query("update wallets set status='excluded' where id=$1", [id]);
+    const again = await ingest("manual", "k10", "2026-11-12T00:00:00Z", other);
+    expect(again.out_status).toBe("excluded");
+  });
+
+  it("enforces lower-case EVM addresses and chain context", async () => {
+    await expect(
+      db.query("insert into wallets (chain,address,first_seen_at,last_seen_at) values ('base',$1,now(),now())", ["0xABCDEF0123456789abcdef0123456789ABCDEF01"]),
+    ).rejects.toThrow();
+    const evm = "0xabcdef0123456789abcdef0123456789abcdef01";
+    const a = await ingest("s", "k", "2026-11-10T00:00:00Z", evm, "base");
+    const b = await ingest("s", "k", "2026-11-10T00:00:00Z", evm, "ethereum");
+    expect(a.out_wallet_id).not.toBe(b.out_wallet_id);
+  });
+
+  it("wallet_overview exposes latest score separately from confidence and risk", async () => {
+    const id = (await ingest("src-a", "k1", "2026-11-10T00:00:00Z")).out_wallet_id;
+    await db.query("insert into wallet_scores (wallet_id,score_version,score,confidence,risk,calculated_at) values ($1,'v1',50,0.4,30,'2026-11-01'),($1,'v2',70,0.8,20,'2026-11-10')", [id]);
+    await db.query("insert into wallet_tags (wallet_id,tag) values ($1,'alpha')", [id]);
+    const r = await db.query<{ latest_score: string; latest_confidence: string; latest_risk: string; latest_score_version: string; tags: string[]; discovery_count: number }>(
+      "select * from wallet_overview where id=$1",
+      [id],
+    );
+    expect(r.rows[0]).toMatchObject({ latest_score_version: "v2", tags: ["alpha"], discovery_count: 2 });
+    expect(Number(r.rows[0]!.latest_score)).toBe(70);
+    expect(Number(r.rows[0]!.latest_confidence)).toBe(0.8);
+    expect(Number(r.rows[0]!.latest_risk)).toBe(20);
+  });
+
+  it("wallet_trades enforces uniqueness, positive amounts and valid enums", async () => {
+    const id = (await ingest("src-a", "k1", "2026-11-10T00:00:00Z")).out_wallet_id;
+    const ins = (sig: string, amt: number, kind = "SOL", side = "buy") =>
+      db.query(
+        "insert into wallet_trades (wallet_id,signature,block_time,side,token_mint,token_amount,quote_mint,quote_amount,quote_kind) values ($1,$2,now(),$3,'M',$4,'Q',1,$5)",
+        [id, sig, side, amt, kind],
+      );
+    await ins("sigX", 5);
+    await expect(ins("sigX", 5)).rejects.toThrow(); // duplicate
+    await expect(ins("sigY", 0)).rejects.toThrow(); // non-positive
+    await expect(ins("sigZ", 1, "BTC")).rejects.toThrow(); // bad quote kind
+    await expect(ins("sigW", 1, "SOL", "hold")).rejects.toThrow(); // bad side
+    await ins("sigX", 5, "SOL", "sell"); // same signature, other side is allowed
+  });
+
+  it("rejects out-of-range scores", async () => {
+    const id = (await ingest("src-a", "k1", "2026-11-10T00:00:00Z")).out_wallet_id;
+    await expect(db.query("insert into wallet_scores (wallet_id,score_version,score,confidence,risk) values ($1,'v',101,0.5,1)", [id])).rejects.toThrow();
+    await expect(db.query("insert into wallet_scores (wallet_id,score_version,score,confidence,risk) values ($1,'v',50,1.5,1)", [id])).rejects.toThrow();
+  });
+});
+
+describe("SQL migration 0004 (M3 relationships)", () => {
+  const A1 = "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM";
+  const B1 = "DYw8jCTfwHNRJhhmFcbXvVDTqWMEVFBX6ZKUmG5CNSKK";
+  const rel = async (type = "transfer", from = A1, to = B1, count = 1) =>
+    (await db.query<{ id: string }>(
+      "insert into wallet_relationships (chain, from_address, to_address, rel_type, directed, first_seen, last_seen, evidence_count, distinct_days, confidence, basis) values ('solana',$1,$2,$3,true,now(),now(),$4,1,0.3,'observed') returning id",
+      [from, to, type, count],
+    )).rows[0]!.id;
+
+  it("creates the M3 tables", async () => {
+    const r = await db.query<{ table_name: string }>("select table_name from information_schema.tables where table_schema='public'");
+    const names = r.rows.map((x) => x.table_name);
+    for (const t of ["wallet_relationships", "relationship_evidence", "trace_runs", "provider_usage"]) expect(names).toContain(t);
+  });
+
+  it("keeps one edge per (chain, from, to, type)", async () => {
+    await rel("transfer");
+    await expect(rel("transfer")).rejects.toThrow();
+    await expect(rel("funding")).resolves.toBeTruthy(); // different type is a different edge
+  });
+
+  it("rejects edges with zero evidence, self-edges and out-of-range confidence", async () => {
+    await expect(rel("transfer", B1, A1, 0)).rejects.toThrow();
+    await expect(rel("transfer", A1, A1)).rejects.toThrow();
+    await expect(db.query("update wallet_relationships set confidence = 1.5")).rejects.toThrow();
+  });
+
+  it("evidence is idempotent per (edge, signature, asset, direction, note) and cascades on delete", async () => {
+    const id = await rel("shared_token", A1, B1);
+    const ins = () => db.query("insert into relationship_evidence (relationship_id, signature, block_time, asset, amount, direction, note) values ($1,'sig1',now(),'MintX',5,'from_leg','MintX')", [id]);
+    await ins();
+    await expect(ins()).rejects.toThrow();
+    await expect(db.query("insert into relationship_evidence (relationship_id, signature, block_time, asset, amount, direction) values ($1,'sig2',now(),'SOL',1,'sideways')", [id])).rejects.toThrow();
+    await db.query("delete from wallet_relationships where id=$1", [id]);
+    const left = await db.query<{ n: number }>("select count(*)::int n from relationship_evidence where relationship_id=$1", [id]);
+    expect(left.rows[0]!.n).toBe(0);
+  });
+
+  it("add_provider_usage increments atomically per provider and day", async () => {
+    const one = await db.query<{ add_provider_usage: number }>("select add_provider_usage('helius','2026-11-29',3)");
+    const two = await db.query<{ add_provider_usage: number }>("select add_provider_usage('helius','2026-11-29',4)");
+    const other = await db.query<{ add_provider_usage: number }>("select add_provider_usage('helius','2026-11-30',1)");
+    expect([one.rows[0]!.add_provider_usage, two.rows[0]!.add_provider_usage, other.rows[0]!.add_provider_usage]).toEqual([3, 7, 1]);
+    const neg = await db.query<{ add_provider_usage: number }>("select add_provider_usage('helius','2026-11-29',-50)");
+    expect(neg.rows[0]!.add_provider_usage).toBe(7); // negative values never reduce usage
+  });
+
+  it("trace_runs only accepts known statuses and is tied to a wallet", async () => {
+    const w = (await ingest("src-trace", "k-trace", "2026-11-12T00:00:00Z", "5ZWj7a1f8tWkjBESHKgrLmXshuXxqeY9SYcfbshpAqPG")).out_wallet_id;
+    const q = (status: string) =>
+      db.query("insert into trace_runs (wallet_id, chain, root_address, started_at, finished_at, status) values ($1,'solana','x',now(),now(),$2)", [w, status]);
+    await expect(q("complete")).resolves.toBeTruthy();
+    await expect(q("weird")).rejects.toThrow();
+  });
+});
+
+describe("SQL migration 0005 (M4.1 discovery core)", () => {
+  const W = "6bTmXn3c2vQ5oE8yLr4uHq9sAj7dKf1wZp2GxCiN8VtM";
+  const walletId = async (addr = W) => (await ingest("src-m4", `k-${addr}`, "2026-11-20T00:00:00Z", addr)).out_wallet_id;
+  const newCandidate = async (wid: string, code = "seed_list") =>
+    (await db.query<{ out_candidate_id: string; out_created: boolean }>(
+      "select * from create_candidate($1,$2,'reason',10,'prio-1','{}'::jsonb,'user','2026-11-20T00:00:00Z')",
+      [wid, code],
+    )).rows[0]!;
+  const transition = (id: string, to: string, code: string | null = null, actor = "system:test", expected: string | null = null) =>
+    db.query("select * from transition_candidate($1,$2,$3,$4,$5,$6)", [id, to, code, null, actor, expected]);
+
+  it("creates the M4.1 tables and keeps wallet_overview working with candidate_status appended", async () => {
+    const r = await db.query<{ table_name: string }>("select table_name from information_schema.tables where table_schema='public'");
+    const names = r.rows.map((x) => x.table_name);
+    for (const t of ["discovery_candidates", "candidate_status_history", "discovery_rejections", "discovery_targets"]) expect(names).toContain(t);
+    const cols = await db.query<{ column_name: string }>("select column_name from information_schema.columns where table_name='wallet_overview' order by ordinal_position");
+    const list = cols.rows.map((c) => c.column_name);
+    expect(list[list.length - 1]).toBe("candidate_status");
+    expect(list).toContain("latest_scored_at"); // M1 columns still there, in their old positions
+    expect(list.indexOf("tags")).toBeLessThan(list.indexOf("latest_score_id"));
+  });
+
+  it("D1: create_candidate is idempotent per wallet and writes the creation history row once", async () => {
+    const wid = await walletId();
+    const a = await newCandidate(wid);
+    const b = await newCandidate(wid, "top_trader");
+    expect([a.out_created, b.out_created]).toEqual([true, false]);
+    expect(b.out_candidate_id).toBe(a.out_candidate_id);
+    const n = await db.query<{ n: number }>("select count(*)::int n from discovery_candidates where wallet_id=$1", [wid]);
+    expect(n.rows[0]!.n).toBe(1);
+    const h = await db.query<{ from_status: string | null; to_status: string }>("select from_status, to_status from candidate_status_history where candidate_id=$1", [a.out_candidate_id]);
+    expect(h.rows).toEqual([{ from_status: null, to_status: "new" }]);
+    await expect(db.query("insert into discovery_candidates (wallet_id) values ($1)", [wid])).rejects.toThrow(); // DB unique
+  });
+
+  it("wallet_overview exposes the candidate status of a wallet (null when it has none)", async () => {
+    const wid = await walletId("7cUnYo4d3wR6pF9zMs5vIr0tBk8eLg2xAq3HyDjO9WuN");
+    const before = await db.query<{ candidate_status: string | null }>("select candidate_status from wallet_overview where id=$1", [wid]);
+    expect(before.rows[0]!.candidate_status).toBeNull();
+    const c = await newCandidate(wid);
+    await transition(c.out_candidate_id, "queued");
+    const after = await db.query<{ candidate_status: string | null }>("select candidate_status from wallet_overview where id=$1", [wid]);
+    expect(after.rows[0]!.candidate_status).toBe("queued");
+  });
+
+  it("D8 filter shape: candidate_status is null for wallets without a candidate and 'rejected' after rejection", async () => {
+    const withC = await walletId("2aTmXn3c2vQ5oE8yLr4uHq9sAj7dKf1wZp2GxCiN8VtM");
+    const without = await walletId("9eWpAq6f5yT8rH1bOu7xKt2vDm0gNi4zCs5JaFlQ1YwP");
+    const c = await newCandidate(withC);
+    await transition(c.out_candidate_id, "rejected", "manual");
+    const hidden = await db.query<{ id: string }>("select id from wallet_overview where id = any($1) and candidate_status is distinct from 'rejected'", [[withC, without]]);
+    expect(hidden.rows.map((r) => r.id)).toEqual([without]);
+    const only = await db.query<{ id: string }>("select id from wallet_overview where id = any($1) and candidate_status = 'rejected'", [[withC, without]]);
+    expect(only.rows.map((r) => r.id)).toEqual([withC]);
+    const none = await db.query<{ id: string }>("select id from wallet_overview where id = any($1) and candidate_status is null", [[withC, without]]);
+    expect(none.rows.map((r) => r.id)).toEqual([without]);
+  });
+
+  it("candidate_transition_allowed matches canTransition for all 36 pairs", async () => {
+    for (const from of CANDIDATE_STATUSES) {
+      for (const to of CANDIDATE_STATUSES) {
+        const r = await db.query<{ ok: boolean }>("select candidate_transition_allowed($1,$2) as ok", [from, to]);
+        expect([from, to, r.rows[0]!.ok]).toEqual([from, to, canTransition(from, to)]);
+      }
+    }
+  });
+
+  it("transition_candidate updates the row, writes one history row and rejects disallowed moves", async () => {
+    const wid = await walletId("8dVoZp5e4xS7qG0aNt6wJs1uCl9fMh3yBr4IzEkP0XvO");
+    const c = (await newCandidate(wid)).out_candidate_id;
+    await transition(c, "queued");
+    await expect(transition(c, "qualified")).rejects.toThrow(/invalid_transition/);
+    await expect(transition(c, "rejected")).rejects.toThrow(/reason_code_required/);
+    await expect(transition(c, "investigating", null, "system:test", "new")).rejects.toThrow(/status_conflict/);
+    await expect(transition("00000000-0000-0000-0000-000000000000", "queued")).rejects.toThrow(/candidate_not_found/);
+    await transition(c, "rejected", "retry_exhausted");
+    const row = await db.query<{ status: string; reason_code: string }>("select status, reason_code from discovery_candidates where id=$1", [c]);
+    expect(row.rows[0]).toEqual({ status: "rejected", reason_code: "retry_exhausted" });
+    const h = await db.query<{ from_status: string | null; to_status: string }>("select from_status, to_status from candidate_status_history where candidate_id=$1 order by id", [c]);
+    expect(h.rows.map((x) => `${x.from_status}>${x.to_status}`)).toEqual(["null>new", "new>queued", "queued>rejected"]);
+  });
+
+  it("a rejected row without a reason code is blocked by the table constraint itself", async () => {
+    const wid = await walletId("9eWpAq6f5yT8rH1bOu7xKt2vDm0gNi4zCs5JaFlQ1YwP");
+    const c = (await newCandidate(wid)).out_candidate_id;
+    await expect(db.query("update discovery_candidates set status='rejected', reason_code=null where id=$1", [c])).rejects.toThrow();
+    await expect(db.query("update discovery_candidates set status='bogus' where id=$1", [c])).rejects.toThrow();
+    await expect(db.query("update discovery_candidates set priority=101 where id=$1", [c])).rejects.toThrow();
+    await expect(db.query("update discovery_candidates set attempts=-1 where id=$1", [c])).rejects.toThrow();
+  });
+
+  it("deleting a wallet cascades to its candidate and history; unknown wallet is refused", async () => {
+    const wid = await walletId("AfXqBr7g6zU9sI2cPv8yLu3wEn1hOj5aDt6KbGmR2ZxQ");
+    const c = (await newCandidate(wid)).out_candidate_id;
+    await db.query("delete from wallets where id=$1", [wid]);
+    const left = await db.query<{ n: number }>("select (select count(*) from discovery_candidates where id=$1)::int + (select count(*) from candidate_status_history where candidate_id=$1)::int n", [c]);
+    expect(left.rows[0]!.n).toBe(0);
+    await expect(newCandidate("00000000-0000-0000-0000-000000000000")).rejects.toThrow();
+  });
+
+  it("discovery_rejections stores pre-wallet rejections; discovery_targets is unique per (chain, mint)", async () => {
+    await db.query("insert into discovery_rejections (chain, raw_address, source, reason_code, reason, seen_at) values ('solana','junk','seed:x','invalid_address','bad',now())");
+    await expect(db.query("insert into discovery_rejections (chain, raw_address, source, reason_code, seen_at) values ('solana',$1,'seed:x','invalid_address',now())", ["x".repeat(201)])).rejects.toThrow();
+    await expect(db.query("insert into discovery_rejections (chain, raw_address, source, reason_code, seen_at) values ('dogecoin','a','s','c',now())")).rejects.toThrow();
+    const MINT = "So11111111111111111111111111111111111111112";
+    await db.query("insert into discovery_targets (chain, mint) values ('solana',$1)", [MINT]);
+    await expect(db.query("insert into discovery_targets (chain, mint) values ('solana',$1)", [MINT])).rejects.toThrow();
+    await expect(db.query("insert into discovery_targets (chain, mint) values ('solana','short')")).rejects.toThrow();
+  });
+
+  it("new tables are deny-by-default (RLS on, no anon/authenticated grants)", async () => {
+    const rls = await db.query<{ relname: string; relrowsecurity: boolean }>(
+      "select relname, relrowsecurity from pg_class where relname in ('discovery_candidates','candidate_status_history','discovery_rejections','discovery_targets')",
+    );
+    expect(rls.rows).toHaveLength(4);
+    for (const r of rls.rows) expect(r.relrowsecurity).toBe(true);
+  });
+
+  it("M4.6: claim_candidates claims highest priority first and release_expired_leases returns stale investigating rows", async () => {
+    const wLow = await walletId("BfYrCs8h7aV0tJ3dQw9zMv4xFo2iPk6bEu7LcHnS3AyR");
+    const wHigh = await walletId("CgZsDt9i8bW1uK4eRx0aNw5yGp3jQl7cFv8MdIoT4BzS");
+    const cLow = (await newCandidate(wLow)).out_candidate_id;
+    const cHigh = (await newCandidate(wHigh)).out_candidate_id;
+    await db.query("update discovery_candidates set priority=10 where id=$1", [cLow]);
+    await db.query("update discovery_candidates set priority=90 where id=$1", [cHigh]);
+    await transition(cLow, "queued");
+    await transition(cHigh, "queued");
+
+    const t0 = "2026-11-29T12:00:00Z";
+    const claimed = await db.query<{ id: string; status: string; attempts: number }>(
+      "select id, status, attempts from claim_candidates(1, 600, $1::timestamptz)",
+      [t0],
+    );
+    expect(claimed.rows).toHaveLength(1);
+    expect(claimed.rows[0]!.id).toBe(cHigh);
+    expect(claimed.rows[0]!.status).toBe("investigating");
+    expect(claimed.rows[0]!.attempts).toBe(1);
+
+    // Not expired yet at +5m
+    const rel0 = await db.query<{ release_expired_leases: number }>("select release_expired_leases($1::timestamptz)", ["2026-11-29T12:05:00Z"]);
+    expect(rel0.rows[0]!.release_expired_leases).toBe(0);
+
+    // Expired at +11m
+    const rel1 = await db.query<{ release_expired_leases: number }>("select release_expired_leases($1::timestamptz)", ["2026-11-29T12:11:00Z"]);
+    expect(rel1.rows[0]!.release_expired_leases).toBe(1);
+  });
+});
+
+describe("SQL migration 0009 (M4 fixes)", () => {
+  const walletId = async (addr: string) => (await ingest("src-m4", `k-${addr}`, "2026-11-20T00:00:00Z", addr)).out_wallet_id;
+  const newCandidate = async (wid: string) =>
+    (await db.query<{ out_candidate_id: string }>("select * from create_candidate($1,'seed_list','reason',10,'prio-1','{}'::jsonb,'user','2026-11-20T00:00:00Z')", [wid])).rows[0]!;
+  const transition = (id: string, to: string) => db.query("select * from transition_candidate($1,$2,null,null,'system:test',null)", [id, to]);
+  it("defer_candidate is atomic: queued + backoff + attempt refund in one call, so it is not claimable before its backoff", async () => {
+    const w = await walletId("DhAtEu0j9cX2vL5fSy1bOx6zHq4kRm8dGw9NeJpU5CaT");
+    const c = (await newCandidate(w)).out_candidate_id;
+    await transition(c, "queued");
+    await db.query("update discovery_candidates set priority=100 where id=$1", [c]); // earlier tests leave other queued rows
+    await db.query("select * from claim_candidates(1, 600, $1::timestamptz)", ["2026-11-29T12:00:00Z"]);
+    const r = await db.query<{ status: string; attempts: number; next_attempt_at: Date; lease_until: Date | null }>(
+      "select status, attempts, next_attempt_at, lease_until from defer_candidate($1, $2::timestamptz, 'budget', true, 'worker', $3::timestamptz)",
+      [c, "2026-11-30T00:00:00Z", "2026-11-29T12:01:00Z"],
+    );
+    expect(r.rows[0]).toMatchObject({ status: "queued", attempts: 0, lease_until: null });
+    expect(r.rows[0]!.next_attempt_at.toISOString()).toBe("2026-11-30T00:00:00.000Z");
+    const early = await db.query("select id from claim_candidates(5, 600, $1::timestamptz)", ["2026-11-29T13:00:00Z"]);
+    expect(early.rows.map((x: any) => x.id)).not.toContain(c); // eslint-disable-line @typescript-eslint/no-explicit-any
+    const late = await db.query("select id from claim_candidates(5, 600, $1::timestamptz)", ["2026-11-30T00:00:01Z"]);
+    expect(late.rows.map((x: any) => x.id)).toContain(c); // eslint-disable-line @typescript-eslint/no-explicit-any
+  });
+
+  it("defer_candidate refuses a candidate that is not investigating (status_conflict)", async () => {
+    const w = await walletId("EiBuFv1k0dY3wM6gTz2cPy7aIr5lSn9eHx0OfKqV6DbU");
+    const c = (await newCandidate(w)).out_candidate_id;
+    await expect(db.query("select * from defer_candidate($1, null, 'x', false, 'worker')", [c])).rejects.toThrow(/status_conflict/);
+  });
+
+  it("schedule_candidate_retry: backoff -> queued; null -> rejected with retry_exhausted", async () => {
+    const w = await walletId("FjCvGw2l1eZ4xN7hUa3dQz8bJs6mTo0fIy1PgLrW7EcV");
+    const c = (await newCandidate(w)).out_candidate_id;
+    await transition(c, "queued");
+    await db.query("update discovery_candidates set priority=100 where id=$1", [c]);
+    await db.query("select * from claim_candidates(1, 600, $1::timestamptz)", ["2026-11-29T12:00:00Z"]);
+    const a = await db.query<{ status: string; reason_code: string; next_attempt_at: Date }>(
+      "select status, reason_code, next_attempt_at from schedule_candidate_retry($1, $2::timestamptz, 'network', 'worker', $3::timestamptz)",
+      [c, "2026-11-29T12:05:00Z", "2026-11-29T12:00:30Z"],
+    );
+    expect(a.rows[0]).toMatchObject({ status: "queued", reason_code: "retry_scheduled" });
+    await db.query("update discovery_candidates set priority=100 where id=$1", [c]);
+    await db.query("select * from claim_candidates(1, 600, $1::timestamptz)", ["2026-11-29T12:06:00Z"]);
+    const b = await db.query<{ status: string; reason_code: string }>("select status, reason_code from schedule_candidate_retry($1, null, 'network', 'worker')", [c]);
+    expect(b.rows[0]).toEqual({ status: "rejected", reason_code: "retry_exhausted" });
+  });
+
+  it("queue functions are no longer executable by anon / authenticated", async () => {
+    const r = await db.query<{ fn: string; anon: boolean; auth: boolean; svc: boolean }>(
+      `select p.proname fn,
+              has_function_privilege('anon', p.oid, 'execute') anon,
+              has_function_privilege('authenticated', p.oid, 'execute') auth,
+              has_function_privilege('service_role', p.oid, 'execute') svc
+         from pg_proc p where p.proname in ('claim_candidates','release_expired_leases','defer_candidate','schedule_candidate_retry')`,
+    );
+    expect(r.rows).toHaveLength(4);
+    for (const x of r.rows) expect(x).toMatchObject({ anon: false, auth: false, svc: true });
+  });
+});
+
+describe("SQL migration 0010 (M4 hardening)", () => {
+  it("transition_candidate enforces the user-only moves in SQL (archived->new, qualified->investigating)", async () => {
+    const w = (await ingest("src-m4", "k-0010", "2026-11-20T00:00:00Z", "GkDwHx3m2fA5yO8iVb4eRa9cKt7nUp1gJz2QhMsX8FdW")).out_wallet_id;
+    const c = (await db.query<{ out_candidate_id: string }>("select * from create_candidate($1,'seed_list','r',10,'prio-1','{}'::jsonb,'user','2026-11-20T00:00:00Z')", [w])).rows[0]!.out_candidate_id;
+    const t = (to: string, actor: string, code: string | null = null) => db.query("select * from transition_candidate($1,$2,$3,null,$4,null)", [c, to, code, actor]);
+    await t("archived", "system:test");
+    await expect(t("new", "worker:x")).rejects.toThrow(/user_action_required/);
+    await expect(t("new", "user:radar")).resolves.toBeTruthy();
+  });
+
+  it("apply_discovery_settings_update changes settings and writes the audit rows in one call", async () => {
+    const r = await db.query<{ enabled: boolean; paused_at: Date | null; updated_by: string }>(
+      "select enabled, paused_at, updated_by from apply_discovery_settings_update('user:t', $1::jsonb, $2::jsonb, $3::timestamptz)",
+      [JSON.stringify({ enabled: true, paused_at: "2026-11-29T10:00:00Z", qualification: { minSwaps: 20 } }), JSON.stringify([{ action: "discovery.enabled", detail: { before: false, after: true } }, { action: "discovery.paused", detail: {} }]), "2026-11-29T10:00:00Z"],
+    );
+    expect(r.rows[0]).toMatchObject({ enabled: true, updated_by: "user:t" });
+    expect(r.rows[0]!.paused_at).not.toBeNull();
+    const a = await db.query<{ action: string }>("select action from audit_log where actor='user:t' order by id");
+    expect(a.rows.map((x) => x.action)).toEqual(["discovery.enabled", "discovery.paused"]);
+    const q = await db.query<{ qualification: { minSwaps: number } }>("select qualification from discovery_settings");
+    expect(q.rows[0]!.qualification).toEqual({ minSwaps: 20 });
+    // resume: explicit null clears the pause, untouched keys stay
+    const r2 = await db.query<{ enabled: boolean; paused_at: Date | null }>("select enabled, paused_at from apply_discovery_settings_update('user:t', $1::jsonb, '[]'::jsonb)", [JSON.stringify({ paused_at: null })]);
+    expect(r2.rows[0]).toEqual({ enabled: true, paused_at: null });
+    await db.query("update discovery_settings set enabled=false, qualification='{}'::jsonb"); // later describes expect the defaults
+  });
+
+  it("apply_discovery_source_update changes the source + audit together and rejects an unknown source", async () => {
+    await db.query("insert into discovery_sources (id,label) values ('early-buyers','Early buyers') on conflict do nothing");
+    const r = await db.query<{ enabled: boolean; config: { minIntervalMinutes: number } }>(
+      "select enabled, config from apply_discovery_source_update('user:t', 'early-buyers', $1::jsonb, $2::jsonb)",
+      [JSON.stringify({ enabled: false, config: { minIntervalMinutes: 720 } }), JSON.stringify([{ action: "discovery.source.enabled", detail: {} }, { action: "discovery.source.config", detail: {} }])],
+    );
+    expect(r.rows[0]).toMatchObject({ enabled: false, config: { minIntervalMinutes: 720 } });
+    const a = await db.query("select 1 from audit_log where entity_id='early-buyers' and actor='user:t'");
+    expect(a.rows).toHaveLength(2);
+    await expect(db.query("select * from apply_discovery_source_update('user:t','nope','{}'::jsonb,'[]'::jsonb)")).rejects.toThrow(/unknown_source/);
+  });
+
+  it("discovery_targets has holders_scanned_at and the new functions are service_role only", async () => {
+    const c = await db.query("select 1 from information_schema.columns where table_name='discovery_targets' and column_name='holders_scanned_at'");
+    expect(c.rows).toHaveLength(1);
+    const r = await db.query<{ anon: boolean; svc: boolean }>("select has_function_privilege('anon', p.oid, 'execute') anon, has_function_privilege('service_role', p.oid, 'execute') svc from pg_proc p where proname in ('apply_discovery_settings_update','apply_discovery_source_update')");
+    expect(r.rows).toHaveLength(2);
+    for (const x of r.rows) expect(x).toEqual({ anon: false, svc: true });
+  });
+});
+
+describe("SQL migration 0007 (M4.8 runs, budget, settings)", () => {
+  const T = "2026-11-30T10:00:00Z";
+  const start = (trigger = "manual", at = T, stale = 900) =>
+    db.query<{ id: string; status: string }>("select * from start_discovery_run($1,'t',$2::timestamptz,$3)", [trigger, at, stale]);
+
+  it("allows only one running run; a stale lock is closed as failed first", async () => {
+    await db.exec("delete from discovery_runs");
+    const a = await start();
+    expect(a.rows).toHaveLength(1);
+    expect((await start("tick", "2026-11-30T10:05:00Z")).rows).toHaveLength(0); // locked
+    await expect(db.query("insert into discovery_runs (trigger, actor) values ('tick','x')")).rejects.toThrow(); // unique index
+    const c = await start("tick", "2026-11-30T10:16:00Z"); // > 15 min later
+    expect(c.rows).toHaveLength(1);
+    const old = await db.query<{ status: string; errors: Array<{ code: string }> }>("select status, errors from discovery_runs where id=$1", [a.rows[0]!.id]);
+    expect(old.rows[0]!.status).toBe("failed");
+    expect(old.rows[0]!.errors[0]!.code).toBe("stale_lock");
+  });
+
+  it("validates trigger/status and requires finished_at exactly when not running", async () => {
+    await db.exec("update discovery_runs set status='complete', finished_at=now() where status='running'");
+    await expect(db.query("insert into discovery_runs (trigger, actor) values ('cron','x')")).rejects.toThrow();
+    await expect(db.query("insert into discovery_runs (trigger, actor, status) values ('tick','x','complete')")).rejects.toThrow(); // complete without finished_at
+  });
+
+  it("reserve_provider_usage grants at most the remaining budget and never goes negative; release never goes below zero", async () => {
+    const r = (calls: number, cap: number) => db.query<{ out_granted: number; out_used: number }>("select * from reserve_provider_usage('rsv-test','2026-11-30',$1,$2)", [calls, cap]);
+    expect((await r(7, 10)).rows[0]).toEqual({ out_granted: 7, out_used: 7 });
+    expect((await r(7, 10)).rows[0]).toEqual({ out_granted: 3, out_used: 10 });
+    expect((await r(5, 10)).rows[0]).toEqual({ out_granted: 0, out_used: 10 });
+    expect((await r(-4, 10)).rows[0]!.out_granted).toBe(0);
+    await db.query("select release_provider_usage('rsv-test','2026-11-30',4)");
+    expect((await r(9, 10)).rows[0]).toEqual({ out_granted: 4, out_used: 10 });
+    const rel = await db.query<{ release_provider_usage: number }>("select release_provider_usage('rsv-test','2026-11-30',999)");
+    expect(rel.rows[0]!.release_provider_usage).toBe(0);
+  });
+
+  it("discovery_settings is a singleton, automation is OFF by default and paused_at is empty", async () => {
+    const s = await db.query<{ enabled: boolean; paused_at: string | null }>("select enabled, paused_at from discovery_settings");
+    expect(s.rows).toEqual([{ enabled: false, paused_at: null }]);
+    await expect(db.query("insert into discovery_settings (id) values (false)")).rejects.toThrow();
+    await expect(db.query("insert into discovery_settings (id) values (true)")).rejects.toThrow();
+  });
+});
+
+describe("SQL migration 0008 (M4.9i qualification rules)", () => {
+  it("adds a jsonb object column defaulting to {} on the settings singleton", async () => {
+    const r = await db.query<{ qualification: unknown }>("select qualification from discovery_settings where id");
+    expect(r.rows[0]!.qualification).toEqual({});
+    await db.exec("update discovery_settings set qualification = '{\"minSwaps\":5}'::jsonb");
+    await expect(db.exec("update discovery_settings set qualification = '[1]'::jsonb")).rejects.toThrow();
+    await db.exec("update discovery_settings set qualification = '{}'::jsonb");
+  });
+});
+
+describe("0018 token qualification overrides", () => {
+  it("requires a note of at least 10 characters and a pass/fail status", async () => {
+    const t = await db.query<{ id: string }>("insert into tokens (chain, address, source) values ('solana','OverrideProbeMint111111111111111111111111111','test') returning id");
+    const id = t.rows[0]!.id;
+    await expect(db.query("insert into token_qualification_overrides (token_id,status,note) values ($1,'pass','short')", [id])).rejects.toThrow();
+    await expect(db.query("insert into token_qualification_overrides (token_id,status,note) values ($1,'unknown','long enough note here')", [id])).rejects.toThrow();
+    await db.query("insert into token_qualification_overrides (token_id,status,note) values ($1,'pass','long enough note here')", [id]);
+  });
+  it("creates the table", async () => {
+    const r = await db.query("select 1 from information_schema.tables where table_name='token_qualification_overrides'");
+    expect(r.rows.length).toBe(1);
+  });
+});
+
+describe("0019 token early buyers", () => {
+  it("dedupes per token+wallet and enforces the excluded/tag/rank invariant", async () => {
+    const t = await db.query<{ id: string }>("insert into tokens (chain, address, source) values ('solana','EarlyBuyerProbeMint1111111111111111111111111','test') returning id");
+    const id = t.rows[0]!.id;
+    const ins = (wallet: string, excluded: boolean, rank: number | null, tag: string | null) =>
+      db.query(
+        "insert into token_early_buyers (token_id,chain,mint,wallet_address,rank,excluded,tag,first_buy_at,signature,provider) values ($1,'solana','m',$2,$3,$4,$5,now(),'sig','helius')",
+        [id, wallet, rank, excluded, tag],
+      );
+    await ins("W1", false, 1, null);
+    await expect(ins("W1", false, 2, null)).rejects.toThrow(); // unique(token, wallet)
+    await expect(ins("W2", true, 1, "pool")).rejects.toThrow(); // excluded must have no rank
+    await expect(ins("W3", true, null, null)).rejects.toThrow(); // excluded must have a tag
+    await expect(ins("W4", false, null, null)).rejects.toThrow(); // ranked needs a rank
+    await expect(ins("W5", true, null, "bogus")).rejects.toThrow(); // tag vocabulary
+    await ins("W6", true, null, "pool");
+  });
+});
+
+describe("0020 wallet lifecycle", () => {
+  const W = "LifecycleProbeWallet111111111111111111111111";
+  const newWallet = async () => (await ingest("lifecycle-probe", "lp1", "2026-11-20T00:00:00Z", W)).out_wallet_id;
+
+  it("one lifecycle row per wallet and a closed state vocabulary", async () => {
+    const id = await newWallet();
+    await db.query("insert into wallet_lifecycle (wallet_id, state) values ($1,'investigating')", [id]);
+    await expect(db.query("insert into wallet_lifecycle (wallet_id, state) values ($1,'elite')", [id])).rejects.toThrow(); // primary key
+    await expect(db.query("update wallet_lifecycle set state='legend' where wallet_id=$1", [id])).rejects.toThrow(); // vocabulary
+    await db.query("update wallet_lifecycle set state='elite', pinned=true where wallet_id=$1", [id]);
+  });
+
+  it("manual history rows need a user actor and an audit note; automation must be 'system'", async () => {
+    const id = await newWallet();
+    const ins = (actor: string, reason: string, note: string | null, to = "watch") =>
+      db.query("insert into wallet_lifecycle_history (wallet_id, from_state, to_state, actor, reason_code, note) values ($1,'emerging',$2,$3,$4,$5)", [id, to, actor, reason, note]);
+    await expect(ins("user", "manual_override", null)).rejects.toThrow();
+    await expect(ins("user", "manual_override", "short")).rejects.toThrow();
+    await expect(ins("system", "manual_override", "long enough audit note")).rejects.toThrow();
+    await expect(ins("user:ravi", "promoted_score_and_evidence", "x")).rejects.toThrow(); // automation reasons must be system
+    await expect(ins("system", "made_up_reason", null)).rejects.toThrow();
+    await expect(ins("system", "manual_override", "long enough audit note", "legend")).rejects.toThrow();
+    await ins("user:ravi", "manual_override", "long enough audit note");
+    await ins("system", "demoted_to_watch", "score fell");
+  });
+
+  it("history is append-only (updates are rejected)", async () => {
+    const id = await newWallet();
+    await db.query("insert into wallet_lifecycle_history (wallet_id, from_state, to_state, actor, reason_code, note) values ($1,null,'investigating','system','first_evaluation','x')", [id]);
+    await expect(db.query("update wallet_lifecycle_history set note='edited' where wallet_id=$1", [id])).rejects.toThrow(/append-only/);
+  });
+
+  it("deleting a wallet removes its lifecycle rows", async () => {
+    const id = (await ingest("lifecycle-probe", "lp2", "2026-11-21T00:00:00Z", "LifecycleProbeWallet2222222222222222222222222")).out_wallet_id;
+    await db.query("insert into wallet_lifecycle (wallet_id, state) values ($1,'watch')", [id]);
+    await db.query("insert into wallet_lifecycle_history (wallet_id, from_state, to_state, actor, reason_code) values ($1,null,'watch','system','demoted_to_watch')", [id]);
+    await db.query("delete from wallets where id=$1", [id]);
+    const r = await db.query<{ n: number }>("select (select count(*) from wallet_lifecycle where wallet_id=$1)::int + (select count(*) from wallet_lifecycle_history where wallet_id=$1)::int n", [id]);
+    expect(r.rows[0]!.n).toBe(0);
+  });
+});

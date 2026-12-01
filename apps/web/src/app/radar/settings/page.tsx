@@ -1,0 +1,86 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import {
+  QUALIFICATION_VERSION,
+  INTERNAL_SOURCE_DEFS,
+  LARGE_HOLDER_SOURCE_DEF,
+  RECURRENCE_SOURCE_DEF,
+  TOKEN_SOURCE_DEFS,
+  sourceKindFromId,
+  type DiscoverySourceKind,
+} from "@smia/shared";
+import { getConfig, getDiscoveryRepository } from "@/lib/repository";
+import { EDITABLE_FIELDS, UNAVAILABLE_NOTE, fieldLimits, isSourceConfigurable, type EditableField } from "@/lib/source-settings";
+import { RadarNav } from "@/components/radar-nav";
+import { Badge, Notice, PageHeader } from "@/components/ui";
+import { SourceConfigForm, type SourceConfigFormProps } from "@/components/source-config-form";
+import { QualificationForm } from "@/components/qualification-form";
+import { TokenTargetsPanel } from "@/components/token-targets-panel";
+import { SeedListForm } from "@/components/seed-list-form";
+
+export const metadata: Metadata = { title: "Radar settings" };
+export const dynamic = "force-dynamic";
+
+const DEFS = [...INTERNAL_SOURCE_DEFS, ...TOKEN_SOURCE_DEFS, LARGE_HOLDER_SOURCE_DEF, RECURRENCE_SOURCE_DEF];
+
+export default async function RadarSettingsPage() {
+  const cfg = getConfig();
+  const live = cfg.mode === "live";
+  let load: { forms: SourceConfigFormProps[]; qualification: Record<string, number>; targets: Awaited<ReturnType<Awaited<ReturnType<typeof getDiscoveryRepository>>["listTargets"]>> } | { error: string };
+  try {
+    const discovery = await getDiscoveryRepository();
+    const [rows, targets, settings] = await Promise.all([discovery.listSources(), discovery.listTargets({ chain: "solana" }), discovery.getSettings()]);
+    const byId = new Map(rows.map((r) => [r.id, r]));
+    const forms: SourceConfigFormProps[] = DEFS.map((d) => {
+      const row = byId.get(d.id);
+      const kind = sourceKindFromId(d.id) as DiscoverySourceKind;
+      const cfgNum = (k: EditableField) => (typeof row?.config[k] === "number" ? (row.config[k] as number) : undefined);
+      return {
+        id: d.id,
+        label: d.label,
+        description: d.description,
+        enabled: row?.enabled ?? true,
+        values: Object.fromEntries(EDITABLE_FIELDS.flatMap((f) => (cfgNum(f) === undefined ? [] : [[f, cfgNum(f)]]))) as SourceConfigFormProps["values"],
+        limits: fieldLimits(kind),
+        unavailableNote: isSourceConfigurable(kind) ? null : UNAVAILABLE_NOTE,
+        registered: Boolean(row),
+      };
+    });
+    load = { forms, targets, qualification: settings.qualification };
+  } catch (e) {
+    console.error("radar settings failed", e instanceof Error ? e.message : "unknown");
+    load = { error: "Settings could not be loaded. Check the server configuration and try again." };
+  }
+
+  return (
+    <>
+      <RadarNav active="settings" />
+      <PageHeader
+        title="Radar settings"
+        subtitle="Enable or disable each discovery source and set its cadence and limits. Values stay inside hard maxima; every change is recorded in the audit log (see History)."
+        actions={<><Link href="/radar" className="btn">← Radar</Link><Link href="/radar/history" className="btn">History →</Link>{!live ? <Badge tone="bad" title="Demo data, not chain data">Synthetic demo</Badge> : null}</>}
+      />
+      <div className="mb-4">
+        <Notice tone="info" title="Limits protect your provider budget">
+          Sources that call a provider are also bounded by the daily API cap ({cfg.dailyApiCap}/day) and the automation share. A blank number restores the default. Fields this form does not edit keep their stored values.
+        </Notice>
+      </div>
+      {"error" in load ? (
+        <Notice tone="bad" title="Could not load settings">{load.error}</Notice>
+      ) : (
+        <div className="space-y-4">
+          <section aria-labelledby="src-h" className="space-y-3">
+            <h2 id="src-h" className="text-sm font-semibold">Sources</h2>
+            {load.forms.map((f) => <SourceConfigForm key={f.id} {...f} />)}
+          </section>
+          <section aria-labelledby="qual-h" className="space-y-3">
+            <h2 id="qual-h" className="text-sm font-semibold">Qualification rules</h2>
+            <QualificationForm values={load.qualification} version={QUALIFICATION_VERSION} />
+          </section>
+          <TokenTargetsPanel targets={load.targets} liveMode={live} hasProvider={Boolean(cfg.heliusKey)} />
+          <SeedListForm liveImport={live} />
+        </div>
+      )}
+    </>
+  );
+}

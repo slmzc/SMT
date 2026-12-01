@@ -1,0 +1,134 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { ENTITY_KINDS, ENTITY_KIND_LABEL, RELATIONSHIP_TYPES, buildEntityIndex, shortAddress, utcDay, type RelationshipType } from "@smia/shared";
+import { getConfig, getRepository } from "@/lib/repository";
+import { formatInt } from "@/lib/format";
+import { Badge, EmptyState, Notice, PageHeader, Stat } from "@/components/ui";
+import { EdgeList } from "@/components/relationships";
+import { RunLog } from "@/components/relationship-panel";
+import { addKnownEntityAction, removeKnownEntityAction } from "../wallets/actions";
+
+export const metadata: Metadata = { title: "Relationship Explorer" };
+export const dynamic = "force-dynamic";
+
+type SP = Record<string, string | string[] | undefined>;
+const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
+
+export default async function RelationshipsPage({ searchParams }: { searchParams: Promise<SP> }) {
+  const sp = await searchParams;
+  const typeRaw = one(sp.type);
+  const type = RELATIONSHIP_TYPES.includes(typeRaw as RelationshipType) ? (typeRaw as RelationshipType) : undefined;
+  const minRaw = Number(one(sp.min));
+  const minConfidence = Number.isFinite(minRaw) && minRaw > 0 ? Math.min(minRaw, 1) : undefined;
+
+  const cfg = getConfig();
+  const repo = await getRepository();
+  const [edges, entityList, runs, used] = await Promise.all([
+    repo.listRelationships({ chain: "solana", type, minConfidence, limit: 100 }),
+    repo.listKnownEntities("solana"),
+    repo.listTraceRuns({ limit: 10 }),
+    repo.getProviderUsage("helius", utcDay(new Date())),
+  ]);
+  const entities = buildEntityIndex(entityList);
+  const lookup = await repo.lookupWallets("solana", [...new Set(edges.flatMap((e) => [e.from, e.to]))]);
+  const observed = edges.filter((e) => e.basis === "observed").length;
+  const demo = cfg.mode === "demo";
+
+  return (
+    <>
+      <PageHeader
+        title="Relationship Explorer"
+        subtitle="Funding, transfers and shared counterparties with transaction-level evidence. Start a trace from a wallet profile; results from every trace are collected here. The interactive graph arrives with M6."
+      />
+      <div className="mb-4">
+        <Notice tone="warn" title="Relationships are leads, not conclusions">
+          A transfer, a shared funder or a shared counterparty does not show that one person controls several wallets. Observed edges and inferences are labelled separately, confidence is evidence strength only, and shared exchanges, routers and hubs never form relationships on their own.
+        </Notice>
+      </div>
+
+      <section aria-label="Summary" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Stat label="Relationships" value={formatInt(edges.length)} hint={type || minConfidence ? "filtered view (max 100)" : "highest confidence first (max 100)"} />
+        <Stat label="Observed / inferred" value={`${observed} / ${edges.length - observed}`} hint="inferences are capped at lower confidence" />
+        <Stat label="API calls today (UTC)" value={`${formatInt(used)} / ${formatInt(cfg.dailyApiCap)}`} hint="hard cap, shared by trade history + tracing" />
+        <Stat label="Known entities" value={formatInt(entityList.length)} hint="never expanded, never form clusters" />
+      </section>
+
+      <section className="card card-pad mt-3" aria-labelledby="rel-list-h">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 id="rel-list-h" className="text-sm font-semibold">All relationships</h2>
+          <form className="flex flex-wrap items-center gap-2" method="get">
+            <label className="sr-only" htmlFor="f-type">Type</label>
+            <select id="f-type" name="type" defaultValue={type ?? ""} className="input !w-auto">
+              <option value="">All types</option>
+              {RELATIONSHIP_TYPES.map((t) => <option key={t} value={t}>{t.replace("_", " ")}</option>)}
+            </select>
+            <label className="sr-only" htmlFor="f-min">Minimum confidence</label>
+            <select id="f-min" name="min" defaultValue={minConfidence ? String(minConfidence) : ""} className="input !w-auto">
+              <option value="">Any confidence</option>
+              <option value="0.3">≥ 30%</option>
+              <option value="0.5">≥ 50%</option>
+            </select>
+            <button className="btn">Filter</button>
+            {type || minConfidence ? <Link href="/relationships" className="btn">Reset</Link> : null}
+          </form>
+        </div>
+        {edges.length === 0 ? (
+          <EmptyState title="No relationships yet">
+            {demo ? "Demo data has none for this filter." : "Open a wallet and run “Trace relationships”. Nothing is shown until a trace has produced evidence."}
+          </EmptyState>
+        ) : (
+          <EdgeList edges={edges} lookup={lookup} entities={entities} canAdd={false} />
+        )}
+      </section>
+
+      <div className="mt-3 grid gap-3 lg:grid-cols-2">
+        <section className="card card-pad" aria-labelledby="ent-h">
+          <h2 id="ent-h" className="text-sm font-semibold">Known-entity registry</h2>
+          <p className="mb-3 mt-0.5 text-xs text-muted">
+            Labelled infrastructure is never expanded by the tracer and can never form a relationship on its own. Built-in entries are public protocol programs only;
+            add exchange, bridge, treasury and faucet addresses you have verified. Changes are audited.
+          </p>
+          <form action={addKnownEntityAction} className="mb-3 grid gap-2 sm:grid-cols-[1fr_auto_auto]">
+            <div className="sm:col-span-3 grid gap-2 sm:grid-cols-[2fr_1fr_1fr_auto]">
+              <div><label className="label" htmlFor="e-addr">Address</label><input id="e-addr" name="address" required maxLength={64} className="input font-mono" placeholder="Solana address" /></div>
+              <div><label className="label" htmlFor="e-kind">Kind</label>
+                <select id="e-kind" name="kind" className="input">{ENTITY_KINDS.map((k) => <option key={k} value={k}>{ENTITY_KIND_LABEL[k]}</option>)}</select></div>
+              <div><label className="label" htmlFor="e-label">Label</label><input id="e-label" name="label" required maxLength={80} className="input" placeholder="e.g. Exchange hot wallet" /></div>
+              <div className="flex items-end"><button className="btn btn-primary w-full">Add</button></div>
+            </div>
+          </form>
+          <ul className="max-h-72 space-y-1 overflow-y-auto text-sm">
+            {entityList.map((e) => (
+              <li key={e.address} className="flex flex-wrap items-center gap-2 rounded-lg border border-line px-3 py-1.5">
+                <Badge tone="warn">{ENTITY_KIND_LABEL[e.kind]}</Badge>
+                <span>{e.label}</span>
+                <span className="font-mono text-xs text-muted" title={e.address}>{shortAddress(e.address, 5, 5)}</span>
+                <span className="ml-auto flex items-center gap-2 text-[11px] text-muted">
+                  {e.source}
+                  {e.source !== "builtin" ? (
+                    <form action={removeKnownEntityAction}><input type="hidden" name="address" value={e.address} /><button className="text-bad hover:underline" aria-label={`Remove ${e.label}`}>remove</button></form>
+                  ) : null}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section className="card card-pad" aria-labelledby="runs-h">
+          <h2 id="runs-h" className="text-sm font-semibold">Tracing limits & audit log</h2>
+          <dl className="mb-3 mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
+            <dt className="text-muted">Default depth</dt><dd>2 hops (max 3, explicit opt-in)</dd>
+            <dt className="text-muted">Wallets per run</dt><dd>12 default · 50 hard max</dd>
+            <dt className="text-muted">API calls per run</dt><dd>15 default · 60 hard max</dd>
+            <dt className="text-muted">Daily API hard cap</dt><dd>{formatInt(cfg.dailyApiCap)} calls (SMIA_DAILY_API_CAP)</dd>
+            <dt className="text-muted">Repeat-scan cooldown</dt><dd>5 min per wallet</dd>
+            <dt className="text-muted">Dust / frequency filter</dt><dd>&lt; 0.005 SOL ignored; edge needs ≥ 0.1 SOL or ≥ 3 transfers</dd>
+            <dt className="text-muted">Hub rule</dt><dd>seen by ≥ 6 traced wallets → infrastructure</dd>
+          </dl>
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">Recent trace runs</h3>
+          <RunLog runs={runs} />
+        </section>
+      </div>
+    </>
+  );
+}

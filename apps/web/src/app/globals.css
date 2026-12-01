@@ -1,0 +1,52 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  /* LIGHT (default) */
+  color-scheme: light;
+  --bg: 246 247 249;
+  --panel: 255 255 255;
+  --raised: 241 243 246;
+  --line: 220 225 232;
+  --fg: 17 24 39;
+  --muted: 100 112 130;
+  --accent: 13 148 136;
+  --onaccent: 255 255 255;
+  --good: 22 128 61;
+  --warn: 161 98 7;
+  --bad: 185 28 28;
+  --info: 37 99 235;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: 10 14 20;
+  --panel: 17 24 33;
+  --raised: 24 33 45;
+  --line: 36 48 63;
+  --fg: 230 237 243;
+  --muted: 139 152 169;
+  --accent: 45 212 191;
+  --onaccent: 10 14 20;
+  --good: 74 222 128;
+  --warn: 250 204 21;
+  --bad: 248 113 113;
+  --info: 125 170 255;
+}
+
+html { background: rgb(var(--bg)); }
+body { @apply bg-bg text-fg font-sans antialiased; }
+:focus-visible { outline: 2px solid rgb(var(--accent)); outline-offset: 2px; border-radius: 4px; }
+
+@layer components {
+  .card { @apply rounded-xl border border-line bg-panel; }
+  .card-pad { @apply p-4 sm:p-5; }
+  .btn { @apply inline-flex min-h-9 items-center justify-center gap-2 rounded-lg border border-line bg-raised px-3 text-sm font-medium text-fg transition hover:border-accent/60 disabled:opacity-50; }
+  .btn-primary { @apply border-accent/70 bg-accent text-onaccent hover:bg-accent/90; }
+  .btn-danger { @apply hover:border-bad/70 hover:text-bad; }
+  .input { @apply min-h-9 w-full rounded-lg border border-line bg-bg px-3 text-sm text-fg placeholder:text-muted/70; }
+  .label { @apply mb-1 block text-xs font-medium uppercase tracking-wide text-muted; }
+  .th { @apply whitespace-nowrap px-3 py-2 text-left text-xs font-medium uppercase tracking-wide text-muted; }
+  .td { @apply px-3 py-2.5 align-middle; }
+}

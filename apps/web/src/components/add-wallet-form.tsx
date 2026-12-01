@@ -1,0 +1,41 @@
+"use client";
+
+import { useActionState } from "react";
+import Link from "next/link";
+import { CHAINS } from "@smia/shared";
+import { addWalletAction, type ActionState } from "@/app/wallets/actions";
+
+export function AddWalletForm() {
+  const [state, action, pending] = useActionState<ActionState | null, FormData>(addWalletAction, null);
+  return (
+    <form action={action} className="card card-pad grid gap-3 sm:grid-cols-[130px_1fr] lg:grid-cols-[130px_1fr_1fr_160px_auto] lg:items-end">
+      <div>
+        <label className="label" htmlFor="add-chain">Chain</label>
+        <select id="add-chain" name="chain" className="input" defaultValue="solana">
+          {CHAINS.map((c) => <option key={c} value={c}>{c}</option>)}
+        </select>
+      </div>
+      <div>
+        <label className="label" htmlFor="add-address">Wallet address</label>
+        <input id="add-address" name="address" required autoComplete="off" spellCheck={false} placeholder="Paste address" className="input font-mono" />
+      </div>
+      <div>
+        <label className="label" htmlFor="add-reason">Reason (optional)</label>
+        <input id="add-reason" name="reason" maxLength={300} placeholder="Why add this wallet?" className="input" />
+      </div>
+      <div>
+        <label className="label" htmlFor="add-tag">Tag (optional)</label>
+        <input id="add-tag" name="tag" maxLength={32} placeholder="e.g. watch" className="input" />
+      </div>
+      <button type="submit" className="btn btn-primary sm:col-span-2 lg:col-span-1" disabled={pending}>
+        {pending ? "Adding…" : "Add wallet"}
+      </button>
+      {state ? (
+        <p role="status" className={`text-sm sm:col-span-2 lg:col-span-5 ${state.ok ? "text-good" : "text-bad"}`}>
+          {state.message}{" "}
+          {state.ok && state.walletId ? <Link href={`/wallets/${state.walletId}`} className="underline">Open profile</Link> : null}
+        </p>
+      ) : null}
+    </form>
+  );
+}

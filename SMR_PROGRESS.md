@@ -1,0 +1,126 @@
+# SMR_PROGRESS.md — SMR 2.0 checkpoint (resume file)
+
+Spec: *SMR 2.0 Autonomous Smart Money Radar — Complete Milestones (M0–M18)*.
+Repo baseline: **SMIA v0.4.2** + unreleased M5a/M5b (SMIA numbering). Stack: Next.js 15 / TypeScript / Tailwind, Supabase (Postgres), Helius, vitest.
+
+> **Two numbering schemes exist. Do not mix them.**
+> `ROADMAP.md`, `CHANGELOG.md`, code comments, `docs/*` use **SMIA v1.0** numbers (M0–M14).
+> This file uses **SMR 2.0** numbers (M0–M18), written `SMR-Mx`.
+
+## Status after v0.7.0 (SMR-M7: score v2 hardening + qualification lifecycle, 2026-12-01)
+- **Done:** configurable score-2 (`SMR_SCORE_V2_CONFIG`, weights sum to 100, validated), single-win guard (>50% of profit from one position blocks Elite, >75% also blocks Qualified), spec lifecycle (Discovered, Investigating, Emerging, Qualified, Elite, Watch, Rejected, Excluded) with one-rung moves, hysteresis, confidence minimums and evidence-gate demotion; manual override needs a user actor + note (>= 10 chars), pins the state, and is append-only in history. Migration **0020** (`wallet_lifecycle`, `wallet_lifecycle_history`). Wallet page has the lifecycle panel; manual and scheduled re-evaluation share `reevaluateWallet`.
+- **Owner decisions taken (change them deliberately, never silently):** (1) weights = the spec set 25/20/15/10/10/10/5/5, which is what `score-v2.ts` already used; `score-1` in `scoring-config.ts` is untouched. (2) lifecycle states = the spec's eight; the candidate-queue statuses (new/queued/investigating/qualified/rejected/archived) and `wallets.status` remain separate flags and are NOT synchronised with the lifecycle state yet.
+- Apply migration **0020** on live databases. Next free migration number: **0021**.
+- Known gaps: lifecycle thresholds are code defaults (`DEFAULT_LIFECYCLE_CONFIG`), no settings UI; state change = two Supabase requests, not one transaction; Elite/Qualified wallets are not yet auto-monitored (that is M12); web code in this session was only partially type-checked (see CHANGELOG), run `npm ci && npm run ci`.
+- Next suggested (one milestone per session): finish M4 remainder (honeypot proxy, unique-buyer rule, thresholds UI, priority-first queue), or M11 label tables, or M12 live monitoring of Qualified/Elite wallets (now unblocked by the lifecycle).
+
+## Status after v0.6.4 (SMR-M4 completion + SMR-M5, 2026-12-01)
+- v0.6.3: `token-qual-3` (market-cap range, pair age, tiers). v0.6.4: `token_early_buyers` (migration **0019**), bounded top-N/window extraction, tagged pools/programs, early-buyer list on the token page.
+- Apply migrations 0018 and 0019 on live databases.
+- Next: M4 remainder (honeypot proxy, settings UI, priority-first queue), M5 cursor resume, or M11 labels.
+
+## Status after v0.6.2 (SMR-M4 risk checks + override, 2026-12-01)
+- Added `token-qual-2` risk checks, `SolanaTokenRiskProvider`, migration **0018**, override UI, effective-status queueing. Apply 0018 on live DBs.
+- Next suggested (one milestone per session, per spec): finish M4 (honeypot proxy, age/market-cap rules, tiers) or M11 label tables, then M12.
+- Still unverified against live Helius/RPC/Supabase.
+
+## Status after v0.6.0 (audit + repair, 2026-12-01)
+
+**Why the app looked "old":** v0.5.x did not compile (`tsc` errors, missing exports, 3 failing shared tests, 2 failing web tests, a broken
+SQL migration `0014`, and a `node:crypto` import that broke `next build`). Hosts therefore kept serving the last good (old) deployment,
+and `/` still rendered the old SMIA M0–M14 roadmap. Fixed in 0.6.0; `npm run ci` is now green (typecheck, 467 shared + 109 web tests,
+build, secret scan).
+
+- New SMR 2.0 Overview dashboard (`apps/web/src/app/page.tsx`) with live pipeline counts and the honest M0–M18 tracker
+  (`apps/web/src/lib/smr-milestones.ts` — **edit this file when a milestone changes**).
+- Score v2 sample-size gates; clusters ignore infrastructure/weak edges and no longer duplicate on rebuild.
+- Migration 0014 corrected (`claim_next_token_queue_item` joins `tokens`). If 0014 had failed on your database, re-run it, then 0015–0017.
+
+### Known gaps vs the spec (see tracker for the full list)
+M4 risk checks (mint/freeze authority, holders) + manual override; M5 top-N/window config; M7 spec lifecycle + audit override;
+M9 true winner-token backtracking; M10 versioning + dismiss/confirm; M11 label tables/import; M12, M13, M16 not started; M17 backtests; M18 runbook.
+Everything touching Helius / DexScreener / Supabase is still unverified against live services.
+
+> The crosswalk table below is the original SMR-M0 snapshot and is **historical**; use the tracker for current status.
+
+## Status after SMR-M1 (provider abstraction, settings, health)
+
+- Added normalized provider interfaces for token metadata, market/liquidity, wallet balances and labels.
+- Added configurable provider selection (`SMR_*_PROVIDER`) and cache limits (`SMR_CACHE_*`).
+- Extended `/api/health` with non-secret provider/cache status.
+- Provider adapters and live data fetching remain unverified; no discovery or scoring behaviour changed.
+
+## Status after SMR-M0 (audit only — no feature code changed)
+
+| Check | Result (run in this session) |
+|---|---|
+| `npm ci` | ok |
+| `npm run typecheck` | pass |
+| `npm test` | shared 435/435, web 101/101 pass (after the fix below) |
+| `npm run lint`, `build`, `check:secrets` | **not run in this audit** — run `npm run ci` locally before relying on them |
+| Live Helius / Supabase | **never verified** (see `docs/providers.md`, `docs/limitations.md`) |
+
+**Fixed in this session (only code change):** `apps/web/tests/radar-hub.test.ts` failed because the label audit regex
+matched the identifiers `profitable` / `unprofitableMultiplier` in `packages/shared/src/score-components.ts`.
+Renamed to `positiveRealized` / `nonPositivePnlMultiplier` (behaviour and numbers unchanged; test and CHANGELOG updated).
+
+## Crosswalk: SMR 2.0 milestone → what the repo actually has
+
+Legend: ✅ exists · 🟡 partial · ❌ absent. Evidence = files checked.
+
+| SMR | Scope | State | Evidence / gap |
+|---|---|---|---|
+| M0 | Audit | ✅ | this file |
+| M1 | Provider abstraction, settings, budget | ✅ interfaces/settings/health added; live adapters still unverified | `packages/shared/src/providers.ts` (trade, transfer, token-activity, large-holder interfaces), `apps/web/src/lib/helius.ts`, `budget.ts`, `provider_usage` table, `SMIA_DAILY_API_CAP`, `.env.example`. **Missing:** interfaces for token metadata, market/liquidity, balances, labels; provider selection setting; cache settings; provider health panel (`/api/health` checks DB only). |
+| M2 | Token intake (auto + manual) | ❌ | No `tokens` table (migrations 0001–0010). `token-targets-panel.tsx` adds a mint only as a **scan target** (`discovery_targets`) with no name/symbol/decimals/metadata and no intake history. No automatic new-token source. |
+| M3 | Token research record + snapshots | ✅ | Metadata and market/liquidity snapshot tables, DexScreener adapters, token detail page and refresh action added. Live provider verification still required. | `/tokens` is a "planned" placeholder in `apps/web/src/lib/modules.ts`. |
+| M4 | Token qualification, risk gates, queue | ❌ for tokens | Qualification `qual-1` and the queue exist for **wallet candidates** only (`investigation.ts`, `candidate-state.ts`, `0006`, `0008`). No PASS/FAIL/UNKNOWN token risk checks. |
+| M5 | Early-buyer extraction | 🟡 | Qualified-token queue, direct Helius extraction and per-token observations added. Live Helius response-shape verification remains required. | `token-scan.ts` (early buyers / launch participants / top traders) → wallet candidates; `large-holders.ts`. **Gaps:** works from manual targets, not from a qualified-token queue; no per-token trade-observation table; pool/LP tagging only via `known-entities.ts` (public programs) — verify before relying. |
+| M6 | Wallet profile & trade reconstruction | ✅ (unverified live) | Unrealized PnL added; live Helius verification still required. | `analytics.ts` (FIFO, 14 fixtures), `0003_wallet_trades.sql`, `history-service.ts`, `app/wallets/[id]/page.tsx`. No unrealized PnL. |
+| M7 | Score v2 + lifecycle | 🟡 in progress | `scoring-config.ts` (score-1), `score-components.ts` (3 of 8 components). **Conflicts with spec — see Decisions.** Lifecycle states differ. |
+| M8 | Persistent wallet DB, re-evaluation | ✅ | CSV export, bulk status actions and scheduled score-v2 re-evaluation added. | `0001`, memory/supabase repositories: dedupe, provenance, score history, search/sort/paginate, archive-never-reactivates. **No CSV export** (grep found "csv" only in `candidate-view.ts`), no scheduled re-evaluation, no bulk status. |
+| M9 | Reverse discovery campaigns | ✅ | Campaign entity, seeds, run/completion checkpoints and `/campaigns` page added. | `recurrence.ts`, token targets. No campaign entity/UI/checkpoints. |
+| M10 | Relationships & clusters | ✅ | Relationship tracing existed; connected-component clusters, persistence and `/clusters` page added. | Relationships ✅ (`tracer.ts`, `relationships.ts`, `0004`, `/relationships`). **Clusters absent** (SMIA M6). |
+| M11 | Labels, imports | 🟡 | `known_entities`, `known-entities.ts`. No label table with provenance, no CSV/JSON import/export, no external adapter. |
+| M12 | Live monitoring | ❌ | Only a `monitored` flag on wallets. No worker, no activity events. |
+| M13 | Consensus / signals | ❌ | `/signals` placeholder. |
+| M14 | Scheduler / resumable jobs | 🟡 | `discovery-run.ts`, `discovery_runs`, `reserve_provider_usage`, `POST /api/discovery/tick`, pause. Covers discovery only, not a general job table. |
+| M15 | Dashboard / UX | 🟡 | `/radar`, candidates, history, settings, wallet pages. Missing views: tokens, clusters, live activity, campaigns, signals. |
+| M16 | Alerts (Telegram) | ❌ | Only `TELEGRAM_BOT_TOKEN` commented in `.env.example`. |
+| M17 | Backtesting, security | 🟡 | `check:secrets` in CI, deny-by-default RLS, Basic-auth password. No backtest harness. |
+| M18 | Deploy & handover | 🟡 | `docs/deployment.md`, `.github/workflows`. No worker/runbook/backup guide. |
+
+## Blockers & confirmed limitations
+- Helius endpoints (wallet SWAP, TRANSFER, token-mint SWAP, DAS `getTokenAccounts`) are fixture-tested only. Run `scripts/probe-helius.mjs` with your own key first.
+- Supabase adapters never run against a real project; SQL is tested on PGlite only.
+- Access control is one shared password until Supabase Auth/RLS.
+- **No data source exists for token metadata, market cap, FDV, liquidity or new-pool discovery.** SMR-M2/M3/M4 need a provider choice (e.g. Helius DAS `getAsset` for metadata; DexScreener/Birdeye/Jupiter for market data). Not assumed here.
+- Demo data is in-memory and labelled synthetic.
+
+## Decisions needed from the owner (before SMR-M7 work continues)
+1. **Score weights.** Spec: early-entry 25 / realized profit 20 / repeatability 15 / risk 10 / meme-small-cap 10 / exit timing 10 / associations 5 / data quality 5. Repo `score-1`: 20/15/15/15/10/10/10/5. Pick one; the other needs a new config version (`score-2`) — never edit `score-1` silently.
+2. **Lifecycle states.** Spec: Discovered, Investigating, Emerging, Qualified, Elite, Watch, Rejected, Excluded. Repo candidate states: new → queued → investigating → qualified … (see `candidate-state.ts`) and tiers S/A/B/C. Map or migrate deliberately.
+3. **Terminology.** Spec forbids insider claims; repo already uses neutral wording (label-audit test enforces it) — keep.
+
+## Recommended order from here (one SMR milestone per session)
+1. **SMR-M1 (finish):** token/metadata/market interfaces + provider status endpoint. Small, unblocks M2.
+2. **SMR-M2 → M3:** `tokens` + `token_snapshots` + `token_discovery` tables, manual "Add Token/Contract" (never writes `wallets`), metadata lookup, detail page.
+3. **SMR-M4:** token risk gates (PASS/FAIL/UNKNOWN) and token queue feeding existing `token-scan.ts`.
+4. Resume **SMR-M7** (components 4–8, penalties, confidence, `scoreWallet`, migration `0011`) after decisions 1–2.
+5. Then M8 export/re-evaluation → M12–M16.
+
+Alternative: finish the in-flight scoring (SMIA M5c–M5k) first, since it is already half-built.
+
+## Handoff note for the next session
+- Start by reading this file, `ROADMAP.md`, `docs/architecture.md`, `AGENTS.md`.
+- Next free migration number: **0011**.
+- Version stays **0.4.2** until a milestone is released (`node scripts/version.mjs set`, CHANGELOG, `MILESTONE` in `apps/web/src/lib/version.ts`).
+- Run `npm run ci` before and after any change; report only what was actually run.
+
+## Regression checklist (must stay green)
+- [ ] `npm run ci`
+- [ ] Wallet add/search/archive; archived wallets never reactivated by ingestion
+- [ ] Trade history refresh and metrics labels (observed / estimated / calculated)
+- [ ] Relationship trace caps and cooldown
+- [ ] `/radar` candidates, run now, pause, tick endpoint with and without `SMIA_CRON_SECRET`
+- [ ] No secret in `.next/static`; no UI text with "profitable"/"guaranteed"

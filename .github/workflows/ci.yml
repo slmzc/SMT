@@ -1,0 +1,37 @@
+name: CI
+on:
+  push: { branches: [main] }
+  pull_request:
+
+permissions: { contents: read }
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - name: Build (demo mode, no secrets needed)
+        run: npm run build
+        env: { SMIA_ENV: development, SMIA_DEMO_MODE: "true" }
+      - name: Client bundle must contain no secrets
+        run: npm run check:secrets
+        env:
+          # Dummy values: if they ever leak into the client bundle, this step fails.
+          SUPABASE_SERVICE_ROLE_KEY: ci-dummy-service-role-key-do-not-use-0000
+          SMIA_ACCESS_PASSWORD: ci-dummy-password-1234
+          SMIA_CRON_SECRET: ci-dummy-cron-secret-do-not-use-0000
+
+  secret-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: gitleaks/gitleaks-action@v2
+        env: { GITHUB_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }

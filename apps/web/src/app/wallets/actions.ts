@@ -1,0 +1,350 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import {
+  manualAddSchema,
+  noteSchema,
+  tagSchema,
+  type WalletStatus,
+  normalizeAddress,
+  RefreshRefusedError,
+  refreshWalletHistory,
+  TraceRefusedError,
+  runTrace,
+  utcDay,
+  buildEntityIndex,
+  ENTITY_KINDS,
+  LIFECYCLE_STATES,
+  LIFECYCLE_LABELS,
+  MIN_OVERRIDE_NOTE_LENGTH,
+  LifecycleError,
+  overrideWalletLifecycle,
+  clearLifecycleOverride,
+} from "@smia/shared";
+import { getConfig, getRepository, getWalletLifecycleRepository } from "@/lib/repository";
+import { HeliusProvider } from "@/lib/helius";
+import { logger } from "@/lib/logger";
+
+export interface ActionState {
+  ok: boolean;
+  message: string;
+  walletId?: string;
+}
+
+const idSchema = z.string().min(1).max(64);
+
+function refresh(id?: string) {
+  revalidatePath("/wallets");
+  revalidatePath("/watchlists");
+  revalidatePath("/");
+  if (id) revalidatePath(`/wallets/${id}`);
+}
+
+/** Manual add: goes through the same idempotent ingestion as automated discovery. */
+export async function addWalletAction(_prev: ActionState | null, formData: FormData): Promise<ActionState> {
+  const parsed = manualAddSchema.safeParse({
+    chain: formData.get("chain"),
+    address: formData.get("address"),
+    reason: (formData.get("reason") as string) || undefined,
+    tag: (formData.get("tag") as string) || undefined,
+  });
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Invalid input" };
+  const { chain, address, reason, tag } = parsed.data;
+  // Validate up front so a bad address is a normal form error, not an exception.
+  let normalized: string;
+  try {
+    normalized = normalizeAddress(chain, address);
+  } catch (e) {
+    return { ok: false, message: e instanceof Error ? e.message : "Invalid address" };
+  }
+  try {
+    const repo = await getRepository();
+    const res = await repo.ingestDiscovery({
+      chain,
+      address: normalized,
+      source: "manual",
+      reason: reason || "Added manually",
+      // A deliberate manual add is a distinct event each time it carries a different reason.
+      dedupeKey: `manual|${reason ?? ""}`,
+    });
+    if (tag) await repo.addTag(res.walletId, tag);
+    refresh(res.walletId);
+    const note =
+      res.status !== "active"
+        ? ` It is ${res.status}; it was NOT reactivated — open it to change status explicitly.`
+        : "";
+    return {
+      ok: true,
+      walletId: res.walletId,
+      message: res.walletCreated ? "Wallet added." : `Already in the database — provenance ${res.eventAdded ? "merged" : "unchanged"}.${note}`,
+    };
+  } catch (e) {
+    logger.error("addWalletAction failed", { error: e instanceof Error ? e.message : String(e) });
+    return { ok: false, message: "Could not save the wallet. Check the server logs." };
+  }
+}
+
+async function changeStatus(formData: FormData, status: WalletStatus) {
+  const id = idSchema.parse(formData.get("id"));
+  const reason = ((formData.get("reason") as string) || "").slice(0, 300) || undefined;
+  await (await getRepository()).setStatus(id, status, reason);
+  refresh(id);
+}
+
+// One action per status: a submit button's name/value is not reliably included in FormData
+// for function actions, so the target status is bound to the action itself.
+export async function reactivateWalletAction(formData: FormData) {
+  await changeStatus(formData, "active");
+}
+export async function archiveWalletAction(formData: FormData) {
+  await changeStatus(formData, "archived");
+}
+export async function excludeWalletAction(formData: FormData) {
+  await changeStatus(formData, "excluded");
+}
+
+export async function toggleFlagAction(formData: FormData) {
+  const id = idSchema.parse(formData.get("id"));
+  const flag = z.enum(["watchlist", "monitor"]).parse(formData.get("flag"));
+  const value = formData.get("value") === "true";
+  await (await getRepository()).setFlags(id, flag === "watchlist" ? { isWatchlisted: value } : { isMonitored: value });
+  refresh(id);
+}
+
+export async function addTagAction(formData: FormData) {
+  const id = idSchema.parse(formData.get("id"));
+  const tag = tagSchema.safeParse(formData.get("tag"));
+  if (!tag.success) return;
+  await (await getRepository()).addTag(id, tag.data);
+  refresh(id);
+}
+
+export async function removeTagAction(formData: FormData) {
+  const id = idSchema.parse(formData.get("id"));
+  const tag = tagSchema.parse(formData.get("tag"));
+  await (await getRepository()).removeTag(id, tag);
+  refresh(id);
+}
+
+export async function addNoteAction(formData: FormData) {
+  const id = idSchema.parse(formData.get("id"));
+  const note = noteSchema.safeParse(formData.get("body"));
+  if (!note.success) return;
+  await (await getRepository()).addNote(id, note.data);
+  refresh(id);
+}
+
+export async function setLabelAction(formData: FormData) {
+  const id = idSchema.parse(formData.get("id"));
+  await (await getRepository()).setLabel(id, ((formData.get("label") as string) || "").slice(0, 80) || null);
+  refresh(id);
+}
+
+// ---- M2: trade history refresh -------------------------------------------------------------
+
+
+export async function refreshHistoryAction(_prev: ActionState | null, formData: FormData): Promise<ActionState> {
+  const id = idSchema.safeParse(formData.get("id"));
+  if (!id.success) return { ok: false, message: "Invalid wallet." };
+  const cfg = getConfig();
+  if (cfg.mode !== "live") return { ok: false, message: "Live trade history is unavailable in demo mode (no provider connected)." };
+  if (!cfg.heliusKey) return { ok: false, message: "HELIUS_API_KEY is not set on the server. Add it in your hosting environment variables and redeploy." };
+  try {
+    const repo = await getRepository();
+    const wallet = await repo.getWallet(id.data);
+    if (!wallet) return { ok: false, message: "Wallet not found." };
+    const day = utcDay(new Date());
+    const used = await repo.getProviderUsage("helius", day);
+    if (used >= cfg.dailyApiCap) return { ok: false, message: `Daily API budget reached (${used}/${cfg.dailyApiCap} calls today, UTC). Try again tomorrow or raise SMIA_DAILY_API_CAP.` };
+    const res = await refreshWalletHistory(repo, new HeliusProvider(cfg.heliusKey), wallet, { maxPages: Math.min(cfg.heliusMaxPages, cfg.dailyApiCap - used) });
+    await repo.addProviderUsage("helius", day, res.pagesFetched);
+    refresh(id.data);
+    return {
+      ok: true,
+      message:
+        `Fetched ${res.transactionsFetched} swap transaction(s) in ${res.pagesFetched} page(s); ${res.tradesInserted} new trade(s) stored.` +
+        (res.historyComplete ? "" : " History is PARTIAL — see coverage below.") +
+        (res.unparsed > 0 ? ` ${res.unparsed} swap(s) could not be interpreted.` : ""),
+    };
+  } catch (e) {
+    if (e instanceof RefreshRefusedError) return { ok: false, message: e.message };
+    // ProviderError messages are written to be safe (no URL/key). Anything else is logged, not shown.
+    if (e instanceof Error && e.name === "ProviderError") {
+      logger.warn("history refresh failed", { error: e.message });
+      return { ok: false, message: e.message };
+    }
+    logger.error("history refresh crashed", { error: e instanceof Error ? e.message : String(e) });
+    return { ok: false, message: "Refresh failed. Check the server logs." };
+  }
+}
+
+
+// ---- M3: relationship tracing -----------------------------------------------------------------
+
+const traceSchema = z.object({
+  id: idSchema,
+  maxHops: z.coerce.number().int().min(1).max(3).default(2),
+  allowDepth3: z.preprocess((v) => v === "on" || v === "true", z.boolean()),
+  maxWallets: z.coerce.number().int().min(1).max(50).default(12),
+  windowDays: z.coerce.number().int().min(1).max(730).default(180),
+});
+
+function refreshRel(id?: string) {
+  revalidatePath("/relationships");
+  revalidatePath("/wallets");
+  if (id) revalidatePath(`/wallets/${id}`);
+}
+
+export async function traceRelationshipsAction(_prev: ActionState | null, formData: FormData): Promise<ActionState> {
+  const parsed = traceSchema.safeParse({
+    id: formData.get("id"),
+    maxHops: formData.get("maxHops") || undefined,
+    allowDepth3: formData.get("allowDepth3"),
+    maxWallets: formData.get("maxWallets") || undefined,
+    windowDays: formData.get("windowDays") || undefined,
+  });
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Invalid input" };
+  const cfg = getConfig();
+  if (cfg.mode !== "live") return { ok: false, message: "Live tracing is unavailable in demo mode (no provider connected)." };
+  if (!cfg.heliusKey) return { ok: false, message: "HELIUS_API_KEY is not set on the server. Add it in your hosting environment variables and redeploy." };
+  try {
+    const repo = await getRepository();
+    const wallet = await repo.getWallet(parsed.data.id);
+    if (!wallet) return { ok: false, message: "Wallet not found." };
+    const { id, ...limits } = parsed.data;
+    const s = await runTrace(repo, new HeliusProvider(cfg.heliusKey), wallet, { limits, dailyCap: cfg.dailyApiCap });
+    refreshRel(id);
+    const r = s.result;
+    const parts = [
+      r.status === "failed" ? "Trace FAILED." : r.status === "partial" ? "Trace finished PARTIALLY." : "Trace complete.",
+      `${r.walletsExpanded} wallet(s) fetched with ${r.apiCalls} API call(s); ${r.edges.length} relationship(s), ${s.evidenceAdded} new evidence record(s).`,
+      `Budget today: ${s.dailyUsed}/${s.dailyCap}.`,
+      ...r.limitNotes,
+      ...r.partialReasons,
+      ...r.errors,
+    ];
+    return { ok: r.status !== "failed", message: parts.join(" ") };
+  } catch (e) {
+    if (e instanceof TraceRefusedError) return { ok: false, message: e.message };
+    logger.error("trace crashed", { error: e instanceof Error ? e.message : String(e) });
+    return { ok: false, message: "Trace failed. Check the server logs." };
+  }
+}
+
+const entitySchema = z.object({
+  address: z.string().min(1).max(64),
+  kind: z.enum(ENTITY_KINDS),
+  label: z.string().trim().min(1, "Label is required").max(80),
+});
+
+/** Registry changes are audited by the repository (audit_log). */
+export async function addKnownEntityAction(formData: FormData) {
+  const parsed = entitySchema.safeParse({ address: formData.get("address"), kind: formData.get("kind"), label: formData.get("label") });
+  if (!parsed.success) return;
+  let address: string;
+  try {
+    address = normalizeAddress("solana", parsed.data.address);
+  } catch {
+    return;
+  }
+  await (await getRepository()).upsertKnownEntity({ chain: "solana", address, kind: parsed.data.kind, label: parsed.data.label, source: "manual" });
+  refreshRel();
+}
+
+export async function removeKnownEntityAction(formData: FormData) {
+  const address = z.string().min(1).max(64).parse(formData.get("address"));
+  await (await getRepository()).removeKnownEntity("solana", address);
+  refreshRel();
+}
+
+/** Adds a traced counterparty to the wallet database (explicit user action; tracing itself never adds wallets). */
+export async function addCounterpartyAction(formData: FormData) {
+  const address = normalizeAddress("solana", String(formData.get("address") ?? ""));
+  const from = String(formData.get("from") ?? "").slice(0, 44);
+  const repo = await getRepository();
+  const known = buildEntityIndex(await repo.listKnownEntities("solana"));
+  if (known.has("solana", address)) return; // infrastructure is never added as a wallet candidate
+  await repo.ingestDiscovery({
+    chain: "solana",
+    address,
+    source: "trace:counterparty",
+    reason: `Counterparty found by a relationship trace${from ? ` of ${from.slice(0, 4)}…${from.slice(-4)}` : ""} (not evidence of common ownership)`,
+    dedupeKey: `trace|${from}`,
+  });
+  refreshRel();
+}
+
+// ---- M8: bulk status actions -------------------------------------------------------------------------------
+
+const bulkStatusSchema = z.object({
+  ids: z.array(z.string().min(1).max(64)).min(1).max(100),
+  status: z.enum(["active", "archived", "excluded"]),
+  reason: z.string().max(300).optional(),
+});
+
+export async function bulkWalletStatusAction(formData: FormData): Promise<void> {
+  const ids = formData.getAll("ids").map(String).filter(Boolean);
+  const status = z.enum(["active", "archived", "excluded"]).parse(formData.get("status"));
+  const reason = ((formData.get("reason") as string) || "").slice(0, 300) || undefined;
+  const parsed = bulkStatusSchema.safeParse({ ids, status, reason });
+  if (!parsed.success) return;
+  const repo = await getRepository();
+  for (const id of parsed.data.ids) {
+    try {
+      await repo.setStatus(id, parsed.data.status, parsed.data.reason);
+    } catch (e) {
+      logger.error("bulkWalletStatusAction failed for wallet", { walletId: id, error: e instanceof Error ? e.message : String(e) });
+    }
+  }
+  refresh();
+}
+
+// ---- M8: scheduled re-evaluation -----------------------------------------------------------
+
+export async function reevaluateWalletAction(formData: FormData): Promise<void> {
+  const id = idSchema.parse(formData.get("id"));
+  const { reevaluateWallet } = await import("@/lib/wallet-lifecycle");
+  await reevaluateWallet(id);
+  refresh(id);
+}
+
+// ---- M7: lifecycle manual override (user action + audit note) --------------------------------
+
+const lifecycleOverrideSchema = z.object({
+  id: idSchema,
+  state: z.enum(LIFECYCLE_STATES),
+  note: z.string().trim().min(MIN_OVERRIDE_NOTE_LENGTH, `Audit note must be at least ${MIN_OVERRIDE_NOTE_LENGTH} characters`).max(500),
+});
+
+export async function overrideLifecycleAction(_prev: ActionState | null, formData: FormData): Promise<ActionState> {
+  const parsed = lifecycleOverrideSchema.safeParse({ id: formData.get("id"), state: formData.get("state"), note: formData.get("note") });
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Invalid input" };
+  try {
+    const lifecycle = await getWalletLifecycleRepository();
+    await overrideWalletLifecycle(lifecycle, parsed.data.id, parsed.data.state, { actor: "user", note: parsed.data.note });
+    refresh(parsed.data.id);
+    return { ok: true, message: `State set to ${LIFECYCLE_LABELS[parsed.data.state]} and pinned.`, walletId: parsed.data.id };
+  } catch (e) {
+    if (e instanceof LifecycleError) return { ok: false, message: e.message };
+    logger.error("overrideLifecycleAction failed", { error: e instanceof Error ? e.message : String(e) });
+    return { ok: false, message: "Could not save the override." };
+  }
+}
+
+const lifecycleClearSchema = z.object({ id: idSchema, note: lifecycleOverrideSchema.shape.note });
+
+export async function clearLifecycleOverrideAction(_prev: ActionState | null, formData: FormData): Promise<ActionState> {
+  const parsed = lifecycleClearSchema.safeParse({ id: formData.get("id"), note: formData.get("note") });
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Invalid input" };
+  try {
+    const lifecycle = await getWalletLifecycleRepository();
+    await clearLifecycleOverride(lifecycle, parsed.data.id, { actor: "user", note: parsed.data.note });
+    refresh(parsed.data.id);
+    return { ok: true, message: "Override cleared; automatic evaluation can move this wallet again.", walletId: parsed.data.id };
+  } catch (e) {
+    if (e instanceof LifecycleError) return { ok: false, message: e.message };
+    logger.error("clearLifecycleOverrideAction failed", { error: e instanceof Error ? e.message : String(e) });
+    return { ok: false, message: "Could not clear the override." };
+  }
+}

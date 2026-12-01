@@ -1,0 +1,398 @@
+# Changelog
+
+## [0.7.0] - 2026-12-01
+
+### SMR-M7: Smart Money score v2 hardening & qualification lifecycle
+
+- **Configurable score v2** (`score-2`): component weights, sample-size gates and single-win limits are now a validated `ScoreV2Config` (`resolveScoreV2Config`). Weights must sum to 100; unknown keys and out-of-range values throw. Optional server override via `SMR_SCORE_V2_CONFIG` (JSON); a bad value is logged and the spec defaults are used. Defaults are unchanged (25/20/15/10/10/10/5/5).
+- **Single-win guard:** when one winning position supplies > 50% of positive realized profit, Elite is blocked; > 75% also blocks Qualified. Unknown concentration applies no cap and is reported (`win_concentration_unknown`). Results now carry `reasonCodes` and `sampleResults`, and the wallet page shows them.
+- **Lifecycle (spec states):** Discovered, Investigating, Emerging, Qualified, Elite, Watch, Rejected, Excluded (`wallet-lifecycle.ts`). Automation moves at most one rung per evaluation, needs the score-v2 tier cap and a minimum confidence for Qualified/Elite, and uses **hysteresis** (default 8 points) so a wallet near a threshold does not oscillate. Evidence gates (tier cap, confidence) demote immediately. Automatic rejection needs a score below 20 with at least 10 completed outcomes. `Rejected` and `Excluded` are never changed by automation.
+- **Manual override with audit trail:** user action + note of at least 10 characters; the state is pinned (automation skips it) until the override is cleared, which is also recorded. History is append-only.
+- **Migration `0020_wallet_lifecycle.sql`:** `wallet_lifecycle` (state, pinned) and `wallet_lifecycle_history` (actor, reason code, note, score snapshot) with CHECK constraints (manual rows need a user actor and note), an append-only trigger and RLS. Apply 0020 on live databases.
+- **Wiring:** "Qualification lifecycle" panel on the wallet page (state, pinned badge, history, override/clear forms, Re-evaluate button); manual re-evaluation and the scheduled `POST /api/wallets/reevaluate` now share `reevaluateWallet` (score history + lifecycle). The route reports `lifecycleChanged`.
+- Tests: lifecycle rules (ladder, hysteresis, gates, rejection, pinning, history order), config validation, single-win guard, SQL constraints for 0020.
+- Not covered / known limitations: lifecycle thresholds are code defaults (no settings UI); `wallets.status` (active/archived/excluded) is a separate flag and is not synchronised with the lifecycle state; Supabase writes for a state change are two requests (history first, then state), not one transaction; everything depends on estimated PnL and is unverified against live Helius/Supabase.
+
+## [0.6.4] - 2026-12-01
+
+### SMR-M5: early-buyer observations
+
+- New table `token_early_buyers` (migration `0019`): one row per (token, wallet) with first-buy time, tx signature, token/quote amount, quote kind, DEX source, provider, `launch_reached`, rank and tag. Evidence only — wallets are not scored or qualified here.
+- Pure `extractEarlyBuyerObservations`: first buy per wallet in chronological order, **bounded** by configurable top-N (default 20, max 100; `SMR_EARLY_BUYER_TOP_N`) and optional time window (`SMR_EARLY_BUYER_WINDOW_MINUTES`, 0 = off). Dropped buyers are counted, not hidden.
+- **Pool/program/router/exchange tagging:** addresses in the known-entity registry (built-ins + user entries) are stored tagged and excluded from ranking; high-frequency addresses are tagged `high_frequency` and labelled as a heuristic. Nothing is guessed.
+- **Dedup / re-runs:** repeated extraction is idempotent; buy evidence is only replaced by an EARLIER first buy, classification is refreshed.
+- Queue extraction now persists observations through a new `onNormalized` hook in `scanToken`; token page shows the early-buyer list with tx links, tags and a "launch not reached" warning.
+- Partial scans are labelled "Earliest observed (launch not reached)".
+- Not covered: mid-scan cursor resume (a failed scan is retried by the queue; writes are idempotent), price per buy (not provided by the swap normalizer), pool tagging beyond the registry.
+
+## [0.6.3] - 2026-12-01
+
+### SMR-M4 completion: market-cap, age rules and tiers
+
+- Qualification is now `token-qual-3`: configurable **market-cap range** and **best-pair age** checks (age is a proxy: the token may be older than its best DexScreener pair). Out-of-range, too-new or missing evidence is UNKNOWN, never PASS. Checks apply only once a market snapshot exists.
+- Market snapshots now carry `pairCreatedAt` (stored in snapshot metadata; older snapshots lack it, so re-run research to evaluate age).
+- New **tiers** (`deriveTokenTier`): reject (FAIL), review (UNKNOWN), investigate (PASS), priority (PASS + liquidity and volume above priority thresholds). Shown on the token page; a queue-ordering hint, not a score.
+- Still missing in M4: honeypot/sellability check, unique-buyer rule, settings UI for the new thresholds (defaults live in `tokenQualificationDefaults`), priority-first queue ordering.
+
+## [0.6.2] - 2026-12-01
+
+### SMR-M4: token risk checks and audit-noted manual override
+
+- Qualification is now `token-qual-2`: adds on-chain **mint authority**, **freeze authority** and **holder concentration** (top-1 / top-10 token-account share) checks, each PASS / FAIL / UNKNOWN with observed value and threshold. Active authorities fail by default (configurable); concentration above the warn level is UNKNOWN (largest accounts may be pools/exchanges); only extreme top-10 share fails.
+- New `SolanaTokenRiskProvider` (standard RPC `getAccountInfo` + `getTokenLargestAccounts`, BigInt-safe). A provider failure yields UNKNOWN and a visible "Risk provider error" reason — never PASS. Not attempted in demo mode or for non-Solana chains.
+- **Manual override** (migration `0018_token_qualification_overrides.sql`): pass/fail with a mandatory audit note (>= 10 chars); the computed result is never edited, overrides are append-only and can be cleared. The token page shows checks table, override history and the computed-vs-effective status.
+- The buyer-extraction queue now enqueues on the **effective** status: computed PASS or an active PASS override; a FAIL override blocks.
+- Tests: risk gates, override semantics, RPC parsing/failure, SQL constraints.
+- Not covered (documented gap): honeypot/sellability simulation, token age / market-cap / unique-buyer rules, qualification tiers (investigate / priority / reject).
+
+## [0.6.1] - 2026-12-01
+
+### Fixed: token details are now resolved automatically
+
+- Manual token intake now immediately fetches name, symbol, decimals, logo, market data and runs the preliminary qualification (previously it only saved the address).
+- Metadata adapter no longer discards DexScreener name/symbol; added Solana on-chain decimals (RPC `getAccountInfo`) and Helius DAS `getAsset` name/symbol/logo when a key is set.
+- Resolved identity is copied onto the token record fill-only (user-typed values are never overwritten); the token page shows name/symbol/decimals/logo and flags unresolved fields.
+- Best pair is now the deepest-liquidity pair where the token is the base token.
+
+## [0.6.0] - 2026-12-01
+
+### SMR 2.0 dashboard, build repair and audit fixes
+
+- **Fixed the build:** the previous release failed `tsc`/tests (missing exports, `Chain` import, cluster repository types, `addScore` calls, duplicate identifier), so hosts kept serving the older deployment.
+- **Fixed migration 0014:** `claim_next_token_queue_item` referenced non-existent `chain`/`address` columns; it now joins `tokens`.
+- New **SMR 2.0 Overview dashboard**: live pipeline (token intake → qualification → queue → extraction → wallets → clusters), counts, provider status and an honest M0–M18 tracker.
+- Branding changed to **SMR 2.0 · Smart Money Radar**; navigation now lists Campaigns and the new Radar sections.
+- Score v2: sample-size gates (a thin history is capped at 60 and cannot be Elite), risk component repaired (was `NaN`).
+- Clusters: infrastructure/hub and weak edges no longer form clusters; rebuild replaces old clusters instead of duplicating them; members are shown as wallet addresses.
+- Token discovery `limited` flag, unrealized-PnL totals (null instead of 0 when nothing is priced), token qualification decimals check.
+
+## [0.5.9] - 2026-11-30
+
+### SMR UI integration
+
+- Added Tokens, Clusters and Campaigns to the Radar navigation.
+- Added an SMR Intelligence dashboard panel with token, cluster, campaign and target counts.
+- Added quick-action links to the new intelligence pages.
+- Updated module statuses for Token Intelligence and Clusters.
+
+## [0.5.8] - 2026-11-30
+
+### SMR-M10
+
+- Added connected-component wallet clustering from stored relationship edges.
+- Added persistent cluster snapshots, `/clusters` page and rebuild action.
+- Added tests; clusters are inference-only investigation leads.
+
+## [0.5.7] - 2026-11-30
+
+### SMR-M9
+
+- Added reverse-discovery campaigns from historical winners.
+- Added campaign creation, run, completion and failure checkpoints.
+- Added `/campaigns` page and tests; campaigns use stored internal discovery sources.
+
+## [0.5.6] - 2026-11-30
+
+### SMR-M8 completion
+
+- Added wallet CSV export.
+- Added bulk wallet status actions with audit-friendly reasons.
+- Added scheduled score-v2 re-evaluation for monitored wallets and a manual re-evaluation action.
+
+## [0.5.5] - 2026-11-30
+
+### SMR-M7
+
+- Added score v2 with eight weighted components and confidence.
+- Added explicit wallet lifecycle states and validated transitions.
+- Added wallet-profile score-v2 preview; score remains a research indicator, not a recommendation.
+
+## [0.5.4] - 2026-11-30
+
+### SMR-M6 completion
+
+- Added unrealized PnL for open wallet positions using the latest token market snapshots.
+- Added USD and SOL cost-basis conversion; missing prices remain explicitly unpriced.
+- Added wallet-profile unrealized PnL panel and tests.
+
+## [0.5.3] - 2026-11-30
+
+### SMR-M5b
+
+- Added per-token extraction observations with pages, transactions, launch coverage, rate limits and created candidates.
+- Added direct extraction of the next queued qualified token through the existing Helius token scan.
+- Added `/tokens` extraction action and tests; partial history remains clearly labelled.
+
+## [0.5.2] - 2026-11-30
+
+### SMR-M5a
+
+- Added a qualified-token candidate queue fed by passing preliminary qualifications.
+- Added queue processing that registers qualified tokens as discovery targets for the existing token scan.
+- Added `/tokens` queue actions and tests; extraction still uses the existing early-buyer/launch-participant/top-trader scan.
+
+## [0.5.1] - 2026-11-30
+
+### SMR-M4
+
+- Added preliminary token qualification with liquidity, volume and metadata-completeness gates.
+- Added persistent qualification results, token-detail evaluation action and tests.
+- Qualification is a preliminary screen, never a score or trading recommendation.
+
+## [0.5.0] - 2026-11-30
+
+### SMR-M3
+
+- Added token metadata and market/liquidity snapshot persistence.
+- Added DexScreener metadata/market adapters and a research refresh service.
+- Added `/tokens/[id]` research page with latest metrics and snapshot history.
+
+### SMR-M2b
+
+- Added automatic token discovery with a DexScreener token-profile adapter.
+- Added `/api/tokens/discover` and a manual discovery action on `/tokens`.
+- Added provider/limit settings and tests; discovered tokens remain Token/Asset records, never wallets.
+
+### SMR-M1
+
+- Added provider interfaces for token metadata, market/liquidity, wallet balances and labels.
+- Added provider-selection and cache settings with server-side validation.
+- Extended health reporting with non-secret provider/cache status.
+- Added provider abstraction tests.
+
+All notable changes to SMIA. Format: [Keep a Changelog](https://keepachangelog.com/); versioning rules: `docs/VERSIONING.md`.
+The version shown beside "SMIA" in the app header comes from `package.json` and must match the newest entry here (`npm run version:check`).
+
+## [Unreleased]
+
+### M5 — Wallet Scoring & Classification (in progress; released version stays 0.4.2 until M5k)
+#### M5a — Scoring configuration (score-1)
+- New pure module `packages/shared/src/scoring-config.ts`: the 8 provisional component weights (20/15/15/15/10/10/10/5, must sum to exactly 100), the 7 separate penalty caps plus a total-penalty cap, and tier thresholds S/A/B/C (default 85/70/55/40, strictly descending). Below C = `unrated` (not a negative verdict).
+- `scoringConfigSchema` (zod, strict, bounds on every number) + `resolveScoringConfig(partial)`: merges onto the defaults, rejects unknown keys, bad bounds, weights not summing to 100 and non-descending thresholds, naming each problem. Result is frozen and carries `version` ("score-1") and `id` (`score-1:<fingerprint of every number>`): same rules => same id, so a stored score can name the exact rules it used (used by M5g/M5h).
+- `classifyTier(score, thresholds)`: inclusive boundaries; a non-finite score is `unrated`. Tier labels are neutral band descriptions; a test forbids "guaranteed" / "profitable" wording.
+- No behaviour change anywhere else; no migration; no UI. The model stays provisional until validated on historical outcomes (M11).
+- `SUB_MILESTONE` is now `"M5"`; the version test accepts `M<n>` as well as `M<n>.<m>`.
+#### M5b — Score components 1: consistency, risk-adjusted performance, realized exits
+- New pure module `packages/shared/src/score-components.ts`. Input is the M2 output (`computePortfolio`: `PortfolioMetrics` + `Position[]`); nothing is recomputed from raw trades, so every M2 limitation (FIFO, unmatched sells and unpriced swaps excluded, no fees/slippage, SOL and USD never mixed) carries over.
+- `scoreConsistency`: Wilson 95 % lower bound of the win rate (rewards a larger sample: 8/10 scores below 80/100), shaped 0.30 -> 0, 0.60 -> full weight. Withheld below the M2 minimum of 10 realized results.
+- `scoreRiskAdjustedPerformance`: realized SOL PnL / max(realized SOL drawdown, 10 % of matched cost), shaped 0 -> 0, 3 -> full weight. The drawdown floor stops a short smooth streak from giving an unbounded ratio. SOL only (M2 computes drawdown for SOL); a stablecoin-only wallet is `unavailable`, stated, not guessed. PnL <= 0 scores 0.
+- `scoreRealizedExits`: share of bought tokens with at least one matched sell (counts tokens, so no currency mixing), shaped 0.20 -> 0, 0.80 -> full weight; halved when realized PnL is not positive in any priced currency. Withheld below 10 tokens bought.
+- Every result is a `ComponentResult`: `points` (0..weight, 2 decimals), `ratio`, `status` (`scored` | `insufficient` | `unavailable`), `reason`, and `evidence[]` with an observed / calculated / estimated basis. No evidence => 0 points and a reason; never a guess. How much a thin sample lowers confidence is decided in M5f.
+- `computeComponents1(input, config)` returns the three results using the weights of the given `ScoringConfig` (default `score-1`). Shaping numbers live in the frozen `COMPONENT_RULES_1` with `COMPONENT_RULES_VERSION = "components-1"`; a test pins them, so changing a number forces a new rules version (M5g must store it beside the config id).
+- No behaviour change anywhere else; no migration; no UI.
+### Fixed
+- Label-audit test (`radar-hub.test.ts`) failed on the identifiers `profitable` / `unprofitableMultiplier` in `score-components.ts`; renamed to `positiveRealized` / `nonPositivePnlMultiplier` (no behaviour change).
+- `investigation.test.ts` (401/403 backoff) compared a fixed test clock (`T0`) with the real `Date.now()`, so it failed whenever the real clock moved hours past `T0`; it now compares against `T0`.
+### Tests
+- `packages/shared/tests/scoring-config.test.ts` (defaults, determinism and id, validation, tier boundaries).
+- `packages/shared/tests/score-components.test.ts` (19 tests: sample gating, bounds, weights, determinism, no-mutation, drawdown floor, currency separation, wording rule, pinned rules).
+
+## [0.4.2] - 2026-11-30
+M4 hardening on top of 0.4.1 (remaining review items). **Live verification (M4.10d) is still not run.** Apply migration `0010_m4_hardening.sql` after 0009.
+### Fixed
+- **Config + audit in one transaction:** `apply_discovery_settings_update` / `apply_discovery_source_update` (0010) change settings/sources and write the `audit_log` rows together. Before, the audit row was written after the change and could be lost.
+- **Target changes are audited** (`discovery.target.added` / `.enabled` / `.deleted`).
+- **User-only transitions enforced in SQL** (`archived -> new`, `qualified -> investigating` need `user` / `user:*`), not only in TypeScript; error `user_action_required` is mapped.
+- **Holder scan rotation:** new `discovery_targets.holders_scanned_at`; the scheduled holder scan rotates through targets (before it always rescanned the first N), without disturbing token-scan cadence.
+- **Per-source token cadence:** the shared swap fetch still runs once per target, but a source whose own `minIntervalMinutes` has not elapsed no longer ingests (before every source ran at the shortest interval).
+- A failed token-scan provider request (not 401/403) now counts one call against the daily budget.
+### Tests
+- 398 shared tests (+7) and 101 web tests.
+### Known limitations (unchanged)
+- Nothing verified live (Helius, DAS, Supabase adapters/RPCs, migrations on a real project).
+- DAS `getTokenAccounts` is read in ONE call (max 1000 accounts, sorted locally); for tokens with more holders the list is partial and labelled as such. Paging needs the live API to verify.
+- Audit for target changes is written after the change (not transactional); settings/sources are transactional.
+
+## [0.4.1] - 2026-11-30
+M4 review fixes (full review of v0.4.0; CI run for the first time: lint, typecheck, tests, build, secrets all green). **Live verification (M4.10d) is still not run.**
+### Fixed
+- **Manual provider actions** (token scan, holder scan, investigate queue) now reserve budget atomically (`leaseBudget`) like the scheduled run, so a manual action and a tick can no longer overshoot `SMIA_DAILY_API_CAP`, and they honour the emergency pause (before: they ignored it).
+- **Atomic retry/defer** (migration `0009_m4_fixes.sql`): `defer_candidate` and `schedule_candidate_retry` do status + backoff + attempt refund in ONE transaction. Before, the Supabase adapter changed the status first and set `next_attempt_at` in a second query, so another worker could claim the candidate before its backoff existed.
+- **Large-holder infra filter** (>=3 mints) was dead in production (no caller passed `walletMintCounts`). It now counts mints from stored `large-holders` events (`holderMintCounts`).
+- A **partial holder list** (provider returned only a subset) is now stated in the stored candidate reason ("Holder (partial list) ... may not be among the very largest").
+- **Priority**: `data_avail` now receives the wallet's stored swap count (it was always the constant 2); `recency` is clamped to its documented maximum of 15 (future-dated evidence gave 25).
+- **Rejection log** no longer grows on every run: the same (chain, address, source, code) is logged once per 24 h (Memory + Supabase).
+- Migration 0009 revokes `claim_candidates` / `release_expired_leases` from `anon`/`authenticated` (0006 had no revoke, unlike 0005/0007).
+- Provider 401/403 now waits 1 h before the candidate is claimable again (before: immediately, burning one call per tick).
+- Token target toggle/delete no longer throw on a malformed id.
+### Tests
+- +8 shared tests (391 total) and the 101 web tests; PGlite tests for the 0009 functions and grants.
+### Known limitations (unchanged)
+- Nothing verified live: Helius SWAP query / ordering, DAS `getTokenAccounts` (only the first 1000 accounts are sorted locally), Supabase adapters and RPCs, migrations on a real project.
+- Audit entries are still written after the change (not in the same transaction); target add/toggle/delete are not audited.
+
+## [0.4.0] - 2026-11-30
+Milestone **M4 — Autonomous Candidate Discovery Engine** (code complete, M4.1–M4.10). **Live verification (M4.10d) was not run:** every Helius / Supabase assumption below is unverified.
+### M4.1 — Candidate data model, schema & state machine
+- Migration `0005_discovery_core.sql`: `discovery_candidates` (one row per wallet), `candidate_status_history`, `discovery_rejections`, `discovery_targets`; SQL functions `candidate_transition_allowed`, `transition_candidate` (validated + atomic with the history row) and `create_candidate` (idempotent); RLS deny-by-default.
+- `wallet_overview` replaced with `create or replace`; `candidate_status` appended as the last column (M1 columns unchanged). `WalletRecord.candidateStatus` is optional.
+- `packages/shared`: `CandidateStatus`, `CandidateReasonCode`, `RawCandidate`, pure `canTransition` / `validateTransition`, `DiscoveryRepository` interface (D9), `MemoryDiscoveryRepository`, `sourceConfigSchema` / `resolveSourceConfig` (defaults + hard maxima, strict).
+- `apps/web/src/lib/supabase-discovery-repository.ts`: Supabase implementation (status changes only through `transition_candidate`).
+- Restore (`archived -> new`) and manual re-evaluation (`qualified -> investigating`) accept only explicit user actors; ingestion/automation cannot perform them.
+### M4.2 — Normalization, eligibility & ingestion core
+- `ingestCandidates(wallets, discovery, raw[], ctx)`: normalize -> evidence check -> batch dedupe -> eligibility -> `ingestDiscovery` (reason code + evidence in event metadata) -> one candidate row. Idempotent; never changes wallet status; never writes scores.
+- Eligibility order (first failure recorded): invalid address; missing evidence (seed lists exempt); known entity / built-in program / hub; synthetic isolation (live never gets synthetic, demo never gets live); wallet excluded/archived -> candidate archived (`wallet_excluded` / `wallet_archived`), provenance only; rejected + 30-day cooldown + no new distinct source -> provenance only; queue cap (new + queued) -> `dropped`, nothing created.
+- Pre-wallet rejections go to `discovery_rejections` with a reason code (new code `missing_evidence`; no migration needed). `IngestStats` reports received, invalid, noEvidence, duplicates, knownEntity, isolation, alreadyKnown, created, provenanceAdded, archivedSkipped, cooldownSkipped, dropped.
+- Version badge now shows the in-progress sub-milestone (`v0.3.0` + `M4.2`); also in the footer and `/api/health`. See `docs/VERSIONING.md`.
+### M4.3 — Seed lists & internal-data sources (provider cost 0)
+- Seed list: paste up to 200 lines (`<address> [label]`, `#` comments and blank lines ignored) -> **dry-run preview** (valid / invalid / duplicate / known-entity / already-in-database counts; nothing is saved) -> confirm -> ingest. Source `seed:<slug>`, dedupeKey `seed:<slug>:<address>`, evidence = the user's list (labelled "supplied by the user, not observed on-chain"). An oversized paste (>200) is refused whole, never truncated; the server re-parses the text on confirm. Labels are applied only to unlabelled wallets.
+- `monitored-counterparties`: observed M3 `transfer` edges with a monitored/watchlisted wallet; needs `minEvidenceCount` (3) and `minConfidence` (0.4); evidence = first 3 signatures; edges via infrastructure / known entities are never offered.
+- `funders`: observed `funding` edges INTO a monitored, watchlisted or qualified wallet; wording "earliest observed funding", "funding is not proof of control".
+- `cluster-members`: registered with `available = false` until M6; produces nothing ("Available after M6" in the UI).
+- D7: inference edges (`shared_counterparty`, `shared_token`) are not a source (`includeInference` is accepted but no inference adapter exists).
+- `DiscoveryRepository.ensureSources` / `listSources` (Memory + Supabase): rows of `discovery_sources` are seeded from adapter code; non-destructive (a user's `enabled`/`config` is never overwritten). No migration needed.
+- `/radar` is now a real page: queue status counts, source list with availability, "Run internal sources now (0 API calls)", seed-list form, recent rejections. `getDiscoveryRepository()` wiring (Supabase in live, Memory bound to the synthetic wallet repo in demo). Seed import is disabled in demo mode (live addresses never enter synthetic data). Full candidate UI = M4.9.
+- Version badge now shows **M4.3** beside `v0.3.0` (header, footer, `/api/health`).
+### M4.4 — Token scan: early buyers, launch participants, top traders
+- `TokenActivityProvider.fetchTokenSwapHistory(mint, { maxPages })` in `packages/shared/src/providers.ts` and implemented on `HeliusProvider` (`apps/web/src/lib/helius.ts`) with the same paging and rate-limit semantics.
+- Unverified assumption documented in code and `docs/providers.md`: Helius `/v0/addresses/{mint}/transactions?type=SWAP` is assumed to accept a token mint and return swaps newest-first. If `reachedEnd === false`, early buyers are never claimed — results are labelled **`Earliest observed (launch not reached)`**.
+- Added `scripts/probe-helius.mjs` (local-only, reads `HELIUS_API_KEY` from env, never prints the key or URL) to inspect live `SWAP`, `TRANSFER`, mint `SWAP`, and `sort-order=asc` shapes for `docs/providers.md`.
+- Pure `normalizeTokenBuyers(txs, mint)` and `extractTokenScanCandidates` in `packages/shared/src/token-scan.ts`: one swap fetch produces `early-buyers` (first K distinct buyers), `launch-participants` (any swap within W minutes of earliest observed activity), and `top-traders` (top N by volume with **SOL and USD ranked separately, never mixed**). Malformed transactions are counted under `unparsed` with reasons; known entities and high-frequency addresses (>30% of scan txs) are excluded and counted.
+- `discovery_targets` CRUD on `DiscoveryRepository` (Memory + Supabase) with mint validation and ignore-list (refuses SOL, USDC, USDT).
+- `scanToken()` service enforces chain support, ignore-list, per-target re-scan cooldown (default 6h), per-scan API page cap (default 10), and daily API cap, then feeds candidates through `ingestCandidates`.
+- `/radar` now lists the three token-scan sources and provides a Token Targets & Scan panel (live mode + `HELIUS_API_KEY` required for scanning).
+- Version badge now shows **M4.4** beside `v0.3.0` (header, mobile header, footer, Overview system status, `/radar`, `/api/health`).
+### M4.5 — Large holders & cross-token recurrence
+- `LargeHolderProvider.fetchTopHolders(mint, { limit })` in `packages/shared/src/providers.ts` and implemented on `HeliusProvider` (`apps/web/src/lib/helius.ts`) via Helius DAS `getTokenAccounts` (marked **unverified** against live API).
+- `packages/shared/src/large-holders.ts`: `normalizeHolders`, `scanHolders`, `scanAndIngestHolders`. Excludes known entities and wallets appearing as top holder on >=3 distinct mints (`HOLDER_INFRA_MIN_TOKENS = 3`); enforces SOL/USDC/USDT ignore-list and daily API cap; reason explicitly states balance size is not skill/profitability.
+- `packages/shared/src/recurrence.ts`: `buildRecurrenceInput` and `extractRecurrenceCandidates` (0 API calls). Requires >=2 **distinct** mints (`RECURRENCE_MIN_MINTS = 2`); never claims profitability.
+- `/radar` now lists `large-holders` and `recurrence` sources and adds a "Scan holders" button per token target (`scanHoldersAction`).
+- Version badge updated to **M4.5** beside `v0.3.0`.
+### M4.6 — Prioritization & queue mechanics
+- Migration `0006_discovery_queue.sql`: `claim_candidates(p_limit, p_lease_seconds, p_now)` (`FOR UPDATE SKIP LOCKED`, `priority desc`, sets `investigating` + lease + history row) and `release_expired_leases(p_now)`.
+- `packages/shared/src/priority.ts`: pure deterministic `computePriority()` (`prio-1`, 0–100, processing order only — never a score) and `scheduleRetry()` (5m -> 30m -> 2h, max 3 attempts).
+- `DiscoveryRepository` (Memory + Supabase) extended with `claimCandidates`, `releaseExpiredLeases`, `updateCandidatePriority`, and `scheduleCandidateRetry`.
+- **Wiring (the M4.6 acceptance gap):** `ingestCandidates` now computes `computePriority` for every new candidate (`priorityInputFromRaw`; `seed:<slug>` counts as `seed`), stores it with its components and enqueues it (`new -> queued`, history row). New provenance from another source recomputes priority with corroboration; a rejected candidate re-discovered after the cooldown is requeued with the "previously rejected" penalty. The cap still counts `new + queued`. Previously nothing called `computePriority`, so candidates stayed `new` and `claim_candidates` (which only takes `queued`) could never see them.
+- Version badge now shows **M4.6** beside `v0.3.0` (header, mobile header, footer, `/radar`, `/api/health`).
+### M4.7 — Investigation worker: history -> preliminary metrics -> qualification
+- `packages/shared/src/investigation.ts`: `processCandidate()` (one claimed candidate) and `processQueue({ max, timeBudgetMs })` (bounded loop; releases expired leases, then claims **one candidate at a time**, highest priority first, so an early stop never burns attempts of unprocessed candidates).
+- Flow: wallet re-check (excluded/archived -> candidate `archived`, wallet untouched; non-Solana -> `insufficient_observed_data`) -> budget check -> `refreshWalletHistory` (`SMIA_CANDIDATE_MAX_PAGES` pages, default 2, capped by the remaining daily budget) -> existing M2 metrics (no new metric definitions) -> qualification -> transition. A stored snapshot younger than 6 h is reused with **0 API calls**.
+- Qualification rule set **`qual-1`** (configurable, strict zod bounds): >= 10 swaps, >= 3 distinct tokens, >= 3 active days. Pass/fail per rule, the metric values and the coverage statement are stored in the candidate's reason (full metrics + coverage remain on the wallet's metrics snapshot); `qualification_version` is set. Label: **"Preliminary screen passed — not a score (M5)"**. `wallet_scores` is never written (tested).
+- Reject codes: `no_trade_history` (complete, empty), `insufficient_activity` (complete, below thresholds), `insufficient_observed_data` (history partial and below thresholds - explicitly **not** "weak"; can be requeued with more pages), `wallet_excluded`. Partial history is labelled **PARTIAL** everywhere, including on a pass.
+- Failure classes: rate limit / HTTP 429 -> requeue with backoff **and stop the batch**; 401/403 -> stop, **attempt not counted**, config error surfaced; network/5xx/unknown -> retry 5 m -> 30 m -> 2 h, then `rejected` + `retry_exhausted` (initial attempt + 3 retries); daily budget exhausted -> stays queued until the next UTC day, attempt not counted. Provider errors are sanitized (no URLs / api-key fragments are stored).
+- Auto tags (origin `auto`): `src:<source>` and `candidate:qualified`; a re-evaluated wallet that no longer passes loses its auto `candidate:qualified` tag (user tags untouched).
+- Repository additions (no migration): `DiscoveryRepository.setQualificationVersion`, `DiscoveryRepository.deferCandidate` (investigating -> queued, optional attempt refund); `WalletRepository.addTag(id, tag, origin = "user")`; `RefreshRefusedError.reason`.
+- New env `SMIA_CANDIDATE_MAX_PAGES` (1-10, default 2; server-only, `.env.example`, `env.test.ts`).
+- `/radar`: **Investigation** panel - "Investigate queue now (up to 5 candidates)" (live mode + `HELIUS_API_KEY` required) and a list of recent qualified/rejected candidates with reason code, metric values and coverage. Full candidate UI = M4.9; scheduled tick = M4.8.
+- Version badge now shows **M4.7** beside `v0.3.0` (header, mobile header, footer, Overview, `/radar`, `/api/health`).
+### M4.8 — Runs, cadence, budgets & tick endpoint
+- Migration `0007_discovery_runs.sql`: `discovery_runs` (trigger `manual|tick`, status `running|complete|partial|failed`, per-source stats, API calls, errors, partial reasons; **one running run only** via a partial unique index; `start_discovery_run()` closes a lock older than 15 min as `failed` / `stale_lock`), `reserve_provider_usage()` + `release_provider_usage()` (**atomic** check-and-add: parallel callers can no longer overshoot the daily cap, which closes M3's "concurrent overshoot" limit for the M4 paths) and `discovery_settings` (singleton: automation **off** by default, `paused_at`). RLS deny-by-default.
+- `packages/shared`: `runDiscovery({ sources?, trigger, actor })` — per-source cadence (`minIntervalMinutes`; token targets by `lastScannedAt`), per-source `maxCandidatesPerRun` / `maxApiCallsPerRun`, automation share of the daily cap (`SMIA_AUTOMATION_SHARE`, tick only; manual keeps the rest), one source failing never stops the others, a provider 401/403 aborts the run, emergency pause re-checked between sources/targets. `runTick()` = (enabled and not paused) -> `runDiscovery` -> time-boxed `processQueue` (5 candidates / 25 s; stops if paused). While disabled or paused a tick makes **0 provider calls**.
+- Budget leases (`budget.ts`): every provider call is reserved first and the unused part is handed back; existing services (`scanToken`, `scanAndIngestHolders`, `processQueue`) run unchanged against the lease.
+- `DiscoveryRepository` (Memory + Supabase): `startRun`, `finishRun`, `listRuns`, `getSettings`, `updateSettings`, `updateSource` (zod-validated config + enable), `listAudit`. Enable / pause / resume / config / source-enable changes are written to `audit_log` (`discovery.*`). `WalletRepository`: `reserveProviderUsage`, `releaseProviderUsage`.
+- `POST /api/discovery/tick`: header `x-smia-cron-secret` (`SMIA_CRON_SECRET`, constant-time compare); no secret configured -> **404**, wrong/missing -> **401**, response carries only `{ ok, status }`. Excluded from HTTP Basic in the middleware (it authenticates itself). No scheduler is shipped; snippets (commented, off) in `docs/discovery.md`.
+- New env (server-only, never `NEXT_PUBLIC_`): `SMIA_AUTOMATION_SHARE` (10-100, default 70), `SMIA_CRON_SECRET` (optional, >= 24 chars) -> `env.ts` zod, `.env.example`, `check:secrets` name list, `env.test.ts`.
+- `/radar`: new **Automation & runs** panel (automation on/off, Pause / Resume, "Run discovery now", recent runs with per-source outcome, API calls and partial reasons). The full candidate / history UI is still M4.9.
+- `ScanTokenOptions.kinds` (disabled token sources produce nothing); `ProcessQueueOptions.shouldStop` (`stopped = "paused"`).
+- Version badge now shows **M4.8** beside `v0.3.0` (header, mobile header, footer, Overview, `/radar`, `/api/health`).
+### M4.9 — Radar UI, discovery history & configuration
+Sub-steps below (M4.9a–j) share the badge `M4.9`; the plan is in `SMIA_M4_Remaining_Steps_Plan.docx`.
+#### M4.9a — Candidate query backend (no UI)
+- `CandidateQuery` gains `source` (exact provenance source id), `token` (mint present as evidence in a provenance event) and `sort: "discovered"` (newest candidate first by the candidate row's creation time = first discovery, **not** the latest re-discovery). Existing `status` / `priority` / `updated` behaviour is unchanged; `priority` stays the default and is a processing order, never a score.
+- Pure, lenient `parseCandidateQuery(params)` (`packages/shared/src/candidate-query.ts`, same spirit as `parseWalletQuery`): invalid status / source / token / sort / page / pageSize are dropped individually; `pageSize` is clamped to 1..100; the result always carries `sort`, `page`, `pageSize`. Also exports `eventMints()` (reads `metadata.evidence[].mint`).
+- `MemoryDiscoveryRepository.listCandidates` filters through the wallet repository's provenance (it needs `opts.wallets`, otherwise a source/token filter throws a clear error). Both filters must hold on the same event.
+- `SupabaseDiscoveryRepository.listCandidates` uses a PostgREST embedded inner join (`wallets!inner(discovery_events!inner(id))`) so a candidate appears once however many events match; `total` counts matching candidates. No migration.
+- Tests: `candidate-query.test.ts`; the repository contract gains a source/token/sort case (`makeWalletId` optionally takes a provenance event).
+#### M4.9b — Candidate list page (read-only)
+- New `/radar/candidates` (server component, `loading.tsx`, linked from `/radar`): URL-based GET filter bar (status, source, sort = priority / updated / discovered) via `parseCandidateQuery`, 25 rows per page with Previous / Next. Each row shows the shortened wallet address (link to the wallet profile), status badge, priority, the reason (the screen / rejection reason when present, otherwise the first discovery reason, truncated, with its reason code), the first 2 sources + "+N more" and the total source count, and the updated time.
+- Priority is always rendered as "Priority N — processing order only" (tooltip: version + components); `qualified` carries "Preliminary screen passed — not a score (M5)". The phrase "smart money" does not appear on the page.
+- Pure view-model `apps/web/src/lib/candidate-view.ts` (`toCandidateRow`, `priorityText`, `candidateStatusView`, `candidateEmptyView`, `candidateHref`) with unit tests; `components/candidate-table.tsx` scrolls inside its own container (no page-wide horizontal scroll). Demo mode shows a "Synthetic demo" label; empty and error states are handled. No action buttons yet (M4.9c). No new colors / theme.
+- Wallet and provenance are read per row (at most one page of rows). The `token` URL param is honoured by the query and kept in pagination links, but has no input field yet.
+#### M4.9c — Row actions: requeue · reject · archive · restore · watchlist
+- `/radar/candidates` rows get an Actions column. Buttons are exactly `availableActions(status)` (pure, `apps/web/src/lib/candidate-actions.ts`): requeue (new, rejected -> queued, code `requeued`; this is the one-click requeue of `retry_exhausted`, D5), reject (new, queued -> rejected, code `manual`, free-text reason **required**, 3–300 characters), archive (new, queued, qualified, rejected -> archived, with confirmation), restore (archived -> new, code `restored`, with confirmation), add to watchlist (any status; sets the wallet's watchlist flag, no status change). `investigating` candidates offer no status action (a worker holds the lease).
+- Server actions `requeueCandidateAction`, `rejectCandidateAction`, `archiveCandidateAction`, `restoreCandidateAction`, `watchlistCandidateAction` (`radar/actions.ts`) share one implementation: the candidate's current status is read on the server, the same `isActionAllowed` rule is enforced (a hidden button cannot be forced), the move is guarded with `expectedFrom`, `actor` is always `"user"` (restore stays user-only, M4.1) and every move writes a `candidate_status_history` row. Errors map to plain messages (`status_conflict`, `invalid_transition`, not found). No provider call; works in demo mode.
+- Mobile: buttons are >= 44px high; the reject reason opens in a `<details>` form. Tests: status x action table, form parser (reason length, id), error mapping.
+#### M4.9d — Preliminary metrics, coverage badge & rejected view
+- Each candidate row shows the wallet's latest **stored** metrics snapshot (no provider call, so `provider_usage` is untouched): swaps, distinct tokens, active days, a **COMPLETE / PARTIAL** coverage badge and an *Estimated* badge, plus when it was stored and how many pages. A PARTIAL history says that older activity may exist and counts can understate it; it is never shown as definitive. No snapshot -> "Not investigated yet — no stored metrics" (no invented numbers); a snapshot that cannot be read as M2 metrics -> "Stored metrics could not be read".
+- `candidate-view.ts`: `toMetricsView` (reuses `readSnapshot` from `investigation.ts`), `coverageLabel`, `reasonNote`, `groupRejected`. Metrics come from the wallet detail already read per row (`metricsSnapshots[0]`), so there is no extra read.
+- Status filter `rejected` now groups rows by reason code; **`retry_exhausted` is its own first section** (D5) with the existing Requeue button (9c) as the one-click requeue. `insufficient_observed_data` rows carry "does not mean the wallet is weak - requeue to check with more history pages"; `retry_exhausted` and `no_trade_history` have plain-language notes too. Grouping is per page (a page has at most 25 rows).
+#### M4.9e — Wallet profile: evidence & candidate status history
+- Provenance rows on `/wallets/[id]` get an **Evidence** column: signature (Solscan link only for a well-formed Solana signature), mint (token link), time, amount and note, read defensively from `metadata.evidence`. Old rows without evidence say "Evidence not recorded" (nothing is guessed). Labels: discovery evidence = *Observed*; seed lists = "User-supplied, not observed on-chain"; synthetic wallets = *Synthetic*. The existing Reference column and all M1 / M2 / M3 panels are unchanged.
+- New **Discovery candidate** panel (hidden when the wallet has no candidate or the discovery store is unavailable): status badge (qualified keeps "Preliminary screen passed — not a score (M5)"), "Priority N — processing order only", `qualification_version`, the stored reason / code, and the full status history oldest first (from -> to, reason code, reason, actor user / automation, time).
+- `apps/web/src/lib/provenance-view.ts` (`parseEvidence`, `toProvenanceView`, `toCandidateSummary`, `toStatusHistory`) with tests.
+#### M4.9f — Wallet Database: candidate_status filter + D8
+- `WalletQuery.candidateStatus` (the six candidate statuses or `none` = wallets without a candidate); `parseWalletQuery` accepts it and drops anything else. New `WalletQuery.hideRejectedCandidates` implements **D8**: wallets whose candidate is `rejected` are hidden, wallets without a candidate are never hidden, and the flag is ignored when a `candidateStatus` is chosen.
+- The flag is **opt-in**: only the Wallet Database page sets it (when no candidate status is chosen), so Watchlists, the internal discovery sources (`listWallets` over monitored / watchlisted wallets) and every other caller see no change. Watchlists therefore still show wallets the user watches even if their candidate was rejected.
+- `/wallets` gets a "Candidate" dropdown (default "rejected hidden", the six statuses, "no candidate") and a note "Wallets whose discovery candidate was rejected are hidden here — Show rejected candidates". Pagination / sort links keep the choice.
+- Memory: `MemoryWalletRepository.setCandidateStatusLookup` (registered by `MemoryDiscoveryRepository` when given `wallets`) fills `candidateStatus` and the filters, matching the SQL `wallet_overview.candidate_status`. Supabase: `.eq` / `.is` on `candidate_status`; D8 uses `.or("candidate_status.is.null,candidate_status.neq.rejected")` - **unverified against a live PostgREST** when combined with the text-search `.or` (repeated `or` parameters are expected to be ANDed; check in M4.10d). No migration.
+- Tests: `parseWalletQuery` cases, Memory D8 / filter cases, PGlite check of the `wallet_overview.candidate_status` shapes used by the filter.
+#### M4.9g — Discovery history page
+- New `/radar/history` (+ `loading.tsx`, linked from `/radar`; demo label, empty and error states, every table inside its own `overflow-x-auto`): **Runs** (latest 50: started, finished + duration, trigger, user / automation, status, API calls, new · duplicate · rejected totals, per-source outcome with offered / new / duplicate / rejected / dropped / API counts, notes, partial reasons and errors; a run with no `finishedAt` shows "running…" or "—", never a made-up time), **Rejections** (latest 100, GET filter by pre-wallet reason code) and **Configuration changes** (`listAudit`, latest 30, detail truncated).
+- Only fields of the stored `DiscoveryRunRecord` / `SourceRunStat` are shown (`alreadyKnown` is labelled "duplicate"). `apps/web/src/lib/history-view.ts`: `parseRejectionFilter`, `toRunRow`, `durationText`, `toAuditRow` with tests.
+#### M4.9h — Sources & limits configuration UI
+- New `/radar/settings` (+ `loading.tsx`, linked from `/radar`; demo label, error state): one form per source (internal sources, the three token-scan sources, `large-holders`, `recurrence`) with an **Enabled** toggle, **minimum interval**, **max candidates per run** and **max API calls per run**. Each input shows its `min` / `max` and the default ("blank = default"); sources that never call a provider (internal ones, recurrence) show "0 provider calls" instead of an API-call field. The seed-list form and the token-targets panel are embedded (reused, not rewritten).
+- `updateSourceAction` (`radar/actions.ts`): the form is parsed by the pure `parseSourceForm` (`apps/web/src/lib/source-settings.ts`) against the same bounds as `sourceConfigSchema` / `SOURCE_KIND_LIMITS` -> field-level errors next to the input; `validateSourcePatch` runs again as the repository's own check. Only changed parts are sent, so an unchanged save writes nothing; `updateSource` writes the audit entry (`discovery.source.enabled` / `discovery.source.config`) - it is not written a second time. Keys the form does not edit (`earlyBuyersK`, `minEvidenceCount`, ...) are preserved, and one source's save never touches another. A source not yet registered is registered (idempotent `ensureSources`) on its first save.
+- `cluster-members` is shown disabled with "Available after M6 — not configurable yet"; the server refuses it too.
+- Tests: FormData -> `SourcePatch` parser (blank = default, bounds, min / max / hard max incl. `large-holders` 20 vs token sources 50, key preservation, unchanged = no patch, unavailable source, no-provider source).
+#### M4.9i-1 — Saved qualification (qual-1) rules: migration + repository + wiring (UI follows in 9i-2)
+- Migration `0008_qualification_rules.sql`: `discovery_settings.qualification jsonb not null default '{}'` (object-only check). The step plan allowed a pseudo-source row, but `runDiscovery` / the Sources UI iterate every source row, so a settings column is safer; the plan's own fallback (split into 9i-1 / 9i-2) was used. Applied migrations 0005–0007 are unchanged.
+- `parseQualificationRules` (+ `QualificationRulesError`) reuses the strict `qualificationRulesSchema` (min 1, hard maxima 1000 / 100 / 365; unknown keys rejected). `SettingsPatch.qualification` is validated again inside both repositories (Memory + Supabase) and audited as `discovery.qualification.config` (before / after).
+- `processQueue` reads the saved rules once per run (explicit `opts.rules` still win), so the tick and the manual "Investigate queue" both use them. Candidates already decided are never re-evaluated.
+- Tests: bad values (0, 1001, 366, text, unknown key) rejected; save -> load round-trip + audit; saved rules apply to the NEXT `processQueue` only; SQL 0008 default / object check (PGlite).
+- Not done yet (9i-2): the `/radar/settings` "Qualification (qual-1)" form.
+#### M4.9i-2 — Qualification (qual-1) rules form
+- `/radar/settings` gets a **Qualification (qual-1)** section: minimum swaps / distinct tokens / active days, each showing `min–max · blank = default`, labelled "Preliminary screen — scored அல்ல" + **Estimated**. Pure `parseQualificationForm` (`apps/web/src/lib/qualification-settings.ts`) -> field errors; `saveQualificationAction` sends only a real change to `updateSettings({ qualification })` (audited `discovery.qualification.config`; the repository validates again). Saved rules apply to the next processing run; earlier decisions are not re-evaluated (stated in the UI).
+- Tests: form parser (blank, unchanged, inclusive bounds, clearing, 0 / above hard max / text / negative / decimal).
+#### M4.9j — Radar hub: navigation, states & label audit
+- New `RadarNav` sub-navigation (Overview · Candidates · History · Settings, 44px tap targets, scrolls inside its own container) on all four Radar pages. The hub shows a **stale** notice when no run exists or the newest run started more than 24 h ago (`isDiscoveryStale`). The "full candidate review UI arrives in M4.9" sentence is removed.
+- The hub's qual-1 description now reads the **saved** thresholds (`qualificationSummary`) instead of a hard-coded "10 / 3 / 3".
+- Label audit tests: no 'profitable' / 'guaranteed' in UI sources; 'smart money' only in the warning Notice, page title and layout description; no 'profitable' in shared reason texts.
+- Not verified here: manual Chromium overflow check at 390 px / 1360 px (M4.10d-time check).
+### M4.10 — Hardening, documentation, live verification & release
+
+#### M4.10a — Recurrence source runs in `runDiscovery`
+- New read-only `WalletRepository.listDiscoveryEvents({ sources, limit })` (Memory + Supabase): stored provenance events with their wallet address, 0 provider calls, no migration.
+- `recurrenceInputFromEvents` (pure) builds the recurrence input from stored `early-buyers` / `launch-participants` / `top-traders` events: only evidence items that carry a mint count, events without mints contribute nothing, wallets of the other data mode (synthetic vs live) are ignored.
+- `runDiscovery` runs `recurrence` (default sources, cadence 60 min, per-run cap = `maxCandidatesPerRun`, source stat shows `apiCalls: 0`). Same distinct-mint rule as before (>=2 DISTINCT mints; the same token twice is not recurrence). Disabled / paused / cadence behave like the other sources. The row is registered with the other sources.
+- Still open: the tick's queue summary is not part of the `discovery_runs` record (kept in limitations); no Vercel Cron GET wrapper (GitHub Actions recommended, M4.10e).
+- Tests: runDiscovery with recurrence (distinct mints only, 0 API / provider calls, idempotent second run, cadence skip, disabled, paused) and the pure event reader (sources, mint-less evidence, data-mode isolation).
+
+#### M4.10b — End-to-end test (mock providers)
+- New `packages/shared/tests/m4-e2e.test.ts` (tests only, no production code change): seed list (3 valid + 1 invalid + 1 known entity) + token scan -> queue -> `processQueue` -> qualified / `insufficient_activity` / `no_trade_history` / `insufficient_observed_data` (partial, never "weak") -> second seed import + second `runDiscovery` create nothing.
+- Asserts provenance merge (one wallet from seed + token scan), status history written by the system, no score written, provider usage equals calls made and stays under the daily cap, and synthetic isolation (demo DB refuses live addresses, one rejection each).
+
+#### M4.10c — Acceptance-mapping
+- New `docs/m4-acceptance-map.md`: the 5 roadmap acceptance criteria, the 6 source rows and D1-D9, each mapped to existing test names (no production or test code change; every row already had a passing test).
+- Gaps recorded there: the shared `DiscoveryRepository` contract runs only against the Memory implementation (the Supabase adapter is covered by the PGlite SQL tests and stays unverified until M4.10d); live provider behaviour is mock-only until M4.10d.
+
+#### M4.10e — Docs 1: discovery.md + providers.md
+- `docs/discovery.md` completed: sources (with status), assumptions, cost model (upper bounds from the code defaults), the 6-status state machine, defaults table, tick / scheduler (GitHub Actions recommended, Vercel GET limit), enable / pause, migration order 0005–0008.
+- `docs/providers.md`: M4.10d live-verification checklist recorded as **not run / unverified** (no result is claimed).
+- Docs only; no code change.
+
+#### M4.10f — Docs 2: architecture, limitations, README, ROADMAP, modules.ts
+- `docs/architecture.md`: M4 section (D9 `DiscoveryRepository`, discovery flow, queue / leases, budget leases, runs and tick, UI pages).
+- `docs/limitations.md`: M4 section consolidating the known limitations and the M4.10d "not run" status.
+- `README.md` status row and limitation line, `ROADMAP.md` M4 checklist (M4.10b `[~]`, M4.10d `[ ]` unverified, M4.10g open) and the `modules.ts` radar comment now say the same thing: built, not yet verified live.
+- Docs and one comment only; no behaviour change.
+
+#### M4.10g — Release v0.4.0
+- Version 0.4.0 (`node scripts/version.mjs set 0.4.0`), `MILESTONE = "M4"`, `SUB_MILESTONE = null`; this entry replaces `[Unreleased]`, a new empty `[Unreleased]` sits above it. Report: `docs/m4-release-report.md`.
+
+### Known limitations
+- M4.8: the Supabase adapter for runs / settings / audit and the RPCs `start_discovery_run`, `reserve_provider_usage`, `release_provider_usage` are tested in SQL (PGlite) and the shared logic with Memory repositories only; not run against a live Supabase project. Automation reservations touch two usage rows (total + `<provider>:automation`) one after the other; each step is atomic and a partial grant is handed back, so neither cap can be exceeded, but a crash between the steps can leave a few calls reserved until the UTC day ends. Parallel reservation is proven sequentially / with `Promise.all` on one connection, not with real concurrent connections (manual check in M4.10). The tick's queue step is not part of the `discovery_runs` record (its summary is in the tick result only). Vercel Cron sends GET, the endpoint accepts POST only - use GitHub Actions or a tiny wrapper.
+- M4.7: the worker has only run against mock providers; real Helius responses, real rate-limit behaviour and the Supabase `deferCandidate` / `setQualificationVersion` adapter code are unverified against a live project. Two parallel workers cannot be proven in CI (PGlite has one connection) - manual check in M4.10. Rate-limited fetches keep the partial trades they stored (idempotent) but the candidate is retried rather than judged on partial data.
+- Token-mint `SWAP` endpoint behaviour and ascending sort support on Helius remain **unverified** against the live API until `scripts/probe-helius.mjs` is run locally.
+- Internal sources and the seed form are covered with Memory repositories; the Supabase `ensureSources` / `listSources` adapter code has not run against a live project (same status as the rest of the discovery adapter).
+- Supabase adapter and migration 0005 not yet run against a live project; the SQL tests run in CI (PGlite). `getDiscoveryRepository()` is wired since M4.3.
+
+## [0.3.0] - 2026-11-29
+Milestone **M3 — Transaction, Funding & Relationship Trace Engine**.
+### Added
+- Bounded relationship tracer: incoming/outgoing transfers, first funding source, counterparty frequency/volume/direction/timing, shared counterparties and shared tokens.
+- Limits enforced server-side: hop depth (default 2, hard max 3 only when explicitly enabled), wallet cap, per-run API-call cap, daily API hard cap, per-wallet cooldown, dust/frequency thresholds, time window, cycle detection.
+- Known-entity registry (exchange / bridge / router / LP / treasury / faucet / service) with hub suppression: infrastructure is never expanded and never forms a shared-counterparty link.
+- Relationship evidence records (transaction signature, time, asset, amount, direction) for every edge; confidence + caveat per edge. A transfer is never presented as proof of common ownership.
+- Relationship Explorer page, per-wallet trace panel with evidence drawer, trace-run audit log, provider usage budget.
+- Migration `0004_relationships.sql` (wallet_relationships, relationship_evidence, trace_runs, provider_usage).
+- Version management: single version, `scripts/version.mjs`, CHANGELOG, consistency test, version badge beside the SMIA brand.
+### Changed
+- App version corrected from 0.1.0 to 0.3.0 (M2 shipped as 0.2.0 retroactively; see below).
+### Known limitations
+- Helius transfer parsing is written to the documented response shape and tested with mocked responses only; not yet verified against the live API (same status as M2).
+
+## [0.2.0] (retroactive — date not recorded)
+Milestone **M2 — Deep Wallet Investigator**: Helius swap history, FIFO realized-PnL analytics with coverage labels, trading panel, migration `0003_wallet_trades.sql`.
+
+## [0.1.0] (retroactive — date not recorded)
+Milestones **M0 Foundation** and **M1 Permanent Wallet Database**.

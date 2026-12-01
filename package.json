@@ -1,0 +1,22 @@
+{
+  "name": "smia",
+  "version": "0.7.0",
+  "private": true,
+  "description": "SMIA — Smart Money Intelligence & Wallet Investigation System",
+  "workspaces": [
+    "apps/*",
+    "packages/shared"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w apps/web",
+    "build": "npm run build -w apps/web",
+    "start": "npm run start -w apps/web",
+    "lint": "npm run lint -w apps/web",
+    "typecheck": "npm run typecheck -w apps/web && npm run typecheck -w packages/shared",
+    "test": "npm run test -w packages/shared && npm run test -w apps/web",
+    "check:secrets": "node scripts/check-client-bundle.mjs",
+    "ci": "npm run version:check && npm run lint && npm run typecheck && npm run test && npm run build && npm run check:secrets",
+    "version:check": "node scripts/version.mjs check",
+    "version:set": "node scripts/version.mjs set"
+  }
+}

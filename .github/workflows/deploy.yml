@@ -1,0 +1,26 @@
+name: Deploy
+# Deployment is push-driven. Recommended: connect the repo to Vercel or Cloudflare Pages (Git integration):
+#   main        -> production      (env: SMIA_ENV=production)
+#   staging     -> staging         (env: SMIA_ENV=staging)
+#   other PRs   -> preview
+# This workflow only gates: it re-runs CI on main and applies Supabase migrations.
+on:
+  push: { branches: [main, staging] }
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    environment: ${{ github.ref_name == 'main' && 'production' || 'staging' }}
+    if: ${{ vars.SUPABASE_PROJECT_REF != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with: { version: latest }
+      - run: supabase link --project-ref "$SUPABASE_PROJECT_REF"
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+      - run: supabase db push
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}

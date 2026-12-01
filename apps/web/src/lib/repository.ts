@@ -1,0 +1,235 @@
+import "server-only";
+import { MemoryClusterRepository, type ClusterRepository, MemoryDiscoveryRepository, MemoryWalletRepository, seedSynthetic, type DiscoveryRepository, type WalletRepository } from "@smia/shared";
+import { loadConfig, type AppConfig } from "./env";
+import { SupabaseWalletRepository } from "./supabase-repository";
+import { SupabaseDiscoveryRepository } from "./supabase-discovery-repository";
+import { SupabaseTokenRepository } from "./supabase-token-repository";
+import { SupabaseTokenResearchRepository } from "./supabase-token-research";
+import { SupabaseTokenQualificationRepository } from "./supabase-token-qualification";
+import { SupabaseEarlyBuyerRepository } from "./supabase-early-buyers";
+import { MemoryEarlyBuyerRepository, type EarlyBuyerRepository } from "@smia/shared";
+import { SupabaseTokenCandidateQueueRepository } from "./supabase-token-candidate-queue";
+import { SupabaseTokenObservationRepository } from "./supabase-token-observations";
+import { SupabaseReverseCampaignRepository } from "./supabase-reverse-campaign";
+import { SupabaseClusterRepository } from "./supabase-clusters";
+import { SupabaseWalletLifecycleRepository } from "./supabase-wallet-lifecycle";
+import { MemoryWalletLifecycleRepository, type WalletLifecycleRepository } from "@smia/shared";
+import { MemoryTokenRepository, MemoryTokenResearchRepository, MemoryTokenQualificationRepository, type TokenIntakeRepository, type TokenResearchRepository } from "@smia/shared";
+import type { MemoryTokenQualificationRepository as QualificationStore } from "@smia/shared";
+import { MemoryTokenCandidateQueueRepository, MemoryTokenObservationRepository, MemoryReverseCampaignRepository, type ReverseCampaignRepository, type TokenObservationRepository, type TokenQueueRepository } from "@smia/shared";
+
+export class ConfigError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "ConfigError";
+  }
+}
+
+const g = globalThis as unknown as { __smiaRepo?: Promise<WalletRepository>; __smiaDiscovery?: Promise<DiscoveryRepository>; __smiaToken?: Promise<TokenIntakeRepository>; __smiaResearch?: Promise<TokenResearchRepository>; __smiaQualification?: Promise<QualificationStore>; __smiaQueue?: Promise<TokenQueueRepository>; __smiaObservations?: Promise<TokenObservationRepository>; __smiaEarlyBuyers?: Promise<EarlyBuyerRepository>; __smiaCampaigns?: Promise<ReverseCampaignRepository>; __smiaClusters?: Promise<ClusterRepository>; __smiaLifecycle?: Promise<WalletLifecycleRepository>; __smiaConfig?: AppConfig };
+
+export function getConfig(): AppConfig {
+  return (g.__smiaConfig ??= loadConfig());
+}
+
+/** Returns the wallet repository for the current mode. Demo mode = in-memory SYNTHETIC data only. */
+export function getRepository(): Promise<WalletRepository> {
+  if (!g.__smiaRepo) {
+    const cfg = getConfig();
+    g.__smiaRepo = (async () => {
+      if (cfg.mode === "live") return new SupabaseWalletRepository(cfg.supabaseUrl!, cfg.supabaseKey!);
+      if (cfg.mode === "demo") {
+        const repo = new MemoryWalletRepository();
+        await seedSynthetic(repo);
+        return repo;
+      }
+      throw new ConfigError(
+        "SMIA is not configured. Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY (live), or SMIA_DEMO_MODE=true (synthetic demo).",
+      );
+    })();
+    g.__smiaRepo.catch(() => {
+      g.__smiaRepo = undefined; // allow retry after fixing configuration
+    });
+  }
+  return g.__smiaRepo;
+}
+
+/**
+ * Discovery (candidate) repository for the current mode (D9: separate from the wallet repository).
+ * Demo mode: in-memory, bound to the SAME synthetic wallet repository (candidates need an existing wallet).
+ */
+export function getDiscoveryRepository(): Promise<DiscoveryRepository> {
+  if (!g.__smiaDiscovery) {
+    const cfg = getConfig();
+    g.__smiaDiscovery = (async () => {
+      if (cfg.mode === "live") return new SupabaseDiscoveryRepository(cfg.supabaseUrl!, cfg.supabaseKey!);
+      if (cfg.mode === "demo") return new MemoryDiscoveryRepository({ wallets: await getRepository() });
+      throw new ConfigError("SMIA is not configured. Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY (live), or SMIA_DEMO_MODE=true (synthetic demo).");
+    })();
+    g.__smiaDiscovery.catch(() => {
+      g.__smiaDiscovery = undefined;
+    });
+  }
+  return g.__smiaDiscovery;
+}
+
+/** Token registry for the current mode. Manual intake creates a Token/Asset record, never a wallet. */
+export function getTokenRepository(): Promise<TokenIntakeRepository> {
+  if (!g.__smiaToken) {
+    const cfg = getConfig();
+    g.__smiaToken = (async () => {
+      if (cfg.mode === "live") return new SupabaseTokenRepository(cfg.supabaseUrl!, cfg.supabaseKey!);
+      if (cfg.mode === "demo") return new MemoryTokenRepository();
+      throw new ConfigError(
+        "SMIA is not configured. Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY (live), or SMIA_DEMO_MODE=true (synthetic demo).",
+      );
+    })();
+    g.__smiaToken.catch(() => {
+      g.__smiaToken = undefined;
+    });
+  }
+  return g.__smiaToken;
+}
+
+/** Research snapshot store for the current mode. */
+export function getTokenResearchRepository(): Promise<TokenResearchRepository> {
+  if (!g.__smiaResearch) {
+    const cfg = getConfig();
+    g.__smiaResearch = (async () => {
+      if (cfg.mode === "live") return new SupabaseTokenResearchRepository(cfg.supabaseUrl!, cfg.supabaseKey!);
+      if (cfg.mode === "demo") return new MemoryTokenResearchRepository();
+      throw new ConfigError(
+        "SMIA is not configured. Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY (live), or SMIA_DEMO_MODE=true (synthetic demo).",
+      );
+    })();
+    g.__smiaResearch.catch(() => {
+      g.__smiaResearch = undefined;
+    });
+  }
+  return g.__smiaResearch;
+}
+
+/** Token qualification store for the current mode. */
+export function getTokenQualificationRepository(): Promise<QualificationStore> {
+  if (!g.__smiaQualification) {
+    const cfg = getConfig();
+    g.__smiaQualification = (async () => {
+      if (cfg.mode === "live") return new SupabaseTokenQualificationRepository(cfg.supabaseUrl!, cfg.supabaseKey!) as unknown as QualificationStore;
+      if (cfg.mode === "demo") return new MemoryTokenQualificationRepository();
+      throw new ConfigError(
+        "SMIA is not configured. Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY (live), or SMIA_DEMO_MODE=true (synthetic demo).",
+      );
+    })();
+    g.__smiaQualification.catch(() => {
+      g.__smiaQualification = undefined;
+    });
+  }
+  return g.__smiaQualification;
+}
+
+/** Qualified-token candidate queue for the current mode. */
+export function getTokenQueueRepository(): Promise<TokenQueueRepository> {
+  if (!g.__smiaQueue) {
+    const cfg = getConfig();
+    g.__smiaQueue = (async () => {
+      if (cfg.mode === "live") return new SupabaseTokenCandidateQueueRepository(cfg.supabaseUrl!, cfg.supabaseKey!);
+      if (cfg.mode === "demo") return new MemoryTokenCandidateQueueRepository();
+      throw new ConfigError(
+        "SMIA is not configured. Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY (live), or SMIA_DEMO_MODE=true (synthetic demo).",
+      );
+    })();
+    g.__smiaQueue.catch(() => {
+      g.__smiaQueue = undefined;
+    });
+  }
+  return g.__smiaQueue;
+}
+
+/** Early-buyer observation store for the current mode. */
+export function getEarlyBuyerRepository(): Promise<EarlyBuyerRepository> {
+  if (!g.__smiaEarlyBuyers) {
+    const cfg = getConfig();
+    g.__smiaEarlyBuyers = (async () => {
+      if (cfg.mode === "live") return new SupabaseEarlyBuyerRepository(cfg.supabaseUrl!, cfg.supabaseKey!);
+      if (cfg.mode === "demo") return new MemoryEarlyBuyerRepository();
+      throw new ConfigError(
+        "SMIA is not configured. Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY (live), or SMIA_DEMO_MODE=true (synthetic demo).",
+      );
+    })();
+    g.__smiaEarlyBuyers.catch(() => {
+      g.__smiaEarlyBuyers = undefined;
+    });
+  }
+  return g.__smiaEarlyBuyers;
+}
+
+/** Token extraction observation store for the current mode. */
+export function getTokenObservationRepository(): Promise<TokenObservationRepository> {
+  if (!g.__smiaObservations) {
+    const cfg = getConfig();
+    g.__smiaObservations = (async () => {
+      if (cfg.mode === "live") return new SupabaseTokenObservationRepository(cfg.supabaseUrl!, cfg.supabaseKey!);
+      if (cfg.mode === "demo") return new MemoryTokenObservationRepository();
+      throw new ConfigError(
+        "SMIA is not configured. Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY (live), or SMIA_DEMO_MODE=true (synthetic demo).",
+      );
+    })();
+    g.__smiaObservations.catch(() => {
+      g.__smiaObservations = undefined;
+    });
+  }
+  return g.__smiaObservations;
+}
+
+/** Reverse-discovery campaign store for the current mode. */
+export function getReverseCampaignRepository(): Promise<ReverseCampaignRepository> {
+  if (!g.__smiaCampaigns) {
+    const cfg = getConfig();
+    g.__smiaCampaigns = (async () => {
+      if (cfg.mode === "live") return new SupabaseReverseCampaignRepository(cfg.supabaseUrl!, cfg.supabaseKey!);
+      if (cfg.mode === "demo") return new MemoryReverseCampaignRepository();
+      throw new ConfigError(
+        "SMIA is not configured. Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY (live), or SMIA_DEMO_MODE=true (synthetic demo).",
+      );
+    })();
+    g.__smiaCampaigns.catch(() => {
+      g.__smiaCampaigns = undefined;
+    });
+  }
+  return g.__smiaCampaigns;
+}
+
+/** Wallet cluster store for the current mode. */
+export function getClusterRepository(): Promise<ClusterRepository> {
+  if (!g.__smiaClusters) {
+    const cfg = getConfig();
+    g.__smiaClusters = (async () => {
+      if (cfg.mode === "live") return new SupabaseClusterRepository(cfg.supabaseUrl!, cfg.supabaseKey!);
+      if (cfg.mode === "demo") return new MemoryClusterRepository();
+      throw new ConfigError(
+        "SMIA is not configured. Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY (live), or SMIA_DEMO_MODE=true (synthetic demo).",
+      );
+    })();
+    g.__smiaClusters.catch(() => {
+      g.__smiaClusters = undefined;
+    });
+  }
+  return g.__smiaClusters;
+}
+
+/** Wallet lifecycle (SMR-M7) + append-only audit history. Demo mode: in-memory, synthetic wallets only. */
+export function getWalletLifecycleRepository(): Promise<WalletLifecycleRepository> {
+  if (!g.__smiaLifecycle) {
+    const cfg = getConfig();
+    g.__smiaLifecycle = (async () => {
+      if (cfg.mode === "live") return new SupabaseWalletLifecycleRepository(cfg.supabaseUrl!, cfg.supabaseKey!);
+      if (cfg.mode === "demo") return new MemoryWalletLifecycleRepository();
+      throw new ConfigError(
+        "SMIA is not configured. Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY (live), or SMIA_DEMO_MODE=true (synthetic demo).",
+      );
+    })();
+    g.__smiaLifecycle.catch(() => {
+      g.__smiaLifecycle = undefined;
+    });
+  }
+  return g.__smiaLifecycle;
+}
