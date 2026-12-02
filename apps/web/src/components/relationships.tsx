@@ -6,6 +6,7 @@ import {
   summarizeEdge,
   type EntityIndex,
   type RelationshipEdge,
+  type TokenIdentity,
   type WalletLookup,
 } from "@smia/shared";
 import Link from "next/link";
@@ -42,7 +43,7 @@ export function AddressChip({ address, lookup, entities, perspective }: { addres
   );
 }
 
-function EvidenceTable({ edge }: { edge: RelationshipEdge }) {
+function EvidenceTable({ edge, tokens }: { edge: RelationshipEdge; tokens?: ReadonlyMap<string, TokenIdentity> }) {
   return (
     <div className="overflow-x-auto">
       <table className="w-full min-w-[520px] text-xs">
@@ -62,7 +63,7 @@ function EvidenceTable({ edge }: { edge: RelationshipEdge }) {
                   <a className="text-accent hover:underline" href={`https://solscan.io/tx/${e.signature}`} target="_blank" rel="noopener noreferrer">{shortAddress(e.signature, 5, 5)} ↗</a>
                 )}
               </td>
-              <td className="td font-mono">{e.asset === SOL_MINT ? "SOL" : shortAddress(e.asset, 4, 4)}</td>
+              <td className="td font-mono" title={e.asset}>{e.asset === SOL_MINT ? "SOL" : (tokens?.get(e.asset)?.symbol ?? shortAddress(e.asset, 4, 4))}</td>
               <td className="td text-right tabular-nums">{formatAmount(e.amount)}</td>
               <td className="td text-muted">
                 {e.direction === "forward" ? "from → to" : e.direction === "from_leg" ? "first wallet" : "second wallet"}
@@ -77,8 +78,9 @@ function EvidenceTable({ edge }: { edge: RelationshipEdge }) {
 }
 
 export function EdgeList({
-  edges, lookup, entities, perspective, canAdd,
+  edges, lookup, entities, perspective, canAdd, tokens,
 }: {
+  tokens?: ReadonlyMap<string, TokenIdentity>;
   edges: RelationshipEdge[];
   lookup: Map<string, WalletLookup>;
   entities: EntityIndex;
@@ -114,7 +116,7 @@ export function EdgeList({
               <summary className="cursor-pointer text-xs text-accent">Evidence ({e.evidenceCount}) & caveat</summary>
               <div className="mt-2 space-y-2">
                 <p className="rounded-md bg-warn/10 px-2 py-1.5 text-xs text-fg/85"><span className="font-medium">Caveat: </span>{CAVEATS[e.type]}</p>
-                <EvidenceTable edge={e} />
+                <EvidenceTable edge={e} tokens={tokens} />
                 {addable ? (
                   <form action={addCounterpartyAction} className="flex items-center gap-2">
                     <input type="hidden" name="address" value={other!} />

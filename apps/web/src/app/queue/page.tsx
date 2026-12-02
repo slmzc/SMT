@@ -38,7 +38,7 @@ export default async function JobsPage({ searchParams }: { searchParams?: Promis
     <>
       <PageHeader
         title="Jobs"
-        subtitle="One scheduler for the app's background work. Jobs run one at a time in the order listed, within the daily provider budget."
+        subtitle="One scheduler for the app's background work. Jobs run one at a time, longest-waiting first, within the daily provider budget."
         actions={
           <>
             <form action={setSchedulerPausedAction}>

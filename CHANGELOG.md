@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.7.11] - 2026-12-02
+
+### Easier to use: token names, connection picture, search
+
+- Token symbol, name and logo are looked up automatically (token registry, DexScreener, then Helius) and cached. Used in trades, positions, live activity, signals, campaigns, relationship evidence and token targets. Names are unverified: the address stays available and look-alikes of SOL/USDC/USDT are flagged.
+- Connection picture (money in, money out, weaker shared links) on the wallet page and `/relationships`, with plain-language explanations.
+- Global search (`/search`), simpler home page, "At a glance" summary on wallet pages.
+- Fixed: the scheduler could starve low-priority jobs when ticks were rare; due jobs now run longest-waiting first.
+- Migration **0029**. Not verified against live services.
+
 ## [0.7.10] - 2026-12-02
 
 ### SMR-M14 completed: scheduler and operator settings

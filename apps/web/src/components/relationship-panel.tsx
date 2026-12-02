@@ -2,6 +2,7 @@ import {
   ENTITY_KIND_LABEL,
   shortAddress,
   type EntityIndex,
+  type TokenIdentity,
   type RelationshipEdge,
   type TraceRunRecord,
   type WalletDetail,
@@ -11,13 +12,15 @@ import { formatDateTime } from "@/lib/format";
 import { Badge, EmptyState, Notice } from "./ui";
 import { AddressChip, EdgeList } from "./relationships";
 import { TraceForm } from "./trace-form";
+import { FlowSection } from "./flow-section";
 
 type FundingStat = { wallet: string; funder: string; funderLabel: string | null; funderKind: keyof typeof ENTITY_KIND_LABEL | null; signature: string; blockTime: string; amountSol: number; isFirstEver: boolean; note: string };
 type CovStat = { address: string; fetched: boolean; historyComplete: boolean; error?: string };
 
 export function RelationshipPanel({
-  wallet, edges, lookup, entities, runs, disabledReason, dailyUsed, dailyCap,
+  wallet, edges, lookup, entities, runs, disabledReason, dailyUsed, dailyCap, tokens,
 }: {
+  tokens: ReadonlyMap<string, TokenIdentity>;
   wallet: WalletDetail;
   edges: RelationshipEdge[];
   lookup: Map<string, WalletLookup>;
@@ -36,7 +39,7 @@ export function RelationshipPanel({
     <section className="card card-pad lg:col-span-3" aria-labelledby="rel-h">
       <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
         <div className="max-w-xl">
-          <h2 id="rel-h" className="text-sm font-semibold">Funding & relationships</h2>
+          <h2 id="rel-h" className="text-sm font-semibold">Who is this wallet connected to?</h2>
           <p className="mt-0.5 text-xs text-muted">
             Bounded tracing of transfers, first funding and shared counterparties. Every relationship lists the transactions behind it.
             {last ? ` Last trace ${formatDateTime(last.finishedAt)}.` : ""}
@@ -80,7 +83,13 @@ export function RelationshipPanel({
               {last ? "The last trace found no transfers above the thresholds (dust and one-off tiny transfers are ignored)." : "Run “Trace relationships” to look for funding sources and counterparties. Nothing is inferred before then."}
             </EmptyState>
           ) : (
-            <EdgeList edges={edges} lookup={lookup} entities={entities} perspective={wallet.address} canAdd={disabledReason === null} />
+            <>
+              <FlowSection edges={edges} focus={wallet.address} focusLabel={wallet.displayLabel ?? "This wallet"} entities={entities} lookup={lookup} />
+              <details className="mt-3">
+                <summary className="cursor-pointer text-sm font-medium text-accent">Show the detailed list and transaction evidence ({edges.length})</summary>
+                <div className="mt-2"><EdgeList edges={edges} lookup={lookup} entities={entities} tokens={tokens} perspective={wallet.address} canAdd={disabledReason === null} /></div>
+              </details>
+            </>
           )}
 
           {cov.length > 0 ? (

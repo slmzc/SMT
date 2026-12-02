@@ -1,4 +1,4 @@
-import { getRepository, getConfig } from "@/lib/repository";
+import { getConfig } from "@/lib/repository";
 import { reevaluateDueWallets } from "@/lib/wallet-lifecycle";
 import { TICK_SECRET_HEADER, secretsMatch } from "@/lib/tick";
 import { logger } from "@/lib/logger";

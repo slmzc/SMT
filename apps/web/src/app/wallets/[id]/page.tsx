@@ -8,6 +8,8 @@ import { getDiscoveryRepository, getRepository, getWalletLifecycleRepository } f
 import { getRuntimeConfig } from "@/lib/runtime-settings";
 import { LifecycleOverrideForm } from "@/components/lifecycle-override-form";
 import { toCandidateSummary, toProvenanceView, toStatusHistory } from "@/lib/provenance-view";
+import { getTokenNames } from "@/lib/token-names";
+import { WalletSummary } from "@/components/wallet-summary";
 import { TradingPanel } from "@/components/trading-panel";
 import { RelationshipPanel } from "@/components/relationship-panel";
 import { formatDateTime, formatPct } from "@/lib/format";
@@ -72,6 +74,8 @@ export default async function WalletProfilePage({ params }: { params: Promise<{ 
       return null;
     }
   })();
+  // Most recent first: these are the tokens the page shows.
+  const tokens = await getTokenNames([...trades.slice(0, 200).flatMap((t) => [t.tokenMint, t.quoteMint]), ...edges.flatMap((e) => e.evidence.map((x) => x.asset))]);
   const provenance = w.provenance.map((p) => toProvenanceView(p, { synthetic: w.isSynthetic, chain: w.chain }));
   const entities = buildEntityIndex(entityList);
   const relLookup = await repo.lookupWallets(w.chain, [...new Set(edges.flatMap((e) => [e.from, e.to]))]);
@@ -111,6 +115,8 @@ export default async function WalletProfilePage({ params }: { params: Promise<{ 
           </Notice>
         </div>
       ) : null}
+
+      <WalletSummary trades={trades} edges={edges} address={w.address} tier={LIFECYCLE_LABELS[lifecycleState]} tokens={tokens} />
 
       {unrealized ? (
         <div className="mb-4 card card-pad">
@@ -173,7 +179,7 @@ export default async function WalletProfilePage({ params }: { params: Promise<{ 
         </div>
       ) : null}
 
-      <div className="grid gap-3 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
         {/* Score — score, confidence and risk are always separate */}
         <section className="card card-pad lg:col-span-2" aria-labelledby="score-h">
           <div className="mb-3 flex items-center justify-between gap-2">
@@ -267,9 +273,9 @@ export default async function WalletProfilePage({ params }: { params: Promise<{ 
           )}
         </section>
 
-        <TradingPanel wallet={w} trades={trades} disabledReason={disabledReason} />
+        <TradingPanel wallet={w} trades={trades} disabledReason={disabledReason} tokens={tokens} />
 
-        <RelationshipPanel wallet={w} edges={edges} lookup={relLookup} entities={entities} runs={runs} disabledReason={traceDisabled} dailyUsed={dailyUsed} dailyCap={cfg.dailyApiCap} />
+        <RelationshipPanel tokens={tokens} wallet={w} edges={edges} lookup={relLookup} entities={entities} runs={runs} disabledReason={traceDisabled} dailyUsed={dailyUsed} dailyCap={cfg.dailyApiCap} />
 
         {/* Provenance */}
         <section className="card card-pad lg:col-span-3" aria-labelledby="prov-h">
@@ -293,7 +299,7 @@ export default async function WalletProfilePage({ params }: { params: Promise<{ 
                         {p.evidence.map((e, i) => (
                           <li key={i} className="space-y-0.5">
                             {e.signature ? (e.signatureUrl ? <a className="font-mono text-accent hover:underline" href={e.signatureUrl} target="_blank" rel="noopener noreferrer" title={e.signature}>{shortAddress(e.signature, 5, 5)} ↗</a> : <span className="font-mono" title={e.signature}>{shortAddress(e.signature, 5, 5)}</span>) : null}
-                            {e.mint ? <div>mint {e.mintUrl ? <a className="font-mono text-accent hover:underline" href={e.mintUrl} target="_blank" rel="noopener noreferrer" title={e.mint}>{shortAddress(e.mint, 4, 4)} ↗</a> : <span className="font-mono" title={e.mint}>{shortAddress(e.mint, 4, 4)}</span>}</div> : null}
+                            {e.mint ? <div>{tokens.get(e.mint)?.symbol ?? "token"} {e.mintUrl ? <a className="font-mono text-accent hover:underline" href={e.mintUrl} target="_blank" rel="noopener noreferrer" title={e.mint}>{shortAddress(e.mint, 4, 4)} ↗</a> : <span className="font-mono" title={e.mint}>{shortAddress(e.mint, 4, 4)}</span>}</div> : null}
                             {e.time ? <div className="text-muted">{formatDateTime(e.time)}</div> : null}
                             {e.amount !== null ? <div className="text-muted">amount {e.amount}</div> : null}
                             {e.note ? <div className="text-muted">{e.note}</div> : null}
@@ -385,8 +391,8 @@ export default async function WalletProfilePage({ params }: { params: Promise<{ 
       </div>
 
       <div className="mt-4">
-        <Notice tone="neutral" title="Still to come: funding & counterparty tracing (M3), scoring (M5)">
-          Risk indicators beyond concentration and data-coverage notes need those milestones. A wallet address does not necessarily represent a single person or entity.
+        <Notice tone="neutral" title="Keep in mind">
+          Scores and risk notes cover only what has been loaded. A wallet address does not necessarily represent a single person or entity.
         </Notice>
       </div>
     </>

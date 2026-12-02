@@ -15,7 +15,7 @@ export interface ModuleDef {
 }
 
 export const MODULES: ModuleDef[] = [
-  { slug: "", title: "Overview", group: "Intelligence", milestone: "M15", status: "live", purpose: "SMR 2.0 pipeline, key counts, provider status and milestone tracker.", planned: [], guardrails: [] },
+  { slug: "", title: "Overview", group: "Intelligence", milestone: "M15", status: "live", purpose: "Search, shortcuts, latest followed trades; system status and milestone tracker.", planned: [], guardrails: [] },
   {
     slug: "radar", title: "Smart Money Radar", group: "Intelligence", milestone: "M4", status: "live", // real page since M4.3; candidate review, history and settings since M4.9; discovery built in M4 (live verification pending, see docs/limitations.md)
     purpose: "Discover new high-quality wallet candidates automatically.",
@@ -50,7 +50,7 @@ export const MODULES: ModuleDef[] = [
     purpose: "Explainable consensus of independent qualified wallets. Notifications are not built.",
     planned: [], guardrails: [],
   },
-  { slug: "relationships", title: "Relationship Explorer", group: "Investigation", milestone: "M3", status: "live", purpose: "Funding paths, transfers and counterparties with transaction evidence. The interactive graph arrives with M6.", planned: [], guardrails: [] },
+  { slug: "relationships", title: "Relationship Explorer", group: "Investigation", milestone: "M3", status: "live", purpose: "Funding paths, transfers and counterparties with transaction evidence. A connection picture shows who sent money to whom.", planned: [], guardrails: [] },
   {
     slug: "backtesting", title: "Backtesting", group: "Investigation", milestone: "M11", status: "planned",
     purpose: "Did past signals and wallet scores actually hold up?",

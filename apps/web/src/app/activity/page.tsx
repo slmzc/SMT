@@ -3,6 +3,8 @@ import Link from "next/link";
 import { lifecycleStatesFor, monitorHealth, shortAddress, MONITOR_TIER_LABELS } from "@smia/shared";
 import { getConfig, getRepository, getWalletLifecycleRepository, getWalletMonitorRepository } from "@/lib/repository";
 import { getMonitorSettings } from "@/lib/runtime-settings";
+import { TokenLabel } from "@/components/token-label";
+import { getTokenNames } from "@/lib/token-names";
 import { describeEvent, summarizeMonitor } from "@/lib/activity-view";
 import { formatDateTime, timeAgo } from "@/lib/format";
 import { Badge, EmptyState, Notice, PageHeader, Stat } from "@/components/ui";
@@ -24,6 +26,7 @@ export default async function ActivityPage({ searchParams }: { searchParams?: Pr
   ]);
   const summary = summarizeMonitor(states);
   const rows = events.map((e) => describeEvent(e, mcfg));
+  const tokens = await getTokenNames(rows.map((r) => r.tokenMint));
   const problems = states.filter((s) => monitorHealth(s) !== "ok").slice(0, 50);
   const live = cfg.mode === "live" && Boolean(cfg.heliusKey);
   const addr = new Map<string, string>();
@@ -91,7 +94,7 @@ export default async function ActivityPage({ searchParams }: { searchParams?: Pr
                       <td className="p-2 whitespace-nowrap">{formatDateTime(r.blockTime)}</td>
                       <td className="p-2"><Link className="underline" href={`/wallets/${r.walletId}`}>{r.walletShort}</Link></td>
                       <td className="p-2"><Badge tone={r.side === "buy" ? "good" : "warn"}>{r.side}</Badge></td>
-                      <td className="p-2 font-mono text-xs" title={r.tokenMint}>{r.tokenShort}</td>
+                      <td className="p-2"><TokenLabel mint={r.tokenMint} tokens={tokens} compact /></td>
                       <td className="p-2">{r.priced ? r.quoteText : <Badge tone="neutral" title="Token-for-token swap: no SOL or USD price">unpriced</Badge>}</td>
                       <td className="p-2 text-muted">{r.source}</td>
                       <td className="p-2 whitespace-nowrap">{r.delay} {r.late ? <Badge tone="warn" title="Detected much later than it happened: not fresh">late</Badge> : null}</td>

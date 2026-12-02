@@ -1,7 +1,8 @@
-import { computePortfolio, shortAddress, type Trade, type WalletDetail } from "@smia/shared";
+import { computePortfolio, shortAddress, type TokenIdentity, type Trade, type WalletDetail } from "@smia/shared";
 import { formatAmount, formatDateTime, formatHours, formatPct, formatSigned } from "@/lib/format";
 import { Badge, EmptyState, EvidenceBadge, Notice } from "./ui";
 import { RefreshHistoryForm } from "./refresh-history-form";
+import { TokenLabel } from "./token-label";
 
 type Cov = {
   historyComplete?: boolean; pagesFetched?: number; maxPages?: number; rateLimited?: boolean;
@@ -24,8 +25,8 @@ function Card({ label, value, sub, kind }: { label: string; value: React.ReactNo
 const pnlClass = (n: number) => (n > 0 ? "text-good" : n < 0 ? "text-bad" : "");
 
 export function TradingPanel({
-  wallet, trades, disabledReason,
-}: { wallet: WalletDetail; trades: Trade[]; disabledReason: string | null }) {
+  wallet, trades, disabledReason, tokens,
+}: { wallet: WalletDetail; trades: Trade[]; disabledReason: string | null; tokens: ReadonlyMap<string, TokenIdentity> }) {
   const { positions, metrics: m } = computePortfolio(trades);
   const snap = wallet.metricsSnapshots.find((s) => s.source === "helius");
   const cov = (snap?.coverage ?? {}) as Cov;
@@ -90,17 +91,17 @@ export function TradingPanel({
 
           <div>
             <h3 className="mb-2 text-sm font-semibold">Positions ({positions.length})</h3>
-            <p className="mb-2 text-xs text-muted">Token names/prices arrive with M7; tokens are shown by mint. Open positions show cost basis, not current value (no unrealized PnL).</p>
+            <p className="mb-2 text-xs text-muted">Token names are looked up automatically and are not verified. Open positions show cost basis, not current value (no unrealized PnL).</p>
             <div className="overflow-x-auto">
               <table className="w-full min-w-[780px] text-sm">
                 <thead><tr className="border-b border-line">
-                  <th className="th">Token (mint)</th><th className="th">Status</th><th className="th text-right">Net qty</th>
+                  <th className="th">Token</th><th className="th">Status</th><th className="th text-right">Net qty</th>
                   <th className="th text-right">Open cost (SOL)</th><th className="th text-right">Realized (SOL)</th><th className="th text-right">Buys / sells</th><th className="th">Last trade</th>
                 </tr></thead>
                 <tbody className="divide-y divide-line">
                   {positions.slice(0, 50).map((p) => (
                     <tr key={p.tokenMint}>
-                      <td className="td font-mono text-xs" title={p.tokenMint}>{shortAddress(p.tokenMint, 5, 5)}</td>
+                      <td className="td"><TokenLabel mint={p.tokenMint} tokens={tokens} /></td>
                       <td className="td">
                         <Badge tone={p.status === "open" ? "info" : "neutral"}>{p.status}</Badge>
                         {p.balanceInferredFromOutsideHistory ? <span className="ml-1"><Badge tone="warn" title="Sold more than bought in the fetched history">partial</Badge></span> : null}
@@ -131,10 +132,10 @@ export function TradingPanel({
                     <tr key={`${t.signature}${t.tokenMint}${t.side}`}>
                       <td className="td whitespace-nowrap text-muted">{formatDateTime(t.blockTime)}</td>
                       <td className="td"><Badge tone={t.side === "buy" ? "good" : "bad"}>{t.side}</Badge></td>
-                      <td className="td font-mono text-xs" title={t.tokenMint}>{shortAddress(t.tokenMint, 5, 5)}</td>
+                      <td className="td"><TokenLabel mint={t.tokenMint} tokens={tokens} compact /></td>
                       <td className="td text-right tabular-nums">{formatAmount(t.tokenAmount)}</td>
                       <td className="td text-right tabular-nums">
-                        {formatAmount(t.quoteAmount)} {t.quoteKind === "OTHER" ? <span className="font-mono text-xs" title={t.quoteMint}>{shortAddress(t.quoteMint, 3, 3)}</span> : t.quoteKind}
+                        {formatAmount(t.quoteAmount)} {t.quoteKind === "OTHER" || t.quoteKind === "USD" ? <TokenLabel mint={t.quoteMint} tokens={tokens} compact /> : t.quoteKind}
                         {t.quoteKind === "OTHER" ? <span className="ml-1"><Badge tone="warn" title="Token-for-token swap: no SOL/USD price">unpriced</Badge></span> : null}
                       </td>
                       <td className="td text-xs text-muted">{t.source}</td>

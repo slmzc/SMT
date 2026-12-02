@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { shortAddress, summarizeBacktrack, BACKTRACK_LIMITS } from "@smia/shared";
+import { getTokenNames } from "@/lib/token-names";
 import { getBacktrackRepository, getConfig } from "@/lib/repository";
 import { addBudgetAction, runBacktrackAction } from "../actions";
 import { Badge, EmptyState, Notice, PageHeader, Stat } from "@/components/ui";
@@ -20,6 +21,8 @@ export default async function CampaignPage({ params, searchParams }: { params: P
   if (!campaign) notFound();
   const [tokens, wallets] = await Promise.all([repo.listTokens(id), repo.listWallets(id)]);
   const s = summarizeBacktrack(tokens, wallets);
+  const names = await getTokenNames([...tokens.map((t) => t.mint), ...wallets.flatMap((w) => w.evidence.map((e) => e.mint))]);
+  const nameOf = (mint: string, symbol: string | null) => symbol ?? names.get(mint)?.symbol ?? shortAddress(mint);
   const cfg = getConfig();
   const live = cfg.mode === "live" && Boolean(cfg.heliusKey);
   const done = campaign.status === "completed";
@@ -65,7 +68,7 @@ export default async function CampaignPage({ params, searchParams }: { params: P
           {tokens.map((t) => (
             <div key={t.tokenId} className="flex flex-wrap items-center justify-between gap-2 text-sm">
               <div>
-                <Link href={`/tokens/${t.tokenId}`} className="underline">{t.symbol ?? shortAddress(t.mint)}</Link>
+                <Link href={`/tokens/${t.tokenId}`} className="underline">{nameOf(t.mint, t.symbol)}</Link>
                 <span className="text-muted">{t.status === "pending" && t.pagesUsed === 0 ? " • not processed yet" : ` • ${t.buyersFound} early buyers • ${t.launchReached ? "launch reached" : "earliest observed only"}`}{t.note ? ` • ${t.note}` : ""}</span>
               </div>
               <Badge tone={t.status === "done" ? "good" : t.status === "failed" ? "bad" : "neutral"}>{t.status}</Badge>
@@ -94,7 +97,7 @@ export default async function CampaignPage({ params, searchParams }: { params: P
               <ul className="text-muted">
                 {w.evidence.map((e) => (
                   <li key={e.tokenId}>
-                    {e.symbol ?? shortAddress(e.mint)}: bought {when(e.firstBuyAt)}{e.rank ? `, #${e.rank} ${e.launchReached ? "from launch" : "earliest observed"}` : ""} •{" "}
+                    <span title={e.mint}>{nameOf(e.mint, e.symbol)}</span>: bought {when(e.firstBuyAt)}{e.rank ? `, #${e.rank} ${e.launchReached ? "from launch" : "earliest observed"}` : ""} •{" "}
                     <a className="underline" href={`https://solscan.io/tx/${encodeURIComponent(e.signature)}`} target="_blank" rel="noreferrer">transaction</a>
                   </li>
                 ))}

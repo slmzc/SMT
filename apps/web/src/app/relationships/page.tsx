@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ENTITY_KINDS, ENTITY_KIND_LABEL, RELATIONSHIP_TYPES, buildEntityIndex, shortAddress, utcDay, type RelationshipType } from "@smia/shared";
+import { ENTITY_KINDS, ENTITY_KIND_LABEL, RELATIONSHIP_TYPES, buildEntityIndex, pickFocus, shortAddress, utcDay, type RelationshipType } from "@smia/shared";
 import { getRepository } from "@/lib/repository";
 import { getRuntimeConfig } from "@/lib/runtime-settings";
 import { formatInt } from "@/lib/format";
 import { Badge, EmptyState, Notice, PageHeader, Stat } from "@/components/ui";
 import { EdgeList } from "@/components/relationships";
 import { RunLog } from "@/components/relationship-panel";
+import { FlowSection } from "@/components/flow-section";
+import { getTokenNames } from "@/lib/token-names";
 import { addKnownEntityAction, removeKnownEntityAction } from "../wallets/actions";
 
 export const metadata: Metadata = { title: "Relationship Explorer" };
@@ -32,6 +34,9 @@ export default async function RelationshipsPage({ searchParams }: { searchParams
   ]);
   const entities = buildEntityIndex(entityList);
   const lookup = await repo.lookupWallets("solana", [...new Set(edges.flatMap((e) => [e.from, e.to]))]);
+  const tokens = await getTokenNames(edges.flatMap((e) => e.evidence.map((x) => x.asset)));
+  const asked = one(sp.focus);
+  const focus = asked && edges.some((e) => e.from === asked || e.to === asked) ? asked : pickFocus(edges, (a) => entities.has("solana", a));
   const observed = edges.filter((e) => e.basis === "observed").length;
   const demo = cfg.mode === "demo";
 
@@ -39,7 +44,7 @@ export default async function RelationshipsPage({ searchParams }: { searchParams
     <>
       <PageHeader
         title="Relationship Explorer"
-        subtitle="Funding, transfers and shared counterparties with transaction-level evidence. Start a trace from a wallet profile; results from every trace are collected here. The interactive graph arrives with M6."
+        subtitle="See who sent money to whom, as a picture. Every line is backed by transactions you can open."
       />
       <div className="mb-4">
         <Notice tone="warn" title="Relationships are leads, not conclusions">
@@ -53,6 +58,13 @@ export default async function RelationshipsPage({ searchParams }: { searchParams
         <Stat label="API calls today (UTC)" value={`${formatInt(used)} / ${formatInt(cfg.dailyApiCap)}`} hint="hard cap, shared by trade history + tracing" />
         <Stat label="Known entities" value={formatInt(entityList.length)} hint="never expanded, never form clusters" />
       </section>
+
+      {focus ? (
+        <section className="card card-pad mt-3" aria-labelledby="flow-h">
+          <h2 id="flow-h" className="mb-2 text-sm font-semibold">Connection picture</h2>
+          <FlowSection edges={edges} focus={focus} entities={entities} lookup={lookup} recenterBase="/relationships?focus=" />
+        </section>
+      ) : null}
 
       <section className="card card-pad mt-3" aria-labelledby="rel-list-h">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -78,7 +90,7 @@ export default async function RelationshipsPage({ searchParams }: { searchParams
             {demo ? "Demo data has none for this filter." : "Open a wallet and run “Trace relationships”. Nothing is shown until a trace has produced evidence."}
           </EmptyState>
         ) : (
-          <EdgeList edges={edges} lookup={lookup} entities={entities} canAdd={false} />
+          <EdgeList edges={edges} lookup={lookup} entities={entities} tokens={tokens} canAdd={false} />
         )}
       </section>
 

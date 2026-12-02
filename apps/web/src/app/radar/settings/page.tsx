@@ -21,6 +21,7 @@ import { Badge, Notice, PageHeader } from "@/components/ui";
 import { SourceConfigForm, type SourceConfigFormProps } from "@/components/source-config-form";
 import { QualificationForm } from "@/components/qualification-form";
 import { TokenTargetsPanel } from "@/components/token-targets-panel";
+import { withTokenNames } from "@/lib/token-names";
 import { SeedListForm } from "@/components/seed-list-form";
 
 export const metadata: Metadata = { title: "Radar settings" };
@@ -95,7 +96,7 @@ export default async function RadarSettingsPage() {
             <h2 id="tokqual-h" className="text-sm font-semibold">Token qualification rules</h2>
             <TokenQualificationForm values={load.tokenSettings} version={TOKEN_QUALIFICATION_VERSION} />
           </section>
-          <TokenTargetsPanel targets={load.targets} liveMode={live} hasProvider={Boolean(cfg.heliusKey)} />
+          <TokenTargetsPanel targets={await withTokenNames(load.targets)} liveMode={live} hasProvider={Boolean(cfg.heliusKey)} />
           <SeedListForm liveImport={live} />
         </div>
       )}

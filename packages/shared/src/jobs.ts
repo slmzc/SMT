@@ -119,7 +119,9 @@ export async function runScheduler(deps: SchedulerDeps, opts: SchedulerOptions):
   try {
     await deps.jobs.failInterrupted(now().toISOString());
     const due = (await loadJobStates(deps.jobs)).filter((s) =>
-      opts.only ? s.id === opts.only : s.enabled && !s.suspended && (!s.nextRunAt || Date.parse(s.nextRunAt) <= now().getTime()));
+      opts.only ? s.id === opts.only : s.enabled && !s.suspended && (!s.nextRunAt || Date.parse(s.nextRunAt) <= now().getTime()))
+      // Longest-waiting first, so jobs low in the list are not starved when ticks are rare. Ties keep the priority order.
+      .sort((a, b) => (a.nextRunAt ?? "").localeCompare(b.nextRunAt ?? ""));
     for (const state of due) {
       if (now().getTime() - started >= (opts.timeBudgetMs ?? 25_000)) break;
       if (!opts.only && (await deps.jobs.getControl()).paused) break;

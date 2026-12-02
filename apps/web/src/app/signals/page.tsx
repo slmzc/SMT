@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { shortAddress } from "@smia/shared";
+import { TokenLabel } from "@/components/token-label";
+import { getTokenNames } from "@/lib/token-names";
 import { getSignalRepository, getWalletMonitorRepository } from "@/lib/repository";
 import { getConsensusSettings } from "@/lib/runtime-settings";
 import { formatDateTime } from "@/lib/format";
@@ -15,6 +17,7 @@ export default async function SignalsPage() {
   const [signals, control] = await Promise.all([(await getSignalRepository()).list(50), (await getWalletMonitorRepository()).getControl()]);
   const ordered = [...signals].sort((a, b) => Number(b.status === "active") - Number(a.status === "active"));
   const now = new Date().toISOString();
+  const tokens = await getTokenNames(ordered.map((s) => s.mint));
 
   return (
     <>
@@ -39,7 +42,10 @@ export default async function SignalsPage() {
             return (
               <section key={s.id} className="card card-pad space-y-2 text-sm">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <a href={`https://solscan.io/token/${encodeURIComponent(s.mint)}`} target="_blank" rel="noreferrer" className="font-mono underline">{shortAddress(s.mint)}</a>
+                  <span className="flex items-center gap-2">
+                    <TokenLabel mint={s.mint} tokens={tokens} />
+                    <a href={`https://solscan.io/token/${encodeURIComponent(s.mint)}`} target="_blank" rel="noreferrer" className="text-xs underline">explorer ↗</a>
+                  </span>
                   <div className="flex gap-2">
                     <Badge tone={s.level === "strong" ? "good" : "neutral"}>{s.level}</Badge>
                     <Badge tone={s.risk === "pass" ? "good" : s.risk === "fail" ? "bad" : "warn"}>screen: {s.risk.replace("_", " ")}</Badge>

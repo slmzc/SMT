@@ -9,7 +9,7 @@
 The older tick endpoints (discovery, monitor, campaigns, signals) still work. Do not schedule them together with the jobs tick:
 the scheduler's pause, quotas and lock do not cover them.
 
-## Jobs (priority order, one at a time)
+## Jobs (one at a time; longest overdue first, ties in this order)
 | Job | Default interval | Daily call quota | Bound per run |
 |---|---|---|---|
 | monitoring | 5 min | 300 | monitoring settings |

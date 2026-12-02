@@ -101,3 +101,14 @@ describe("operator settings", () => {
     expect((await repo.history())[0]!.changes).toEqual([{ key: "dailyApiCap", from: null, to: 100 }]);
   });
 });
+
+describe("scheduler fairness", () => {
+  it("runs the longest-waiting job first", async () => {
+    const { deps, jobs, order } = setup();
+    await jobs.setControl({ paused: false });
+    const states = await loadJobStates(jobs);
+    for (const s of states) await jobs.saveState({ ...s, nextRunAt: s.id === "clusters" ? "2026-12-01T00:00:00.000Z" : "2026-12-02T09:00:00.000Z" });
+    await runScheduler(deps, { trigger: "tick" });
+    expect(order.slice(0, 2)).toEqual(["clusters", "monitoring"]);
+  });
+});

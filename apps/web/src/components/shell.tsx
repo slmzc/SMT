@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { MODULES } from "@/lib/modules";
 import { ThemeToggle } from "./theme-toggle";
+import { SearchBox } from "./search-box";
 
 const GROUPS = ["Intelligence", "Investigation", "Operations", "System"] as const;
 
@@ -122,6 +123,7 @@ export function Shell({ children, footer, version }: { children: ReactNode; foot
           </div>
         ) : null}
         <main id="main" className="mx-auto w-full max-w-7xl px-4 py-5 sm:px-6 sm:py-7">
+          {path === "/" || path === "/search" ? null : <div className="mb-4"><SearchBox id="top-search" key={path} /></div>}
           {children}
         </main>
       </div>

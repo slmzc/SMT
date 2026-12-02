@@ -843,3 +843,12 @@ describe("SMR-M14 0028 settings and jobs", () => {
     await expect(db.query("insert into job_runs (job_id, trigger, started_at, calls_used) values ('signals', 'tick', now(), -1)")).rejects.toThrow();
   });
 });
+
+describe("0029 token identities", () => {
+  it("accepts a bounded identity and rejects a non-https logo", async () => {
+    const add = "insert into token_identities (mint, symbol, logo_url, source, fetched_at) values ($1, $2, $3, 't', now())";
+    await db.query(add, ["M1", "ABC", "https://dd.dexscreener.com/a.png"]);
+    await expect(db.query(add, ["M2", "ABC", "http://x/a.png"])).rejects.toThrow();
+    await expect(db.query(add, ["M3", "A".repeat(17), null])).rejects.toThrow();
+  });
+});

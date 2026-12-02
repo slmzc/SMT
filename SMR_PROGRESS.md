@@ -1,5 +1,11 @@
 # SMR_PROGRESS.md — SMR 2.0 checkpoint (resume file)
 
+## Status after v0.7.11 (ease of use, 2026-12-02)
+- Token names (`token-identity.ts`, `lib/token-names.ts`), connection picture (`flow-graph.ts`, `relationship-graph.tsx`), `/search`, new home page. Migration **0029**. Next free migration: 0030.
+- Apply 0029 on a live database; without it addresses are shown instead of names.
+- Partial/planned milestones are unchanged from v0.7.10 (M15, M17, M18 partial; M16 not started).
+- NOT verified live: DexScreener `/tokens/v1` and Helius `getAssetBatch` responses (parsers are fixture-tested).
+
 ## Status after v0.7.10 (SMR-M14 completed + settings page, 2026-12-02)
 - M14 **done**; `/settings` and `/queue` are live. Migration **0028**. Next free migration: 0029. See `docs/scheduler.md`.
 - Remaining partial: M15 (Early Entry / Emerging / Elite views, saved filters), M17 (backtest wiring to stored data and UI, token-signal horizon evaluation, issues list), M18 (restore not rehearsed; scheduler example shipped but not run). Not started: M16.

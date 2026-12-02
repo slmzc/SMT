@@ -20,6 +20,7 @@ import { Badge, EmptyState, Notice, PageHeader, Stat } from "@/components/ui";
 import { SeedListForm } from "@/components/seed-list-form";
 import { InternalSourcesRun } from "@/components/internal-sources-run";
 import { TokenTargetsPanel } from "@/components/token-targets-panel";
+import { withTokenNames } from "@/lib/token-names";
 import { InvestigateQueue } from "@/components/investigate-queue";
 import { AutomationPanel } from "@/components/automation-panel";
 
@@ -185,7 +186,7 @@ export default async function RadarPage() {
         runDisabledReason={null}
       />
 
-      <div className="mt-3"><TokenTargetsPanel targets={targets} liveMode={live} hasProvider={Boolean(cfg.heliusKey)} /></div>
+      <div className="mt-3"><TokenTargetsPanel targets={await withTokenNames(targets)} liveMode={live} hasProvider={Boolean(cfg.heliusKey)} /></div>
 
       <div className="mt-3"><SeedListForm liveImport={live} /></div>
 
