@@ -243,3 +243,6 @@ Done: instant address preview, direct add, team detection, wallet record grades,
 ## Checkpoint v0.7.25 (2026-12-02)
 EVM phase 1: wallet trade history for Ethereum, Base, BNB (Alchemy). Migration 0031. Unverified live.
 Next: balances, token early buyers, money trail for EVM; Helius Parsed Events (credit saving) still open.
+
+## Checkpoint v0.7.26 (2026-12-02)
+EVM gaps audited (table in docs/evm-chains.md). Still Solana only: early buyers, money trail, clusters, profile, monitoring/alerts, risk.

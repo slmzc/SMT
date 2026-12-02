@@ -1,7 +1,16 @@
 # EVM chains (v0.7.25)
 
-Ethereum, Base and BNB Smart Chain wallets can be added, and their trade history refreshed from the wallet page
-("Manage"). Not yet for EVM: balances, early buyers, money trail, clusters, entity profile, radar and alerts.
+## What works where (v0.7.26)
+| Feature | Solana | Ethereum / Base / BNB |
+|---|---|---|
+| Add wallet / token | yes | yes |
+| Search an unsaved address | yes | yes (per chain: market, or balances) |
+| Token details, market, total supply | yes | yes |
+| Wallet balances, trade history, PnL | yes | yes |
+| Early buyers, winners, dev | yes | no |
+| Money trail, clusters, entity profile, graph | yes | no |
+| Live monitoring, radar, alerts, signal results | yes | no |
+| Token risk checks | yes | no (shown as unknown) |
 
 ## Keys (server only)
 `ALCHEMY_API_KEY_ETH`, `ALCHEMY_API_KEY_BASE`, `ALCHEMY_API_KEY_BNB`; `ALCHEMY_API_KEY` is the fallback for a chain

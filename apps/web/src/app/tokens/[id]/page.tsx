@@ -3,14 +3,14 @@ import { OperatorList } from "@/components/operator-list";
 import { loadOperators } from "@/lib/operators";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { shortAddress } from "@smia/shared";
+import { isEvmChain, shortAddress } from "@smia/shared";
 import { getEarlyBuyerRepository, getExtractionProgressRepository, getRepository, getTokenQualificationSettingsRepository, getTokenRepository, getTokenResearchRepository } from "@/lib/repository";
 import { RefreshTokenResearchButton } from "@/components/refresh-token-research";
 import { EvaluateTokenQualificationButton } from "@/components/evaluate-token-qualification";
 import { getTokenQualificationRepository } from "@/lib/repository";
 import { TokenOverrideForm } from "@/components/token-override-form";
 import { deriveTokenTier, effectiveQualification } from "@smia/shared";
-import { Badge, EmptyState, PageHeader } from "@/components/ui";
+import { Badge, EmptyState, PageHeader, Notice } from "@/components/ui";
 import { AnalyzeToken } from "@/components/analyze-token";
 import { BuyerSummary, VERDICT, pct } from "@/components/buyer-results";
 import { BuyerTable } from "@/components/buyer-table";
@@ -28,6 +28,7 @@ import { SOL_MINT, buyerClues, habitClues, impliedMarketCap } from "@smia/shared
 import { getT } from "@/lib/lang-server";
 import { getQuotes } from "@/lib/market";
 import { getTokenSupplies } from "@/lib/token-supply";
+import { getEvmSupply } from "@/lib/evm-read";
 import { loadActivity } from "@/lib/activity";
 import { T } from "@/components/t";
 
@@ -90,7 +91,7 @@ export default async function TokenDetailPage({ params, searchParams }: { params
     new Map([...ops.trails].map(([a, trail]) => [a, trail.main])),
   ), ...habits];
   const t = await getT();
-  const supply = token.chain === "solana" ? (await getTokenSupplies([token.address])).get(token.address) : undefined;
+  const supply = isEvmChain(token.chain) ? (await getEvmSupply(token.chain, token.address)) ?? undefined : (await getTokenSupplies([token.address])).get(token.address);
   // Market cap implied by each buyer's first buy; SOL is converted at today's price, so it is an estimate.
   const solUsd = (await getQuotes([SOL_MINT])).get(SOL_MINT)?.priceUsd ?? null;
   const entryCaps: Record<string, number> = {};
@@ -135,7 +136,9 @@ export default async function TokenDetailPage({ params, searchParams }: { params
           <div><div className="label"><T s={"Market cap"} /></div><div className="font-medium">{latestMarket?.marketCapUsd != null ? `$${Math.round(latestMarket.marketCapUsd).toLocaleString("en-US")}` : "—"}</div></div>
           <div><div className="label">DEX</div><div className="font-medium">{latestMarket?.dex ?? "—"}</div></div>
         </section>
-        <AnalyzeToken tokenId={token.id} autoStart={autoStart} hasBuyers={views.length > 0} topN={topN} />
+        {isEvmChain(token.chain)
+          ? <Notice tone="neutral" title={<T s={"Early buyers are not available for this chain yet"} />}><T s={"Token details and market data are shown. Buyer analysis currently reads Solana only."} /></Notice>
+          : <AnalyzeToken tokenId={token.id} autoStart={autoStart} hasBuyers={views.length > 0} topN={topN} />}
         {extractionProgress?.lastError ? <p className="text-xs text-warn">Last queue extraction error: {extractionProgress.lastError}</p> : null}
         {dev ? <DevCard dev={dev} tokens={tokenNames} /> : views.length ? <p className="text-xs text-muted"><T s={"The creator (dev) has not been identified. Press “Update / continue analysis”; it needs the token's very first transaction."} /></p> : null}
         {views.length ? (

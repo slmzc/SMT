@@ -11,7 +11,7 @@ interface DexScreenerTokenProfile {
   description?: string;
 }
 
-const CHAIN_MAP: Record<string, Chain> = { solana: "solana", base: "base", ethereum: "ethereum", bnb: "bnb" };
+const CHAIN_MAP: Record<string, Chain> = { solana: "solana", base: "base", ethereum: "ethereum", bnb: "bnb", bsc: "bnb" };
 
 /** DexScreener token-profile adapter. Server-side only; never exposes the fetch implementation or credentials. */
 export class DexScreenerProvider implements NewTokenDiscoveryProvider {

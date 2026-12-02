@@ -20,6 +20,8 @@ import { getRuntimeConfig } from "@/lib/runtime-settings";
 import { LifecycleOverrideForm } from "@/components/lifecycle-override-form";
 import { toCandidateSummary, toProvenanceView, toStatusHistory } from "@/lib/provenance-view";
 import { getEvmTokenNames, getTokenNames } from "@/lib/token-names";
+import { getEvmBalances } from "@/lib/evm-read";
+import { EvmBalanceList } from "@/components/evm-panels";
 import { WalletSummary } from "@/components/wallet-summary";
 import { TradingPanel } from "@/components/trading-panel";
 import { RelationshipPanel } from "@/components/relationship-panel";
@@ -88,6 +90,8 @@ export default async function WalletProfilePage({ params }: { params: Promise<{ 
     }
   })();
   // Most recent first: these are the tokens the page shows.
+  // Invented demo wallets are never looked up (reads happen in live mode only).
+  const evmBalances = isEvmChain(w.chain) && !w.isSynthetic ? await getEvmBalances(w.chain, w.address) : null;
   const tokens = isEvmChain(w.chain)
     ? await getEvmTokenNames(w.chain, trades.slice(0, 200).flatMap((t) => [t.tokenMint, t.quoteMint]))
     : await getTokenNames([...trades.slice(0, 200).flatMap((t) => [t.tokenMint, t.quoteMint]), ...edges.flatMap((e) => e.evidence.map((x) => x.asset))]);
@@ -226,6 +230,7 @@ export default async function WalletProfilePage({ params }: { params: Promise<{ 
         {/* Controls */}
         <section className="card card-pad space-y-3" aria-labelledby="ctl-h">
           <h2 id="ctl-h" className="text-sm font-semibold"><T s={"Controls"} /></h2>
+          {isEvmChain(w.chain) ? <p className="text-xs text-warn"><T s={"Live monitoring and alerts read Solana only; following an EVM wallet only marks it."} /></p> : null}
           <div className="flex flex-wrap gap-2">
             <FlagButton id={w.id} flag="watchlist" on={w.isWatchlisted} labelOn="Remove from watchlist" labelOff="Add to watchlist" />
             <FlagButton id={w.id} flag="monitor" on={w.isMonitored} labelOn="Stop monitoring" labelOff="Monitor" />
@@ -292,6 +297,13 @@ export default async function WalletProfilePage({ params }: { params: Promise<{ 
             </ul>
           )}
         </section>
+
+        {isEvmChain(w.chain) && evmBalances ? (
+          <section className="card card-pad lg:col-span-3 space-y-2">
+            <h2 className="text-sm font-semibold"><T s={"Current balances"} /></h2>
+            <EvmBalanceList chain={w.chain} value={evmBalances} />
+          </section>
+        ) : null}
 
         <TradingPanel wallet={w} trades={trades} disabledReason={disabledReason} tokens={tokens} />
 

@@ -38,7 +38,7 @@ export class AlchemyProvider implements TradeHistoryProvider {
     return normalizeEvmBatch(transactions, address);
   }
 
-  private async rpc(method: string, params: unknown[]): Promise<unknown> {
+  async rpc(method: string, params: unknown[]): Promise<unknown> {
     if (this.calls >= this.opts.maxCalls) throw new Limited();
     this.calls++;
     let res: Response;

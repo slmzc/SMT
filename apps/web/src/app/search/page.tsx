@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PreviewCard } from "@/components/address-preview";
+import { EvmSearch } from "@/components/evm-panels";
 import { QuickAdd } from "@/components/quick-add";
 import { previewAddress } from "@/lib/address-preview";
 import { redirect } from "next/navigation";
@@ -100,15 +101,27 @@ export default async function SearchPage({ searchParams }: { searchParams?: Prom
     const token = tokens.find((t) => t.address === address);
     if (token) redirect(`/tokens/${token.id}`);
 
-    const preview = solana ? await previewAddress(address) : null;
-    const mints = preview?.kind === "wallet" ? [...preview.holdings.map((h) => h.mint), ...preview.trades.map((t) => t.tokenMint)] : [];
-    const names = solana ? await getTokenNames([address, ...mints]) : new Map<string, TokenIdentity>();
+    if (!solana) {
+      return (
+        <>
+          <PageHeader title="Address" subtitle={<span className="break-all font-mono">{address}</span>} />
+          <SearchBox initial={q} />
+          <div className="mt-2 space-y-3">
+            <p className="text-sm text-muted"><T s={"Not saved in the app yet."} /></p>
+            <EvmSearch address={address} />
+          </div>
+        </>
+      );
+    }
+
+    const preview = await previewAddress(address);
+    const mints = preview.kind === "wallet" ? [...preview.holdings.map((h) => h.mint), ...preview.trades.map((t) => t.tokenMint)] : [];
+    const names = await getTokenNames([address, ...mints]);
     const identity = names.get(address);
-    const events = solana ? await safe(async () => (await (await getWalletMonitorRepository()).listEvents({ limit: 500 })).filter((e) => e.tokenMint === address).slice(0, 20), []) : [];
+    const events = await safe(async () => (await (await getWalletMonitorRepository()).listEvents({ limit: 500 })).filter((e) => e.tokenMint === address).slice(0, 20), []);
     // A name from the token list also marks a token when no market or mint answer came back.
-    const kind = preview && preview.kind !== "unknown" ? preview.kind : identity?.symbol || identity?.name ? "token" : null;
-    const title = kind === "token" ? `Token ${(preview?.kind === "token" ? preview.symbol : null) ?? identity?.symbol ?? identity?.name ?? ""}` : kind === "wallet" ? "Wallet" : "Address";
-    const evm = chain !== "solana";
+    const kind = preview.kind !== "unknown" ? preview.kind : identity?.symbol || identity?.name ? "token" : null;
+    const title = kind === "token" ? `Token ${(preview.kind === "token" ? preview.symbol : null) ?? identity?.symbol ?? identity?.name ?? ""}` : kind === "wallet" ? "Wallet" : "Address";
     return (
       <>
         <PageHeader title={title} subtitle={<span className="break-all font-mono">{address}</span>} />
@@ -116,14 +129,14 @@ export default async function SearchPage({ searchParams }: { searchParams?: Prom
         <div className="mt-2 card card-pad space-y-4">
           <p className="text-sm text-muted"><T s={"Not saved in the app yet."} /></p>
           <div className="flex flex-wrap items-start gap-2">
-            {kind !== "wallet" ? <QuickAdd chain={chain} address={address} mode={evm ? "token" : "token-analyze"} label={evm ? "Add as token" : "Add token and find winners"} primary={kind === "token"} /> : null}
-            {kind === "token" && !evm ? <QuickAdd chain={chain} address={address} mode="token" label="Add token only" /> : null}
+            {kind !== "wallet" ? <QuickAdd chain={chain} address={address} mode="token-analyze" label="Add token and find winners" primary={kind === "token"} /> : null}
+            {kind === "token" ? <QuickAdd chain={chain} address={address} mode="token" label="Add token only" /> : null}
             {kind !== "token" ? <QuickAdd chain={chain} address={address} mode="wallet" label="Add as wallet" primary={kind === "wallet"} /> : null}
-            {kind !== "token" && !evm ? <QuickAdd chain={chain} address={address} mode="wallet-follow" label="Add wallet and follow" /> : null}
+            {kind !== "token" ? <QuickAdd chain={chain} address={address} mode="wallet-follow" label="Add wallet and follow" /> : null}
             <a className="btn" href={explorerUrl(chain, address)} target="_blank" rel="noopener noreferrer"><T s={"Open in explorer ↗"} /></a>
           </div>
-          {kind !== "wallet" && !evm ? <p className="text-xs text-muted"><T s={"“Find winners” reads the early buyers and can use about 100 provider calls from today’s budget."} /></p> : null}
-          {preview ? <PreviewCard preview={preview} tokens={names} /> : <p className="text-sm"><T s={"Live details are available for Solana addresses only. For another EVM chain, add it from the Tokens or Wallets page."} /></p>}
+          {kind !== "wallet" ? <p className="text-xs text-muted"><T s={"“Find winners” reads the early buyers and can use about 100 provider calls from today’s budget."} /></p> : null}
+          <PreviewCard preview={preview} tokens={names} />
           {kind ? (
             <details className="text-sm">
               <summary className="cursor-pointer text-muted">Not a {kind}?</summary>

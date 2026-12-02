@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.7.26] - 2026-12-02
+
+### Added
+- Searching a 0x address shows, per EVM chain, the token market or the wallet balances, with add buttons.
+- EVM wallet balances; EVM token total supply and decimals; Ethereum and Base in the add-token form.
+
+### Fixed
+- BNB market data was never matched (DexScreener names the chain `bsc`).
+- EVM token pages no longer offer buyer analysis that can only be refused.
+
 ## [0.7.25] - 2026-12-02
 
 ### Added

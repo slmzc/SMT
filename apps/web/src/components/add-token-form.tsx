@@ -18,6 +18,8 @@ export function AddTokenForm() {
         <label className="label" htmlFor="token-chain"><T s={"Chain"} /></label>
         <select id="token-chain" name="chain" defaultValue="solana" className="input">
           <TOption value="solana" s={"Solana"} />
+          <option value="ethereum">Ethereum</option>
+          <option value="base">Base</option>
           <option value="bnb">BNB</option>
         </select>
       </div>

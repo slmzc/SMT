@@ -62,7 +62,7 @@ export function RelationshipPanel({
       </div>
 
       {wallet.chain !== "solana" ? (
-        <EmptyState title={<T s={"Relationship tracing is Solana-only for now"} />}><T s={"Other chains arrive in M12."} /></EmptyState>
+        <EmptyState title={<T s={"Relationship tracing is Solana-only for now"} />}><T s={"Ethereum, Base and BNB show balances and trade history only."} /></EmptyState>
       ) : (
         <>
           {funding ? (
