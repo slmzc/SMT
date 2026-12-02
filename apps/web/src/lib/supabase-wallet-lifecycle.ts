@@ -52,6 +52,18 @@ export class SupabaseWalletLifecycleRepository implements WalletLifecycleReposit
     fail(error, "save wallet lifecycle");
   }
 
+  async listByStates(states: readonly LifecycleState[], limit = 500): Promise<WalletLifecycleRecord[]> {
+    if (states.length === 0) return [];
+    const { data, error } = await this.db
+      .from("wallet_lifecycle")
+      .select("*")
+      .in("state", [...states])
+      .order("since", { ascending: true })
+      .limit(Math.min(Math.max(1, limit), 1000));
+    fail(error, "list lifecycle by states");
+    return ((data ?? []) as Row[]).map((r) => ({ walletId: r.wallet_id, state: r.state as LifecycleState, pinned: Boolean(r.pinned), since: r.since, updatedAt: r.updated_at }));
+  }
+
   async listHistory(walletId: string, limit = 50): Promise<LifecycleHistoryEntry[]> {
     const { data, error } = await this.db
       .from("wallet_lifecycle_history")

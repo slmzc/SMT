@@ -36,6 +36,11 @@ export const MODULES: ModuleDef[] = [
     guardrails: ["Every metric shows source and timestamp", "Missing price/liquidity history is labelled"],
   },
   {
+    slug: "activity", title: "Live Activity", group: "Intelligence", milestone: "M12", status: "live",
+    purpose: "New buys and sells by Qualified and Elite wallets, with polling status, gaps and provider errors.",
+    planned: [], guardrails: [],
+  },
+  {
     slug: "campaigns", title: "Reverse Discovery", group: "Intelligence", milestone: "M9", status: "live",
     purpose: "Auditable campaigns that investigate wallets linked to historical winners.",
     planned: [], guardrails: [],

@@ -230,6 +230,8 @@ export interface WalletLifecycleRepository {
   /** Upserts the record; appends `entry` when given. History is append-only. */
   save(record: WalletLifecycleRecord, entry: Omit<LifecycleHistoryEntry, "id" | "createdAt"> | null): Promise<void>;
   listHistory(walletId: string, limit?: number): Promise<LifecycleHistoryEntry[]>;
+  /** SMR-M12: wallets currently in any of `states` (oldest `since` first, bounded). Read-only. */
+  listByStates(states: readonly LifecycleState[], limit?: number): Promise<WalletLifecycleRecord[]>;
 }
 
 export interface LifecycleScoreSnapshot {
@@ -354,6 +356,15 @@ export class MemoryWalletLifecycleRepository implements WalletLifecycleRepositor
       this.seq += 1;
       this.history.push({ ...entry, id: `lh-${this.seq}`, createdAt: record.updatedAt });
     }
+  }
+
+  async listByStates(states: readonly LifecycleState[], limit = 500): Promise<WalletLifecycleRecord[]> {
+    const wanted = new Set<string>(states);
+    return [...this.records.values()]
+      .filter((r) => wanted.has(r.state))
+      .sort((a, b) => a.since.localeCompare(b.since) || a.walletId.localeCompare(b.walletId))
+      .slice(0, Math.min(Math.max(1, limit), 1000))
+      .map((r) => ({ ...r }));
   }
 
   async listHistory(walletId: string, limit = 50): Promise<LifecycleHistoryEntry[]> {

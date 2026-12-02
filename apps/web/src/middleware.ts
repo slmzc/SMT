@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 
 /**
  * Interim access control (until Supabase Auth + RLS policies in M13):
- * - If SMIA_ACCESS_PASSWORD is set, every page/API except /api/health and /api/discovery/tick requires HTTP Basic auth.
+ * - If SMIA_ACCESS_PASSWORD is set, every page/API except /api/health, /api/discovery/tick and /api/monitor/tick requires HTTP Basic auth.
  *   (The tick endpoint authenticates itself with SMIA_CRON_SECRET and answers 404 when that is unset.)
  * - In staging/production, a deployment WITHOUT a password fails closed (503) unless it is demo-only.
  */
@@ -44,5 +44,5 @@ export function middleware(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!api/health|api/discovery/tick|_next/static|_next/image|favicon.ico).*)"],
+  matcher: ["/((?!api/health|api/discovery/tick|api/monitor/tick|_next/static|_next/image|favicon.ico).*)"],
 };

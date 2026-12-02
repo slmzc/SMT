@@ -1,5 +1,12 @@
 # SMR_PROGRESS.md — SMR 2.0 checkpoint (resume file)
 
+## Status after v0.7.7 (SMR-M12 completed, 2026-12-02)
+- M12 is now **done**: bounded polling monitor for Elite (priority) / Qualified (standard) wallets (Emerging/Watch optional, off by default), deduplicated buy/sell activity events with detection delay, backoff + suspension, recorded gaps and rate limits, daily-budget reservation per call, mute/retry/pause controls, `/activity` page, `POST /api/monitor/tick`. Migration **0025**. Next free migration: 0026. See CHANGELOG 0.7.7 and `docs/monitoring.md`.
+- **Monitoring starts PAUSED.** After applying 0025, open `/activity`, press "Start monitoring" and schedule `POST /api/monitor/tick` (same cron-secret header as the discovery tick).
+- **Owner decision to confirm:** M12 is marked `done` because its four acceptance criteria are met, but two scope items are NOT built: a running position balance per wallet+token ("position changes" are shown as individual buys and sells) and push/streaming events. Change the status in `apps/web/src/lib/smr-milestones.ts` if you want M12 to stay `partial`.
+- Verification: see the final report of this session (`npm ci`, typecheck, lint, tests incl. PGlite SQL suite, build, secret scan). NOT run: anything against live Supabase or live Helius.
+- Remaining partial: M9, M14, M15, M17, M18. Not started: M13 (needs M12 events + M10 clusters: now unblocked), M16. Next suggested: M13 (consensus of independent clusters) or M9 (true winner-token backtracking).
+
 ## Status after v0.7.6 (SMR-M10 completed, 2026-12-02)
 - M10 is now **done**: reproducible clusters (stable `cl-…` key = hash of chain + sorted members, algorithm `cluster-2`, params stored), versioned numbered runs (`wallet_cluster_runs`, newest 20 per chain, run-to-run diff, `building` -> `complete` so a failed rebuild never replaces the last good run), append-only confirm/dismiss feedback (`wallet_cluster_feedback`, audit note 10-500 chars, applies only to the exact member set; changed member set = "Changed since review"). Migration **0024** (backfills old clusters as run 0). See CHANGELOG 0.7.6 and `docs/clusters.md`. Next free migration: 0025.
 - **Owner decision to confirm:** M10 is marked `done` because all four acceptance criteria are met, but two scope bullets are NOT built: an interactive graph view and a synchronized-entry signal. If you want M10 to stay `partial` until they exist, change its status in `apps/web/src/lib/smr-milestones.ts`.

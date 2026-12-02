@@ -60,3 +60,4 @@ export * from "./early-buyer-extraction";
 export * from "./wallet-lifecycle";
 export * from "./backtest";
 export * from "./entity-labels";
+export * from "./wallet-monitor";

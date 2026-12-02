@@ -737,3 +737,59 @@ describe("0024 backfill of clusters stored before versioning", () => {
     await legacy.close();
   });
 });
+
+describe("SMR-M12 0025 wallet monitoring tables", () => {
+  const WALLET = "7vfCXTUXx5WJV5JADk17DUJ4ksgau7utNKj4b963voxs";
+  const ev = `insert into wallet_activity_events (wallet_id, wallet_address, signature, token_mint, side, block_time, token_amount, quote_mint, quote_amount, quote_kind, source, tier)
+              values ($1, $2, $3, $4, $5, now(), 5, 'So11111111111111111111111111111111111111112', 2, 'SOL', 'JUPITER', 'priority')`;
+  let walletId: string;
+  beforeAll(async () => {
+    walletId = (await ingest("manual", "m12", "2026-12-01T00:00:00Z", WALLET)).out_wallet_id;
+  });
+
+  it("starts paused", async () => {
+    const r = await db.query<{ paused: boolean }>("select paused from wallet_monitor_control where id = 1");
+    expect(r.rows).toEqual([{ paused: true }]);
+    await expect(db.query("insert into wallet_monitor_control (id, paused) values (2, false)")).rejects.toThrow(); // single row only
+  });
+
+  it("an event is unique per wallet, signature, token and side", async () => {
+    await db.query(ev, [walletId, WALLET, "sig1", "MINT1", "buy"]);
+    await expect(db.query(ev, [walletId, WALLET, "sig1", "MINT1", "buy"])).rejects.toThrow(/dedupe|unique/i);
+    await db.query(ev, [walletId, WALLET, "sig1", "MINT1", "sell"]); // token-for-token swap: other side is a different event
+    await db.query(ev, [walletId, WALLET, "sig1", "MINT2", "buy"]);
+    const r = await db.query<{ n: number }>("select count(*)::int n from wallet_activity_events where wallet_id=$1", [walletId]);
+    expect(r.rows[0]!.n).toBe(3);
+  });
+
+  it("ON CONFLICT DO NOTHING returns only the new rows (what the adapter relies on to count inserts)", async () => {
+    const sql = `${ev} on conflict (wallet_id, signature, token_mint, side) do nothing returning id`;
+    const again = await db.query(sql, [walletId, WALLET, "sig1", "MINT1", "buy"]);
+    expect(again.rows).toHaveLength(0);
+    const fresh = await db.query(sql, [walletId, WALLET, "sig9", "MINT1", "buy"]);
+    expect(fresh.rows).toHaveLength(1);
+  });
+
+  it("rejects malformed events", async () => {
+    await expect(db.query(ev, [walletId, WALLET, "sig2", "MINT1", "hold"])).rejects.toThrow(); // side
+    await expect(db.query(ev.replace("values ($1, $2, $3, $4, $5, now(), 5,", "values ($1, $2, $3, $4, $5, now(), 0,"), [walletId, WALLET, "sig3", "MINT1", "buy"])).rejects.toThrow(); // amount > 0
+    await expect(db.query(ev, [walletId, "short", "sig4", "MINT1", "buy"])).rejects.toThrow(); // address length
+  });
+
+  it("monitor state validates tier and watermark order, and cascades with the wallet", async () => {
+    const st = "insert into wallet_monitor_state (wallet_id, tier, enrolled_at, watermark_at) values ($1, $2, $3::timestamptz, $4::timestamptz)";
+    await expect(db.query(st, [walletId, "elite", "2026-12-02T00:00:00Z", "2026-12-02T00:00:00Z"])).rejects.toThrow(); // tier
+    await expect(db.query(st, [walletId, "priority", "2026-12-02T00:00:00Z", "2026-12-01T00:00:00Z"])).rejects.toThrow(); // watermark before enrollment
+    await db.query(st, [walletId, "priority", "2026-12-02T00:00:00Z", "2026-12-02T00:00:00Z"]);
+    await db.query("delete from wallets where id=$1", [walletId]);
+    const s = await db.query<{ n: number }>("select count(*)::int n from wallet_monitor_state where wallet_id=$1", [walletId]);
+    const e = await db.query<{ n: number }>("select count(*)::int n from wallet_activity_events where wallet_id=$1", [walletId]);
+    expect(s.rows[0]!.n + e.rows[0]!.n).toBe(0);
+  });
+
+  it("run rows validate status and trigger", async () => {
+    await db.query("insert into wallet_monitor_runs (trigger, status) values ('manual','ok')");
+    await expect(db.query("insert into wallet_monitor_runs (trigger, status) values ('cron','ok')")).rejects.toThrow();
+    await expect(db.query("insert into wallet_monitor_runs (trigger, status) values ('tick','done')")).rejects.toThrow();
+  });
+});

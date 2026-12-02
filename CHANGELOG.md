@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.7.7] - 2026-12-02
+
+### SMR-M12 completed: live activity monitoring of Qualified / Elite wallets
+
+- **Bounded polling monitor** (`packages/shared/src/wallet-monitor.ts`, pure rules + a service over repository interfaces): Elite = priority tier (5 min), Qualified = standard (15 min), Emerging/Watch = optional low tier (off by default, 6 h). Per run: at most N wallets (default 10), one provider page per wallet, longest-unpolled first, Elite before Qualified. A newly seen wallet is *enrolled* without a provider call: monitoring starts then, earlier swaps are history, never "live activity".
+- **Events:** new swaps become buy/sell events with token, amounts, SOL/USD leg ("unpriced" for token-for-token), DEX source, swap time and detection time. Unique per (wallet, signature, token, side) so repeated reads never duplicate; a 30 min overlap before the watermark keeps late-indexed swaps. Transfers are not events.
+- **Visible problems:** provider errors back a wallet off (5 min doubling to 6 h) and suspend it after repeated failures until a person retries; rate limits stop the run without blaming the wallet; gaps (page stops short of the watermark, event cap exceeded, partial page under a rate limit) are counted on the wallet and the run; error text is redacted. The feed marks events detected later than twice the tier interval as `late`.
+- **Budget and controls:** calls are reserved from the daily budget before each request (tick = automation share, manual = whole cap) and unused calls are handed back; monitoring starts **paused**; Start/Pause, Run now, per-wallet Mute/Unmute/Retry. `POST /api/monitor/tick` (cron secret; excluded from the Basic-auth middleware like the discovery tick). New env: `SMR_MONITOR_*` (see `.env.example`, `docs/monitoring.md`).
+- **Migration 0025:** `wallet_monitor_control`, `wallet_monitor_state`, `wallet_activity_events`, `wallet_monitor_runs` (RLS deny-by-default). Next free migration: 0026.
+- **UI:** `/activity` (Live Activity) with control, status cards, filtered feed, wallets needing attention, recent runs. Overview tracker: M12 is `done`.
+- **Interface change:** `WalletLifecycleRepository` gains `listByStates(states, limit)` (memory and Supabase implementers updated; there were no others).
+- Tests: 31 shared tests (tiers, config, due selection, detection, run behaviour with a fake provider including budget, backoff, suspension, rate limit, gaps, demotion, mute), 6 SQL tests on PGlite for 0025, 6 web tests (view helpers, env parsing).
+- Limits: polling (an event is seen up to one interval late); one page per poll means a very active wallet can leave a recorded gap; no running position balance (individual buys/sells only); no streaming, no consensus (M13), no notifications (M16); events are not pruned automatically; Helius paging/shapes and the Supabase adapter / migration 0025 are not verified against live services. See `docs/monitoring.md`.
+
 ## [0.7.6] - 2026-12-02
 
 ### SMR-M10 completed: versioned, reproducible clusters with confirm/dismiss feedback
