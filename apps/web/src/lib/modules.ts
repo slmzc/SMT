@@ -46,10 +46,9 @@ export const MODULES: ModuleDef[] = [
     planned: [], guardrails: [],
   },
   {
-    slug: "signals", title: "Signals", group: "Intelligence", milestone: "M8", status: "planned",
-    purpose: "Noise-controlled, evidence-based smart-money signals with Telegram alerts.",
-    planned: ["Signal rules with severity, confidence, freshness and rationale", "Deduplication, cooldown and alert grouping", "Inbox with read/acknowledge state; Telegram delivery log and retries"],
-    guardrails: ["Every alert states what, why, evidence, confidence and caveat", "A Telegram failure never loses the signal"],
+    slug: "signals", title: "Signals", group: "Intelligence", milestone: "M8", status: "live",
+    purpose: "Explainable consensus of independent qualified wallets. Notifications are not built.",
+    planned: [], guardrails: [],
   },
   { slug: "relationships", title: "Relationship Explorer", group: "Investigation", milestone: "M3", status: "live", purpose: "Funding paths, transfers and counterparties with transaction evidence. The interactive graph arrives with M6.", planned: [], guardrails: [] },
   {

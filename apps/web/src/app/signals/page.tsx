@@ -1,0 +1,71 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { DEFAULT_CONSENSUS_CONFIG, shortAddress } from "@smia/shared";
+import { getSignalRepository, getWalletMonitorRepository } from "@/lib/repository";
+import { formatDateTime } from "@/lib/format";
+import { Badge, EmptyState, Notice, PageHeader } from "@/components/ui";
+import { recomputeSignalsAction } from "./actions";
+
+export const metadata: Metadata = { title: "Signals" };
+export const dynamic = "force-dynamic";
+
+export default async function SignalsPage() {
+  const [signals, control] = await Promise.all([(await getSignalRepository()).list(50), (await getWalletMonitorRepository()).getControl()]);
+  const ordered = [...signals].sort((a, b) => Number(b.status === "active") - Number(a.status === "active"));
+  const now = new Date().toISOString();
+
+  return (
+    <>
+      <PageHeader
+        title="Signals"
+        subtitle={`Independent Qualified and Elite wallets buying the same token within ${DEFAULT_CONSENSUS_CONFIG.windowMinutes / 60} hours. Wallets in one cluster count once. Research input only, not a recommendation.`}
+        actions={
+          <form action={recomputeSignalsAction}>
+            <button type="submit" className="btn btn-primary">Recalculate</button>
+          </form>
+        }
+      />
+      <div className="space-y-4">
+        {control.paused ? (
+          <Notice tone="warn" title="Monitoring is paused">Signals are built from monitored activity. <Link href="/activity" className="underline">Start monitoring</Link> to collect new buys.</Notice>
+        ) : null}
+        {ordered.length === 0 ? (
+          <EmptyState title="No signals">A signal needs at least {DEFAULT_CONSENSUS_CONFIG.minGroups} independent qualified buyers of one token.</EmptyState>
+        ) : (
+          ordered.map((s) => {
+            const stale = s.status === "active" && s.expiresAt <= now;
+            return (
+              <section key={s.id} className="card card-pad space-y-2 text-sm">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <a href={`https://solscan.io/token/${encodeURIComponent(s.mint)}`} target="_blank" rel="noreferrer" className="font-mono underline">{shortAddress(s.mint)}</a>
+                  <div className="flex gap-2">
+                    <Badge tone={s.level === "strong" ? "good" : "neutral"}>{s.level}</Badge>
+                    <Badge tone={s.risk === "pass" ? "good" : s.risk === "fail" ? "bad" : "warn"}>screen: {s.risk.replace("_", " ")}</Badge>
+                    <Badge tone={s.status === "active" && !stale ? "good" : "neutral"}>{stale ? "out of date: recalculate" : s.status}</Badge>
+                  </div>
+                </div>
+                <div>
+                  Confidence {s.confidence.toFixed(2)} • data completeness {s.completeness.toFixed(2)} • {s.walletCount} wallets / {s.groupCount} independent • spread {s.spreadMinutes} min •
+                  net (estimated) {s.netSol} SOL{s.netUsd ? `, ${s.netUsd} USD` : ""}
+                </div>
+                <ul className="list-disc pl-5 text-muted">{s.explanation.map((x) => <li key={x}>{x}</li>)}</ul>
+                <ul>
+                  {s.evidence.map((e) => (
+                    <li key={e.walletId}>
+                      <Link href={`/wallets/${e.walletId}`} className="font-mono underline">{shortAddress(e.address)}</Link> {e.tier}, {e.buys} buy(s), {e.sells} sell(s), first {formatDateTime(e.firstBuyAt)}
+                      {e.clusterKey ? " • clustered" : ""}{e.counted ? "" : " • not counted"} •{" "}
+                      {e.signatures[0] ? <a href={`https://solscan.io/tx/${encodeURIComponent(e.signatures[0])}`} target="_blank" rel="noreferrer" className="underline">transaction</a> : null}
+                    </li>
+                  ))}
+                </ul>
+                <div className="text-xs text-muted">
+                  Revision {s.revision} • updated {formatDateTime(s.updatedAt)} • {s.status === "active" ? `lapses by ${formatDateTime(s.expiresAt)}` : s.closedReason}
+                </div>
+              </section>
+            );
+          })
+        )}
+      </div>
+    </>
+  );
+}

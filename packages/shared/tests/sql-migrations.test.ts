@@ -816,3 +816,13 @@ describe("SMR-M9 0026 backtracking tables", () => {
     expect((await db.query(lease, [id, "b", "2026-12-02T10:05:00Z", "2026-12-02T10:10:00Z"])).rows).toHaveLength(1);
   });
 });
+
+describe("SMR-M13 0027 token signals", () => {
+  const add = "insert into token_signals (id, mint, status, level, confidence, data, created_at, updated_at) values (gen_random_uuid(), $1, $2, 'watch', $3, '{}', now(), now())";
+  it("allows one active signal per mint and bounds confidence", async () => {
+    await db.query(add, ["M", "active", 0.5]);
+    await expect(db.query(add, ["M", "active", 0.5])).rejects.toThrow(/unique|duplicate/i);
+    await db.query(add, ["M", "expired", 0.5]);
+    await expect(db.query(add, ["N", "active", 1.5])).rejects.toThrow();
+  });
+});

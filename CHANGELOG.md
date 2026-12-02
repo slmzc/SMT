@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.7.9] - 2026-12-02
+
+### SMR-M13 completed: consensus and token signals
+
+- Independent Qualified/Elite buyers per token in a 6 h window; one vote per cluster; repeated buys count once.
+- Level, confidence, data completeness, token screen, net amounts and full wallet evidence; expiry, withdrawal and cooldown.
+- `/signals` page and `POST /api/signals/tick`. No provider calls, no notifications.
+- Migration **0027**. Not verified against live Supabase.
+
 ## [0.7.8] - 2026-12-02
 
 ### SMR-M9 completed: reverse discovery from historical winner tokens

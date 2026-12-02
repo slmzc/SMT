@@ -1,5 +1,11 @@
 # SMR_PROGRESS.md — SMR 2.0 checkpoint (resume file)
 
+## Status after v0.7.9 (SMR-M13 completed, 2026-12-02)
+- M13 is now **done** (`consensus.ts`, migration **0027**, `/signals`, `POST /api/signals/tick`). See `docs/signals.md`. Next free migration: 0028.
+- Apply 0027 before opening `/signals` live. Signals need monitoring started (M12) and Qualified/Elite wallets (M7).
+- NOT built: settings UI for window/cooldown, automatic token screening, notifications (M16).
+- Remaining partial: M14, M15, M17, M18. Not started: M16.
+
 ## Status after v0.7.8 (SMR-M9 completed, 2026-12-02)
 - M9 is now **done**: backtracking campaigns (`backtrack.ts`, migration **0026**, `/campaigns`, `POST /api/campaigns/tick`). See `docs/backtracking.md`. Next free migration: 0027.
 - Apply migration 0026 before opening `/campaigns` on a live database (the page reads the new table).
