@@ -1,6 +1,6 @@
 import "server-only";
 import {
-  SyntheticTokenProvider, TokenAnalysisRefusedError, WINNER_SOURCE, analyzeBuyer, findEarlyBuyers, pendingBuyers, storedCreator, tokenResults,
+  SyntheticTokenProvider, TokenAnalysisRefusedError, WINNER_SOURCE, analyzeBuyer, findEarlyBuyers, moneyFrontier, pendingBuyers, readMoneyWallet, storedCreator, tokenResults,
   type RelationshipEdge, type StoredEarlyBuyer, type TokenAnalysisDeps, type TokenRecord, type TokenResult,
 } from "@smia/shared";
 import { rebuildClusters } from "./clusters";
@@ -45,6 +45,12 @@ async function setup(tokenId: string) {
 
 const rebuild = () => rebuildClusters().catch((e) => logger.warn("cluster rebuild after analysis failed", { error: e instanceof Error ? e.message : String(e) }));
 
+/** Pass-through wallets behind the buyers that still have to be read (so the main wallet can be found). */
+async function moneyPending(deps: TokenAnalysisDeps, input: { tokenId: string; topN: number }, skip: ReadonlySet<string> = new Set()) {
+  const buyers = (await deps.earlyBuyers.listForToken(input.tokenId, { limit: input.topN })).map((b) => ({ address: b.walletAddress, firstBuyAt: b.firstBuyAt }));
+  return moneyFrontier(deps.wallets, buyers, skip);
+}
+
 /** One bounded step: first find the buyers, then analyze a few of them. The page calls it until `done`. */
 export async function analyzeTokenStep(tokenId: string, find: boolean, skip: readonly string[]): Promise<AnalysisStep> {
   const fail = (message: string): AnalysisStep => ({ ok: false, done: true, message, processed: [], failed: [], total: 0, remaining: 0 });
@@ -59,7 +65,8 @@ export async function analyzeTokenStep(tokenId: string, find: boolean, skip: rea
     };
     if (find) {
       const r = await findEarlyBuyers(deps, input);
-      const remaining = (await pendingBuyers(deps, input)).length;
+      const unread = (await pendingBuyers(deps, input)).length;
+      const remaining = unread || (r.buyers ? (await moneyPending(deps, input)).length : 0);
       if (r.buyers === 0) {
         const why = r.transactions === 0
           ? "The provider returned no transactions for this mint."
@@ -71,6 +78,32 @@ export async function analyzeTokenStep(tokenId: string, find: boolean, skip: rea
       return { ok: true, done: remaining === 0, message: remaining === 0 ? `${found} All were read in the last 24 hours. Analysis finished.` : found, processed: [], failed: [], total: await count(), remaining };
     }
     const pending = await pendingBuyers(deps, input, new Set(skip));
+    if (!pending.length) {
+      // Buyers are read: now follow the money back through wallets that only pass it on (up to 3 steps).
+      const money = await moneyPending(deps, input, new Set(skip));
+      const read: string[] = [];
+      const missed: string[] = [];
+      let outOfBudget = false;
+      for (const address of money.slice(0, PER_STEP)) {
+        try {
+          if (!(await readMoneyWallet({ wallets: deps.wallets, provider: deps.provider, dailyCap: input.dailyCap, synthetic: input.synthetic }, address, "In the money path of an early buyer"))) {
+            outOfBudget = true;
+            break;
+          }
+          read.push(address);
+        } catch (e) {
+          logger.warn("money trail read failed", { error: e instanceof Error ? e.message : String(e) });
+          missed.push(address);
+        }
+      }
+      const left = outOfBudget ? 0 : (await moneyPending(deps, input, new Set([...skip, ...missed]))).length;
+      if (!left) await rebuild();
+      const base = await count();
+      return {
+        ok: true, done: left === 0, processed: read, failed: missed, total: base + left, remaining: left,
+        message: outOfBudget ? "Analysis finished. Today's provider budget ran out before every money path was followed." : left ? `Following the money back: ${left} wallet(s) left…` : "Analysis finished.",
+      };
+    }
     const processed: string[] = [];
     const failed: string[] = [];
     for (const address of pending.slice(0, PER_STEP)) {
@@ -84,7 +117,8 @@ export async function analyzeTokenStep(tokenId: string, find: boolean, skip: rea
         failed.push(address);
       }
     }
-    const remaining = pending.length - processed.length - failed.length;
+    let remaining = pending.length - processed.length - failed.length;
+    if (remaining === 0) remaining = (await moneyPending(deps, input, new Set(skip))).length;
     if (remaining === 0) await rebuild();
     return { ok: true, done: remaining === 0, message: remaining ? `${remaining} wallets left…` : "Analysis finished.", processed, failed, total: await count(), remaining };
   } catch (e) {

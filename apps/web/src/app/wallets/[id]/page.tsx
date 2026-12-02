@@ -1,3 +1,6 @@
+import { loadActivity, loadMoved } from "@/lib/activity";
+import { MovedFinder } from "@/components/moved-finder";
+import { ActivityBadge } from "@/components/activity-badge";
 import { OperatorList } from "@/components/operator-list";
 import { WatchMainButton } from "@/components/watch-main-button";
 import { loadOperators } from "@/lib/operators";
@@ -88,6 +91,9 @@ export default async function WalletProfilePage({ params }: { params: Promise<{ 
   const ops = w.chain === "solana" ? await loadOperators([w.address, ...edges.filter((e) => e.directed && e.from === w.address).map((e) => e.to)]) : null;
   const trail = ops?.trails.get(w.address);
   const asMain = ops?.operators.filter((o) => o.main === w.address && o.funded.length) ?? [];
+  const status = w.chain === "solana" ? (await loadActivity([{ address: w.address, walletId: w.id }])).get(w.address) : undefined;
+  const movedMap = status ? await loadMoved() : null;
+  const cameFrom = movedMap ? [...movedMap].filter(([, list]) => list.some((m) => m.address === w.address)).map(([from]) => from) : [];
   const provenance = w.provenance.map((p) => toProvenanceView(p, { synthetic: w.isSynthetic, chain: w.chain }));
   const entities = buildEntityIndex(entityList);
   const relLookup = await repo.lookupWallets(w.chain, [...new Set(edges.flatMap((e) => [e.from, e.to]))]);
@@ -131,6 +137,22 @@ export default async function WalletProfilePage({ params }: { params: Promise<{ 
       ) : null}
 
       <WalletSummary trades={trades} edges={edges} address={w.address} tier={LIFECYCLE_LABELS[lifecycleState]} tokens={tokens} />
+
+      {status ? (
+        <section className="card card-pad mb-4 space-y-2" aria-labelledby="act-h">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 id="act-h" className="text-sm font-semibold">Is it still in use?</h2>
+            <ActivityBadge status={status} always />
+          </div>
+          <p className="text-sm text-muted">
+            {status.lastTradeAt ? `Last trade ${formatDateTime(status.lastTradeAt)}. ` : "No trade is loaded. "}
+            {status.typicalGapDays ? `It usually trades about every ${status.typicalGapDays} day(s). ` : ""}
+            {status.asOf ? `History read ${formatDateTime(status.asOf)}.` : ""}
+          </p>
+          {cameFrom.length ? <p className="text-sm">May continue from {cameFrom.map((a) => <Link key={a} className="mr-2 font-mono underline" href={`/search?q=${a}`}>{shortAddress(a, 5, 5)}</Link>)}<span className="text-muted">(inferred from money received)</span></p> : null}
+          {status.state !== "active" || movedMap?.get(w.address)?.length ? <MovedFinder address={w.address} known={movedMap?.get(w.address) ?? []} /> : null}
+        </section>
+      ) : null}
 
       {ops ? (
         <section className="card card-pad mb-4 space-y-2" aria-labelledby="money-h">

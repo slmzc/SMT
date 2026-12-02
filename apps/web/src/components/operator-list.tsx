@@ -9,8 +9,9 @@ const TONE: Record<Proof, "good" | "info" | "neutral" | "warn" | "bad"> = { prov
 const short = (a: string) => shortAddress(a, 5, 5);
 
 /** Main wallets, drawn as: main → each wallet it paid, with the money and the time, and one shared record. */
-export function OperatorList({ operators, watched, limit = 12 }: { operators: Operator[]; watched: ReadonlySet<string>; limit?: number }) {
+export function OperatorList({ operators, watched, limit = 12, byGain = false }: { operators: Operator[]; watched: ReadonlySet<string>; limit?: number; byGain?: boolean }) {
   const list = operators.filter((o) => o.funded.length);
+  if (byGain) list.sort((a, b) => (b.netSol ?? -Infinity) - (a.netSol ?? -Infinity) || b.tokensWon.length - a.tokensWon.length);
   if (!list.length) return <p className="text-sm text-muted">No main wallet found behind these wallets in the loaded transfers. Money that went through an exchange cannot be followed.</p>;
   const most = Math.max(...list.flatMap((o) => o.funded.map((f) => f.sol)), 0.001);
   return (

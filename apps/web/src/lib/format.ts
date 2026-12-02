@@ -29,3 +29,5 @@ export function formatHours(h: number | null) {
   if (h < 48) return `${h.toFixed(1)} h`;
   return `${(h / 24).toFixed(1)} days`;
 }
+/** Token supply: short form for reading (1B, 999.9M); show the full number alongside where space allows. */
+export const formatSupply = (n: number) => new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 3 }).format(n);

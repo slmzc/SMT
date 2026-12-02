@@ -1,10 +1,13 @@
+import { loadActivity, loadMoved } from "@/lib/activity";
+import { MovedFinder } from "@/components/moved-finder";
+import { ActivityBadge } from "@/components/activity-badge";
 import { OperatorList } from "@/components/operator-list";
 import { loadOperators } from "@/lib/operators";
 import { loadDevs } from "@/lib/dev-intel";
 import { LiveRefresh } from "@/components/live-refresh";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { GRADE_TEXT, TEAM_RULE, WINNER_RULE, gradeRank, shortAddress, type TraderGrade } from "@smia/shared";
+import { GRADE_TEXT, TEAM_RULE, WINNER_RULE, shortAddress, type TraderGrade } from "@smia/shared";
 import { WinnerMap, type WinnerLink } from "@/components/winner-map";
 import { TokenLabel } from "@/components/token-label";
 import { Badge, EmptyState, Notice, PageHeader } from "@/components/ui";
@@ -19,7 +22,12 @@ export const maxDuration = 60;
 
 const TONE: Record<TraderGrade, "good" | "info" | "neutral" | "bad"> = { consistent: "good", repeat: "good", single: "info", "fast-bot": "bad", "net-loss": "bad", thin: "neutral" };
 
-export default async function WinnersPage() {
+const SORTS = { sol: "Most SOL gained", wins: "Most tokens won", roi: "Biggest % gain" } as const;
+type Sort = keyof typeof SORTS;
+
+export default async function WinnersPage({ searchParams }: { searchParams: Promise<{ sort?: string }> }) {
+  const asked = (await searchParams).sort;
+  const sort: Sort = asked && Object.hasOwn(SORTS, asked) ? (asked as Sort) : "sol";
   const { winnerEvents: events, lookup, names: tokens, records, teams, teamOf, next, nameOf, hubCount, checked } = await loadWinnerIntel();
   const links: WinnerLink[] = events.flatMap((e) => {
     const mint = String(e.event.metadata?.mint ?? "");
@@ -29,8 +37,19 @@ export default async function WinnersPage() {
   });
   const byWallet = new Map<string, WinnerLink[]>();
   for (const l of links) byWallet.set(l.wallet, [...(byWallet.get(l.wallet) ?? []), l]);
-  const rank = (list: WinnerLink[]) => gradeRank(records.get(list[0]!.wallet)?.grade ?? "thin");
-  const ranked = [...byWallet.values()].sort((a, b) => rank(a) - rank(b) || b.length - a.length || a[0]!.wallet.localeCompare(b[0]!.wallet));
+  // Every list runs from the largest to the smallest; wallets with no figure come last.
+  for (const list of byWallet.values()) list.sort((a, b) => (b.roi ?? 0) - (a.roi ?? 0));
+  const gain = (list: WinnerLink[]) => records.get(list[0]!.wallet)?.netSol ?? -Infinity;
+  const best = (list: WinnerLink[]) => list[0]!.roi ?? 0;
+  const by: Record<Sort, (a: WinnerLink[], b: WinnerLink[]) => number> = {
+    sol: (a, b) => gain(b) - gain(a) || b.length - a.length,
+    wins: (a, b) => b.length - a.length || gain(b) - gain(a),
+    roi: (a, b) => best(b) - best(a) || gain(b) - gain(a),
+  };
+  const ranked = [...byWallet.values()].sort((a, b) => by[sort](a, b) || a[0]!.wallet.localeCompare(b[0]!.wallet));
+  const activity = await loadActivity(ranked.slice(0, 100).map((l) => ({ address: l[0]!.wallet, walletId: l[0]!.walletId })));
+  const moved = await loadMoved();
+  const stopped = ranked.filter((l) => ["quiet", "unchecked"].includes(activity.get(l[0]!.wallet)?.state ?? ""));
   const devs = (await loadDevs()).byAddress;
   const ops = await loadOperators([...lookup.keys()]);
   const found = new Map(events.map((e) => [e.address, e.event.seenAt]));
@@ -40,7 +59,7 @@ export default async function WinnersPage() {
       <PageHeader title="Winning wallets" subtitle="Wallets found by analyzing tokens, and the tokens each one made a large realized gain on." actions={<LiveRefresh seconds={60} />} />
       <div className="mb-4">
         <Notice tone="neutral" title="What “winner” means here">
-          A sale at least {WINNER_RULE.minRoiPct}% above cost with a gain of at least {WINNER_RULE.minSol} SOL (or ${WINNER_RULE.minUsd}), calculated from partial history without fees. One win can be luck, even a very early buy; look for wins on several tokens, counted together with the main wallet behind them. The badge beside each wallet grades its whole loaded record, and the list is ordered by it. It is not advice and says nothing about the future.
+          A sale at least {WINNER_RULE.minRoiPct}% above cost with a gain of at least {WINNER_RULE.minSol} SOL (or ${WINNER_RULE.minUsd}), calculated from partial history without fees. One win can be luck, even a very early buy; look for wins on several tokens, counted together with the main wallet behind them. The badge beside each wallet grades its whole loaded record. Lists run from the largest to the smallest. It is not advice and says nothing about the future.
         </Notice>
       </div>
       {ranked.length === 0 ? (
@@ -72,7 +91,7 @@ export default async function WinnersPage() {
               Large traders often send money to other wallets and buy from those. A main wallet and the wallets it paid are judged together, and a token two of them won counts once.
               One win proves little. Watching a main wallet follows every new wallet it pays. Inference from transfers, not proof of one owner.
             </p>
-            <OperatorList operators={ops.operators} watched={ops.watched} />
+            <OperatorList operators={ops.operators} watched={ops.watched} byGain />
           </section>
 
           <section className="card card-pad">
@@ -109,9 +128,40 @@ export default async function WinnersPage() {
             )}
           </section>
 
+          {stopped.length ? (
+            <section className="card card-pad space-y-2" aria-labelledby="quiet-h">
+              <h2 id="quiet-h" className="text-sm font-semibold">Winners with no recent trade: they may have moved</h2>
+              <p className="text-xs text-muted">
+                No stored trade for much longer than usual (“not checked lately” means the history has not been read again since). Traders often leave a wallet and carry on from a new one, so an old record does not mean the wallet is still the one to watch.
+                The button reads its latest history, follows its money up to 3 steps and follows the likely new wallets. It uses provider calls from today&apos;s budget.
+              </p>
+              <ul className="divide-y divide-line">
+                {stopped.slice(0, 20).map((list) => {
+                  const w = list[0]!;
+                  return (
+                    <li key={w.wallet} className="space-y-1.5 py-2">
+                      <div className="flex flex-wrap items-center gap-2 text-sm">
+                        <Link className="font-mono font-semibold underline" href={`/wallets/${w.walletId}`}>{w.walletLabel}</Link>
+                        <Badge>{list.length} token{list.length > 1 ? "s" : ""} won</Badge>
+                        <ActivityBadge status={activity.get(w.wallet)} />
+                      </div>
+                      <MovedFinder address={w.wallet} known={moved.get(w.wallet) ?? []} />
+                    </li>
+                  );
+                })}
+              </ul>
+              {stopped.length > 20 ? <p className="text-xs text-muted">{stopped.length - 20} more: open them from the list below.</p> : null}
+            </section>
+          ) : null}
+
           <section className="card card-pad"><h2 className="mb-2 text-sm font-semibold">Who won on what</h2><WinnerMap links={links} devs={[...devs.keys()]} /></section>
           <section className="card card-pad">
-            <h2 className="mb-2 text-sm font-semibold">{ranked.length} wallets</h2>
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold">{ranked.length} wallets · largest first</h2>
+              <nav aria-label="Sort wallets" className="flex flex-wrap gap-1">
+                {(Object.keys(SORTS) as Sort[]).map((k) => <Link key={k} scroll={false} aria-current={k === sort ? "true" : undefined} className={`btn ${k === sort ? "btn-primary" : ""}`} href={`/winners?sort=${k}`}>{SORTS[k]}</Link>)}
+              </nav>
+            </div>
             <ul className="divide-y divide-line">
               {ranked.slice(0, 100).map((list) => {
                 const w = list[0]!;
@@ -125,6 +175,7 @@ export default async function WinnersPage() {
                       {r ? <Badge tone={TONE[r.grade]} title={GRADE_TEXT[r.grade].help}>{GRADE_TEXT[r.grade].label}</Badge> : null}
                       {ops.trails.has(w.wallet) ? <Badge tone="accent" title="Paid by this wallet before buying (inferred)">← {shortAddress(ops.trails.get(w.wallet)!.main, 4, 4)}</Badge> : null}
                       {devs.has(w.wallet) ? <Badge tone="warn" title="Created an analyzed token (inferred)">★ DEV</Badge> : null}
+                      <ActivityBadge status={activity.get(w.wallet)} />
                       {team ? <Badge tone="warn" title="Its wins may not be independent of the other team members">team {team}</Badge> : null}
                       <span className="text-xs text-muted">last detected {formatDateTime(found.get(w.wallet)!)}</span>
                     </div>

@@ -4,7 +4,8 @@ import { shortAddress, type Chain, type TokenRecord, type TokenStatus } from "@s
 import { getTokenRepository } from "@/lib/repository";
 import { AddTokenForm } from "@/components/add-token-form";
 import { Badge, EmptyState, PageHeader } from "@/components/ui";
-import { formatDateTime } from "@/lib/format";
+import { formatDateTime, formatSupply } from "@/lib/format";
+import { getTokenSupplies } from "@/lib/token-supply";
 
 export const metadata: Metadata = { title: "Token Intelligence" };
 export const dynamic = "force-dynamic";
@@ -23,6 +24,7 @@ export default async function TokensPage({ searchParams }: { searchParams: Promi
     page: Number(one(sp, "page") || 1) || 1,
   };
   const data = await (await getTokenRepository()).listTokens(q);
+  const supplies = await getTokenSupplies(data.items.filter((t) => t.chain === "solana").map((t) => t.address));
   return (
     <>
       <PageHeader
@@ -63,7 +65,7 @@ export default async function TokensPage({ searchParams }: { searchParams: Promi
           <div className="overflow-x-auto rounded-lg border border-line">
             <table className="w-full min-w-[42rem] text-left text-xs">
               <thead className="bg-raised text-muted">
-                <tr><th className="px-2 py-1.5">Token</th><th className="px-2 py-1.5">Chain</th><th className="px-2 py-1.5">Status</th><th className="px-2 py-1.5">Intakes</th><th className="px-2 py-1.5">Last seen</th></tr>
+                <tr><th className="px-2 py-1.5">Token</th><th className="px-2 py-1.5">Total supply</th><th className="px-2 py-1.5">Chain</th><th className="px-2 py-1.5">Status</th><th className="px-2 py-1.5">Intakes</th><th className="px-2 py-1.5">Last seen</th></tr>
               </thead>
               <tbody>
                 {data.items.map((t: TokenRecord) => (
@@ -72,6 +74,7 @@ export default async function TokensPage({ searchParams }: { searchParams: Promi
                       <Link href={`/tokens/${t.id}`} className="font-medium hover:underline">{t.symbol ?? t.name ?? shortAddress(t.address)}</Link>
                       <div className="font-mono text-[11px] text-muted" title={t.address}>{shortAddress(t.address, 6, 6)}</div>
                     </td>
+                    <td className="px-2 py-1.5 tabular-nums">{supplies.has(t.address) ? formatSupply(supplies.get(t.address)!.supply) : "—"}</td>
                     <td className="px-2 py-1.5">{t.chain}</td>
                     <td className="px-2 py-1.5"><Badge tone={t.status === "active" ? "good" : "neutral"}>{t.status}</Badge></td>
                     <td className="px-2 py-1.5 tabular-nums">{t.intakeCount}</td>

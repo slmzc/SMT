@@ -17,6 +17,10 @@ export const FUNDING_RULE = {
   lookbackDays: 7,
   /** An address that paid more wallets than this behaves like an exchange or service and is never a "main wallet". */
   maxChildren: 25,
+  /** How far back the money is followed: main → pass-through → pass-through → buyer. */
+  maxSteps: 3,
+  /** A step further back counts only if that payment covers at least this share of what was passed on. */
+  passShare: 0.8,
   /** New wallets taken from one main wallet in one check. */
   newPerCheck: 5,
 } as const;
@@ -33,7 +37,7 @@ export interface TrailOptions {
   /** Only money that arrived before this moment (normally the first buy) counts. */
   before?: string | null;
   isService?: (address: string) => boolean;
-  /** A wallet with no trades of its own only passes money on: look one step further back. */
+  /** A wallet with no trades of its own only passes money on: look one step further back (up to `maxSteps`). */
   isRelay?: (address: string) => boolean;
 }
 
@@ -59,11 +63,16 @@ export function findFunder(address: string, edges: readonly RelationshipEdge[], 
 export function traceMain(address: string, edges: readonly RelationshipEdge[], opts: TrailOptions = {}, hubs = serviceLikeSenders(edges)): Trail | null {
   const first = findFunder(address, edges, opts, hubs);
   if (!first) return null;
-  if (opts.isRelay?.(first.from)) {
-    const second = findFunder(first.from, edges, { ...opts, before: first.at }, hubs);
-    if (second && second.from !== address) return { main: second.from, path: [second.from, first.from, address], sol: first.sol, at: first.at, firstMoney: first.firstMoney };
+  const path = [first.from, address];
+  let step = first;
+  while (path.length - 1 < FUNDING_RULE.maxSteps && opts.isRelay?.(step.from)) {
+    const earlier = findFunder(step.from, edges, { ...opts, before: step.at }, hubs);
+    // Stop at loops, and when the earlier money is too small to be what was passed on.
+    if (!earlier || path.includes(earlier.from) || earlier.sol < step.sol * FUNDING_RULE.passShare) break;
+    path.unshift(earlier.from);
+    step = earlier;
   }
-  return { main: first.from, path: [first.from, address], sol: first.sol, at: first.at, firstMoney: first.firstMoney };
+  return { main: path[0]!, path, sol: first.sol, at: first.at, firstMoney: first.firstMoney };
 }
 
 export type Proof = "proven" | "repeated" | "one-off" | "losing" | "none";

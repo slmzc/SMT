@@ -1,6 +1,6 @@
 import "server-only";
 import {
-  FUNDED_SOURCE, MAIN_TAG, buildEntityIndex, buildOperators, listMainWallets, serviceLikeSenders, traceMain,
+  FUNDED_SOURCE, FUNDING_RULE, MAIN_TAG, buildEntityIndex, buildOperators, listMainWallets, serviceLikeSenders, traceMain,
   type Operator, type RelationshipEdge, type Trade, type Trail,
 } from "@smia/shared";
 import { getRepository } from "./repository";
@@ -30,12 +30,25 @@ export async function loadOperators(addresses: readonly string[], before: Readon
     await Promise.all(wanted.slice(i, i + 10).map((a) => (lookup.has(a) ? read(a, lookup.get(a)!.id) : Promise.resolve())));
   }
 
-  const hubs = serviceLikeSenders(edges);
+  // The wallets behind them, one step at a time as far as the trail goes. Their trades say whether to look further back.
+  const walked = new Set(wanted);
+  let frontier = wanted;
+  for (let step = 0; step < FUNDING_RULE.maxSteps; step++) {
+    const next = [...new Set(edges.filter((e) => e.directed && frontier.includes(e.to) && (e.totalSol ?? 0) >= FUNDING_RULE.minSol && !entities.has("solana", e.from)).map((e) => e.from))]
+      .filter((a) => !walked.has(a)).slice(0, 80);
+    if (!next.length) break;
+    next.forEach((a) => walked.add(a));
+    const saved = await repo.lookupWallets("solana", next);
+    for (let i = 0; i < next.length; i += 10) {
+      await Promise.all(next.slice(i, i + 10).map(async (a) => {
+        if (saved.has(a)) await read(a, saved.get(a)!.id);
+        else edges.push(...(await repo.listRelationships({ chain: "solana", address: a, limit: 100 })));
+      }));
+    }
+    frontier = next;
+  }
+  const hubs = serviceLikeSenders([...new Map(edges.map((e) => [`${e.type}|${e.from}|${e.to}`, e])).values()]);
   const isService = (a: string) => entities.has("solana", a) || hubs.has(a);
-  // Possible relays and mains that are saved wallets: their trades decide whether to look further back, and count in the record.
-  const senders = [...new Set(edges.filter((e) => e.directed && wanted.includes(e.to)).map((e) => e.from))].filter((a) => !trades.has(a) && !isService(a)).slice(0, 60);
-  const senderLookup = await repo.lookupWallets("solana", senders);
-  await Promise.all(senders.filter((a) => senderLookup.has(a)).map((a) => read(a, senderLookup.get(a)!.id)));
 
   const trails = new Map<string, Trail>();
   for (const address of wanted) {
@@ -51,6 +64,7 @@ export async function loadOperators(addresses: readonly string[], before: Readon
   }
 
   const mainAddresses = [...new Set([...trails.values()].map((t) => t.main))].filter((a) => !trades.has(a));
+  // A main already read above is not read twice.
   const mainLookup = await repo.lookupWallets("solana", mainAddresses);
   await Promise.all(mainAddresses.filter((a) => mainLookup.has(a)).map((a) => read(a, mainLookup.get(a)!.id)));
 

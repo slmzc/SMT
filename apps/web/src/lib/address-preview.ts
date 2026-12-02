@@ -7,6 +7,7 @@ import { DexScreenerMarketProvider, SolanaOnChainMetadataProvider } from "./dexs
 import { HeliusProvider } from "./helius";
 import { HeliusBalanceProvider } from "./helius-balance";
 import { logger } from "./logger";
+import { getTokenSupplies } from "./token-supply";
 import { HELIUS } from "./provider-budget";
 import { getRepository } from "./repository";
 import { getRuntimeConfig } from "./runtime-settings";
@@ -18,6 +19,7 @@ export interface TokenPreview {
   symbol: string | null;
   name: string | null;
   decimals: number | null;
+  totalSupply: number | null;
   priceUsd: number | null;
   marketCapUsd: number | null;
   liquidityUsd: number | null;
@@ -42,7 +44,7 @@ export interface WalletPreview {
 export type AddressPreview = TokenPreview | WalletPreview | { kind: "unknown"; demo: boolean; notes: string[] };
 
 const emptyToken = (demo: boolean): TokenPreview => ({
-  kind: "token", demo, symbol: null, name: null, decimals: null, priceUsd: null, marketCapUsd: null, liquidityUsd: null,
+  kind: "token", demo, symbol: null, name: null, decimals: null, totalSupply: null, priceUsd: null, marketCapUsd: null, liquidityUsd: null,
   volume24hUsd: null, buys24h: null, sells24h: null, dex: null, pairCreatedAt: null,
 });
 
@@ -57,7 +59,7 @@ async function walletFromTrades(trades: Trade[]) {
 async function demoPreview(address: string, knownWallet: boolean): Promise<AddressPreview> {
   const isBuyer = Array.from({ length: 12 }, (_, i) => syntheticAddress(`buyer-${i}`)).includes(address);
   if (!isBuyer && knownWallet) return { kind: "wallet", demo: true, sol: 0, holdings: [], holdingCount: 0, notes: ["Demo name: an invented wallet with no trades."], ...(await walletFromTrades([])) };
-  if (!isBuyer) return { ...emptyToken(true), name: "Synthetic demo token", priceUsd: 0.00042, marketCapUsd: 420_000, liquidityUsd: 61_000, volume24hUsd: 188_000, buys24h: 912, sells24h: 640, dex: "synthetic" };
+  if (!isBuyer) return { ...emptyToken(true), totalSupply: 1_000_000_000, name: "Synthetic demo token", priceUsd: 0.00042, marketCapUsd: 420_000, liquidityUsd: 61_000, volume24hUsd: 188_000, buys24h: 912, sells24h: 640, dex: "synthetic" };
   const page = await new SyntheticTokenProvider(syntheticAddress("demo-token-0")).fetchSwapHistory(address);
   const { trades } = normalizeHeliusBatch(page.transactions, address);
   return { kind: "wallet", demo: true, sol: 12.5, holdings: [], holdingCount: 0, notes: [], ...(await walletFromTrades(trades)) };
@@ -74,7 +76,7 @@ async function livePreview(address: string, heliusKey: string | null, dailyCap: 
   if (pair && side) {
     const isBase = pair.baseToken?.address === address;
     return {
-      ...emptyToken(false), symbol: side.symbol ?? null, name: side.name ?? null,
+      ...emptyToken(false), totalSupply: (await getTokenSupplies([address])).get(address)?.supply ?? null, symbol: side.symbol ?? null, name: side.name ?? null,
       // Price and market cap describe the base token of the pair only.
       priceUsd: isBase && pair.priceUsd ? Number(pair.priceUsd) : null,
       marketCapUsd: isBase ? pair.marketCap ?? null : null,
@@ -94,7 +96,7 @@ async function livePreview(address: string, heliusKey: string | null, dailyCap: 
     const count = (n: number) => lease.wallets(wallets).addProviderUsage(HELIUS, day, n);
     if (!knownWallet) await count(2);
     const mint = knownWallet ? null : await new SolanaOnChainMetadataProvider(heliusKey).fetchTokenMetadata("solana", address).catch(() => null);
-    if (mint && mint.decimals !== undefined) return { ...emptyToken(false), symbol: mint.symbol ?? null, name: mint.name ?? null, decimals: mint.decimals };
+    if (mint && mint.decimals !== undefined) return { ...emptyToken(false), symbol: mint.symbol ?? null, name: mint.name ?? null, decimals: mint.decimals, totalSupply: (await getTokenSupplies([address])).get(address)?.supply ?? null };
     await count(3);
     const [balance, page] = await Promise.all([
       new HeliusBalanceProvider(heliusKey).fetchBalances("solana", address).catch((e) => { notes.push(e instanceof Error ? e.message : "Balance lookup failed."); return null; }),

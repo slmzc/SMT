@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.7.17] - 2026-12-02
+### Added
+- Main wallet search now goes up to 3 steps back. Token analysis reads the pass-through wallets behind buyers (only wallets that do not trade are stepped over; an earlier payment must cover at least 80% of what was passed on).
+- Activity state per wallet (active, gone quiet, not checked lately), judged against its own trading rhythm and only up to when its history was read.
+- "Find where it moved and follow": follows a quiet wallet's money forwards (up to 3 steps, at most 8 wallets) and follows the likely new wallets.
+- Total supply on the token page, the token list and the search preview (one cached request per 100 mints).
+
+### Changed
+- Winning Wallets lists run from largest to smallest, with a choice of SOL gained, tokens won or % gain.
+- Token details are at the top of the token page.
+- Token analysis can use up to 4 extra provider calls per buyer for money paths.
+
 ## [0.7.16] - 2026-12-02
 ### Added
 - Main wallet detection: who paid each buying wallet before it bought (SOL transfers, at least 0.3 SOL, 7 days back; one extra hop through a wallet that does not trade; exchanges and services are skipped).

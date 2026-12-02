@@ -1,7 +1,7 @@
 import type { TokenIdentity } from "@smia/shared";
 import { GRADE_TEXT } from "@smia/shared";
 import type { AddressPreview } from "@/lib/address-preview";
-import { formatAmount, formatDateTime, formatSigned } from "@/lib/format";
+import { formatAmount, formatDateTime, formatSigned, formatSupply } from "@/lib/format";
 import { TokenLabel } from "./token-label";
 import { Badge } from "./ui";
 
@@ -31,6 +31,7 @@ export function PreviewCard({ preview, tokens }: { preview: AddressPreview; toke
           {preview.name && preview.symbol ? <span className="text-sm text-muted">{preview.name}</span> : null}
         </div>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <Fact label="Total supply" value={preview.totalSupply === null ? "—" : formatSupply(preview.totalSupply)} />
           <Fact label="Price" value={usd(preview.priceUsd)} />
           <Fact label="Market cap" value={usd(preview.marketCapUsd)} />
           <Fact label="Liquidity" value={usd(preview.liquidityUsd)} />

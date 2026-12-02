@@ -215,3 +215,9 @@ Done: instant address preview, direct add, team detection, wallet record grades,
 - No migration, no new environment variables. Existing Helius webhooks need TRANSFER added to their transaction types.
 - Limits: money through exchanges cannot be traced; a transfer does not prove one owner; 3 main wallets checked per run, 24h lookback; not verified against live Helius.
 - Observed: redrawing the token page from a server action sometimes stalled in the browser; the watch button avoids that redraw. Other buttons on that page were not tested for it.
+
+## Checkpoint 2026-12-02 — v0.7.17
+- Done: 3-step main wallet trail, quiet wallets and successors, sorting on Winning Wallets, token details on top, total supply.
+- No migration, no new environment variables.
+- Limits: money through exchanges cannot be traced; a successor is an inference; supply, 3-step reads and successor search are not verified against live Helius. Demo data has no moved wallet (covered by a unit test only).
+

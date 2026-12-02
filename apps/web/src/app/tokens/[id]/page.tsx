@@ -22,7 +22,9 @@ import { loadTokenBuyers } from "@/lib/token-analysis";
 import { buildNetworkView } from "@/lib/network-view";
 import { getTokenNames } from "@/lib/token-names";
 import { getSettingValues } from "@/lib/runtime-settings";
-import { formatDateTime } from "@/lib/format";
+import { formatDateTime, formatInt, formatSupply } from "@/lib/format";
+import { getTokenSupplies } from "@/lib/token-supply";
+import { loadActivity } from "@/lib/activity";
 
 export const metadata: Metadata = { title: "Token research" };
 export const dynamic = "force-dynamic";
@@ -75,7 +77,13 @@ export default async function TokenDetailPage({ params, searchParams }: { params
       )
     : null;
   const ops = await loadOperators(views.map((v) => v.buyer.walletAddress), new Map(views.map((v) => [v.buyer.walletAddress, v.buyer.firstBuyAt])));
+  const supply = token.chain === "solana" ? (await getTokenSupplies([token.address])).get(token.address) : undefined;
+  const activity = Object.fromEntries(await loadActivity(views.flatMap((v) => (v.walletId ? [{ address: v.buyer.walletAddress, walletId: v.walletId }] : []))));
   const tokenNames = await getTokenNames([token.address, ...views.flatMap((v) => v.otherWins.slice(0, 3).map((r) => r.mint)), ...(dev?.otherTokens.map((t) => t.mint) ?? [])]);
+  // Stored research first; otherwise what the name look-up and the mint account say.
+  const shownName = token.name ?? tokenNames.get(token.address)?.name ?? null;
+  const shownSymbol = token.symbol ?? tokenNames.get(token.address)?.symbol ?? null;
+  const shownDecimals = token.decimals ?? supply?.decimals ?? null;
   return (
     <>
       <PageHeader
@@ -84,6 +92,27 @@ export default async function TokenDetailPage({ params, searchParams }: { params
         actions={<><LiveRefresh /><RefreshTokenResearchButton tokenId={token.id} liveMode={token.status === "active"} /><EvaluateTokenQualificationButton tokenId={token.id} liveMode={token.status === "active"} /></>}
       />
       <div className="space-y-4">
+        {!shownName || !shownSymbol || shownDecimals === null ? (
+          <div className="rounded-lg border border-warn/40 bg-warn/10 px-3 py-2 text-sm text-warn">
+            Token details are not fully resolved yet ({[!shownName && "name", !shownSymbol && "symbol", shownDecimals === null && "decimals"].filter(Boolean).join(", ")} missing). Use <b>Refresh research</b> to retry; unresolved fields are never guessed.
+          </div>
+        ) : null}
+        <section aria-label="Token details" className="card card-pad grid grid-cols-2 gap-3 sm:grid-cols-5">
+          <div className="col-span-2 sm:col-span-5 flex items-center gap-3">
+            {token.logoUrl ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={token.logoUrl} alt="" width={40} height={40} className="h-10 w-10 rounded-full" /> : null}
+            <div className="grid flex-1 grid-cols-3 gap-3">
+              <div><div className="label">Name</div><div className="font-medium">{shownName ?? "unresolved"}</div></div>
+              <div><div className="label">Symbol</div><div className="font-medium">{shownSymbol ?? "unresolved"}</div></div>
+              <div><div className="label">Decimals</div><div className="font-medium">{shownDecimals ?? "unresolved"}</div></div>
+            </div>
+          </div>
+          <div className="col-span-2 sm:col-span-5 break-all font-mono text-xs text-muted">{token.address}</div>
+          <div><div className="label">Total supply</div><div className="font-medium tabular-nums" title={supply ? formatInt(Math.round(supply.supply)) : undefined}>{supply ? formatSupply(supply.supply) : "—"}</div></div>
+          <div><div className="label">Price</div><div className="font-medium">{latestMarket?.priceUsd != null ? `$${latestMarket.priceUsd}` : "—"}</div></div>
+          <div><div className="label">Liquidity</div><div className="font-medium">{latestMarket?.liquidityUsd != null ? `$${Math.round(latestMarket.liquidityUsd).toLocaleString("en-US")}` : "—"}</div></div>
+          <div><div className="label">24h volume</div><div className="font-medium">{latestMarket?.volume24hUsd != null ? `$${Math.round(latestMarket.volume24hUsd).toLocaleString("en-US")}` : "—"}</div></div>
+          <div><div className="label">DEX</div><div className="font-medium">{latestMarket?.dex ?? "—"}</div></div>
+        </section>
         <AnalyzeToken tokenId={token.id} autoStart={autoStart} hasBuyers={views.length > 0} topN={topN} />
         {extractionProgress?.lastError ? <p className="text-xs text-warn">Last queue extraction error: {extractionProgress.lastError}</p> : null}
         {dev ? <DevCard dev={dev} tokens={tokenNames} /> : views.length ? <p className="text-xs text-muted">The creator (dev) has not been identified. Press “Update / continue analysis”; it needs the token&apos;s very first transaction.</p> : null}
@@ -93,7 +122,7 @@ export default async function TokenDetailPage({ params, searchParams }: { params
               <h2 id="eb-h" className="text-sm font-semibold">Early buyers <span className="font-normal text-muted">({buyerCounts.ranked} ranked, {buyerCounts.excluded} pools/services left out)</span></h2>
               {views.some((v) => !v.buyer.launchReached) ? <p className="text-xs text-warn">Some ranks mean “earliest observed”, not “first ever”.</p> : null}
               <BuyerSummary views={views} />
-              <BuyerTable views={views} tokens={tokenNames} dev={dev?.record.address} trails={ops.trails} repeatOperators={new Set([...ops.operatorOf].filter(([, o]) => o.proof === "proven" || o.proof === "repeated").map(([a]) => a))} />
+              <BuyerTable activity={activity} views={views} tokens={tokenNames} dev={dev?.record.address} trails={ops.trails} repeatOperators={new Set([...ops.operatorOf].filter(([, o]) => o.proof === "proven" || o.proof === "repeated").map(([a]) => a))} />
             </section>
             <section className="card card-pad space-y-2" aria-labelledby="mw-h">
               <h2 id="mw-h" className="text-sm font-semibold">Main wallets behind these buyers</h2>
@@ -117,26 +146,6 @@ export default async function TokenDetailPage({ params, searchParams }: { params
             ) : null}
           </>
         ) : null}
-        {!token.name || !token.symbol || token.decimals === null ? (
-          <div className="rounded-lg border border-warn/40 bg-warn/10 px-3 py-2 text-sm text-warn">
-            Token details are not fully resolved yet ({[!token.name && "name", !token.symbol && "symbol", token.decimals === null && "decimals"].filter(Boolean).join(", ")} missing). Use <b>Refresh research</b> to retry; unresolved fields are never guessed.
-          </div>
-        ) : null}
-        <div className="card card-pad grid gap-3 sm:grid-cols-4">
-          <div className="sm:col-span-4 flex items-center gap-3">
-            {token.logoUrl ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={token.logoUrl} alt="" width={40} height={40} className="h-10 w-10 rounded-full" /> : null}
-            <div className="grid flex-1 gap-3 sm:grid-cols-3">
-              <div><div className="label">Name</div><div className="font-medium">{token.name ?? "unresolved"}</div></div>
-              <div><div className="label">Symbol</div><div className="font-medium">{token.symbol ?? "unresolved"}</div></div>
-              <div><div className="label">Decimals</div><div className="font-medium">{token.decimals ?? "unresolved"}</div></div>
-            </div>
-          </div>
-          <div className="sm:col-span-4 break-all font-mono text-xs text-muted">{token.address}</div>
-          <div><div className="label">Price</div><div className="font-medium">{latestMarket?.priceUsd != null ? `$${latestMarket.priceUsd}` : "—"}</div></div>
-          <div><div className="label">Liquidity</div><div className="font-medium">{latestMarket?.liquidityUsd != null ? `$${Math.round(latestMarket.liquidityUsd).toLocaleString("en-US")}` : "—"}</div></div>
-          <div><div className="label">24h volume</div><div className="font-medium">{latestMarket?.volume24hUsd != null ? `$${Math.round(latestMarket.volume24hUsd).toLocaleString("en-US")}` : "—"}</div></div>
-          <div><div className="label">DEX</div><div className="font-medium">{latestMarket?.dex ?? "—"}</div></div>
-        </div>
         <div className="card card-pad">
           <h2 className="text-sm font-semibold">Metadata snapshots</h2>
           {meta.length === 0 ? <EmptyState title="No metadata snapshots yet">Run research to fetch provider metadata.</EmptyState> : (

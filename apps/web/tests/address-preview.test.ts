@@ -21,10 +21,12 @@ const json = (body: unknown) => new Response(JSON.stringify(body));
 beforeEach(() => { released.length = 0; granted = 5; });
 
 describe("address preview", () => {
-  it("shows a token from its market without spending provider budget", async () => {
+  it("shows a token from its market, spending at most the one total-supply request", async () => {
+    granted = 1;
     vi.stubGlobal("fetch", vi.fn(async () => json({ pairs: [{ chainId: "solana", dexId: "pumpswap", priceUsd: "0.002", marketCap: 2000, liquidity: { usd: 500 }, baseToken: { address: MINT, symbol: "HADES" } }] })));
-    expect(await previewAddress(MINT)).toMatchObject({ kind: "token", symbol: "HADES", priceUsd: 0.002, marketCapUsd: 2000, dex: "pumpswap" });
-    expect(released).toEqual([]);
+    expect(await previewAddress(MINT)).toMatchObject({ kind: "token", symbol: "HADES", priceUsd: 0.002, marketCapUsd: 2000, dex: "pumpswap", totalSupply: null });
+    // The one reserved call is used and counted, so nothing is handed back.
+    expect(released.reduce((a, b) => a + b, 0)).toBe(0);
   });
 
   it("makes no paid call when the budget is used up", async () => {

@@ -1,8 +1,9 @@
 "use client";
 
+import { ActivityBadge } from "./activity-badge";
 import Link from "next/link";
 import { useState } from "react";
-import { shortAddress, type TokenIdentity, type TokenVerdict, type Trail } from "@smia/shared";
+import { shortAddress, type TokenIdentity, type ActivityStatus, type TokenVerdict, type Trail } from "@smia/shared";
 import type { BuyerView } from "@/lib/token-analysis";
 import { formatDateTime } from "@/lib/format";
 import { VERDICT, pct } from "./buyer-results";
@@ -22,7 +23,7 @@ const value: Record<Key, (v: BuyerView) => number> = {
 };
 
 /** The early buyers, sortable by any column and filterable. */
-export function BuyerTable({ views, tokens, dev, trails, repeatOperators }: { views: BuyerView[]; tokens: ReadonlyMap<string, TokenIdentity>; dev?: string | null; trails?: ReadonlyMap<string, Trail>; repeatOperators?: ReadonlySet<string> }) {
+export function BuyerTable({ views, tokens, dev, trails, repeatOperators, activity }: { views: BuyerView[]; tokens: ReadonlyMap<string, TokenIdentity>; dev?: string | null; trails?: ReadonlyMap<string, Trail>; repeatOperators?: ReadonlySet<string>; activity?: Record<string, ActivityStatus> }) {
   const [sort, setSort] = useState<{ key: Key; flip: boolean }>({ key: "verdict", flip: false });
   const [filter, setFilter] = useState<TokenVerdict | "all">("all");
   const [query, setQuery] = useState("");
@@ -68,6 +69,7 @@ export function BuyerTable({ views, tokens, dev, trails, repeatOperators }: { vi
                         ? <> <Badge tone="info" title="This wallet has one win, but the main wallet behind it and the wallets it paid won on several tokens">same owner? won repeatedly</Badge></>
                         : <> <Badge tone="warn" title="A single win can easily be chance, even for a very early buy">one win: may be luck</Badge></>
                     ) : null}
+                    {activity?.[buyer.walletAddress] ? <> <ActivityBadge status={activity[buyer.walletAddress]} /></> : null}
                     {trails?.has(buyer.walletAddress) ? (
                       <div className="mt-1 whitespace-nowrap text-xs text-muted">
                         ← <Link className="font-mono underline" href={`/search?q=${trails.get(buyer.walletAddress)!.main}`}>{shortAddress(trails.get(buyer.walletAddress)!.main, 4, 4)}</Link> paid {trails.get(buyer.walletAddress)!.sol.toFixed(2)} SOL

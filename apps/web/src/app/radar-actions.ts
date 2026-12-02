@@ -1,7 +1,9 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { MAIN_TAG, WINNER_SOURCE, isValidAddress } from "@smia/shared";
+import { MAIN_TAG, SyntheticTokenProvider, WINNER_SOURCE, findSuccessors, isValidAddress, syntheticAddress } from "@smia/shared";
+import { HeliusProvider } from "@/lib/helius";
+import { getRuntimeConfig } from "@/lib/runtime-settings";
 import { logger } from "@/lib/logger";
 import { getConfig, getRepository } from "@/lib/repository";
 import { repeatWinners } from "@/lib/repeat-winners";
@@ -79,4 +81,23 @@ export async function watchMainAction(address: string, watch: boolean): Promise<
   // No revalidatePath here: redrawing this large page from the action response sometimes stalled in the browser.
   // The button shows the returned state, and every page is read fresh when opened.
   return watched;
+}
+
+/** Follows the money out of a wallet that stopped trading (up to 3 steps) and follows the likely new wallets. */
+export async function findMovedAction(address: string): Promise<{ message: string; found: { address: string; sol: number; at: string; via: string[]; traded: boolean }[] }> {
+  try {
+    if (typeof address !== "string" || !isValidAddress("solana", address)) return { message: "That is not a Solana address.", found: [] };
+    const cfg = await getRuntimeConfig();
+    const demo = cfg.mode === "demo";
+    if (!demo && (cfg.mode !== "live" || !cfg.heliusKey)) return { message: "This needs a connected database and HELIUS_API_KEY (see Providers).", found: [] };
+    const r = await findSuccessors({
+      wallets: await getRepository(), dailyCap: cfg.dailyApiCap, synthetic: demo,
+      provider: demo ? new SyntheticTokenProvider(syntheticAddress("demo-token-0")) : new HeliusProvider(cfg.heliusKey!),
+    }, address);
+    const head = r.found.length ? `${r.found.length} likely new wallet(s), now followed (inferred from transfers, not proof).` : "No likely new wallet found. Money sent through an exchange cannot be followed.";
+    return { message: [head, `Read ${r.reads} wallet(s).`, r.stoppedReason].filter(Boolean).join(" "), found: r.found };
+  } catch (e) {
+    logger.error("findMovedAction failed", { error: e instanceof Error ? e.message : String(e) });
+    return { message: "The look-up failed. Try again in a minute.", found: [] };
+  }
 }

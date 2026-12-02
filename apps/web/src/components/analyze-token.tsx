@@ -53,7 +53,7 @@ export function AnalyzeToken({ tokenId, autoStart, hasBuyers, topN }: { tokenId:
           {running ? "Analyzing…" : hasBuyers ? "Update / continue analysis" : "Find early buyers & winners"}
         </button>
         {running ? <button type="button" className="btn" onClick={() => (stop.current = true)}>Stop</button> : null}
-        <p className="text-xs text-muted">Reads the first {topN} buyers, then each one&apos;s trades and money transfers. Uses up to {10 + topN * 5} provider calls from today&apos;s budget. Keep this page open.</p>
+        <p className="text-xs text-muted">Reads the first {topN} buyers, then each one&apos;s trades and money transfers, then follows the money back up to 3 steps. Uses up to {10 + topN * 5} provider calls, plus up to {topN * 4} for the money paths, from today&apos;s budget. Keep this page open.</p>
       </div>
       {progress ? (
         <div role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Wallets analyzed">
