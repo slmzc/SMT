@@ -1,15 +1,8 @@
-export function formatDate(iso: string | null | undefined) {
-  if (!iso) return "—";
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "—";
-  return d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" });
-}
-export function formatDateTime(iso: string | null | undefined) {
-  if (!iso) return "—";
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "—";
-  return d.toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "UTC" }) + " UTC";
-}
+import { formatLKDate, formatLKDateTime } from "@smia/shared";
+
+/** Sri Lanka time everywhere: DD/MM/YYYY | hh:mm am. */
+export const formatDate = (iso: string | null | undefined) => formatLKDate(iso);
+export const formatDateTime = (iso: string | null | undefined) => formatLKDateTime(iso);
 export function timeAgo(iso: string | null | undefined, now = Date.now()) {
   if (!iso) return "never";
   const s = Math.max(0, Math.round((now - new Date(iso).getTime()) / 1000));

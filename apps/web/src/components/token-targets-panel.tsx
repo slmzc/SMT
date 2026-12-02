@@ -13,6 +13,7 @@ import {
   type TokenScanState,
 } from "@/app/radar/actions";
 import { Badge, EmptyState, Notice } from "./ui";
+import { formatDateTime } from "@/lib/format";
 
 export function TokenTargetsPanel({
   targets,
@@ -96,7 +97,7 @@ export function TokenTargetsPanel({
                       <Badge tone={t.enabled ? "good" : "neutral"}>{t.enabled ? "Enabled" : "Disabled"}</Badge>
                     </td>
                     <td className="px-2 py-1.5 whitespace-nowrap tabular-nums text-muted">
-                      {t.lastScannedAt ? t.lastScannedAt.slice(0, 16).replace("T", " ") : "Never"}
+                      {t.lastScannedAt ? formatDateTime(t.lastScannedAt) : "Never"}
                     </td>
                     <td className="px-2 py-1.5">
                       <div className="flex flex-wrap items-center gap-1.5">

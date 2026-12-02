@@ -300,7 +300,7 @@ async function withBudget(
     provider: deps.provider.id, day: utcDay(now()), calls: Math.min(wanted, left), dailyCap: opts.dailyCap,
     ...(opts.automationShare === undefined ? {} : { automationShare: opts.automationShare }),
   });
-  if (lease.granted === 0) return { calls: 0, stop: "The daily provider budget is used up. Resume after 00:00 UTC." };
+  if (lease.granted === 0) return { calls: 0, stop: "The daily provider budget is used up. Resume after 05:30 am (Sri Lanka time)." };
   const before = campaign.apiCallsUsed;
   campaign.apiCallsUsed = before + lease.granted;
   await deps.campaigns.save(campaign);

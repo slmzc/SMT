@@ -3,6 +3,7 @@ import { leaseBudget } from "./budget";
 import { extractEarlyBuyerObservations, type EarlyBuyerRepository } from "./early-buyers";
 import { RefreshRefusedError, MAX_STORED_TRADES, refreshWalletHistory } from "./history-service";
 import { buildEntityIndex } from "./known-entities";
+import { DEV_SOURCE, DEV_TAG, detectCreator, devRecords, type TokenCreator } from "./token-dev";
 import type { RawHistoryPage, TradeHistoryProvider, TransferHistoryProvider } from "./providers";
 import type { WalletRepository } from "./repository";
 import { normalizeTokenBuyers } from "./token-scan";
@@ -87,7 +88,7 @@ async function lease(deps: TokenAnalysisDeps, input: TokenAnalysisInput, calls: 
   const l = await leaseBudget(deps.wallets, { provider: deps.provider.id, day, calls, dailyCap: input.dailyCap });
   if (l.granted === 0) {
     await l.release();
-    throw new TokenAnalysisRefusedError("Today's provider budget is used up. Try again after 00:00 UTC or raise the cap in Settings.");
+    throw new TokenAnalysisRefusedError("Today's provider budget is used up. Try again after 05:30 am (Sri Lanka time) or raise the cap in Settings.");
   }
   return { granted: l.granted, release: () => l.release(), count: (n: number) => l.wallets(deps.wallets).addProviderUsage(deps.provider.id, day, n) };
 }
@@ -117,6 +118,10 @@ export async function findEarlyBuyers(deps: TokenAnalysisDeps, input: TokenAnaly
   });
   await deps.earlyBuyers.upsertMany(res.observations);
   await deps.earlyBuyers.reconcile(input.tokenId, { settings: { topN: input.topN }, firstActivityAt: res.firstActivityAt, launchReached });
+  // The creator is read from the same first transactions: no extra provider call.
+  const found = detectCreator(raw.transactions, input.mint, { launchReached });
+  const creator = found && !entities.has("solana", found.address) ? found : null;
+  if (creator) await saveCreator(deps, input, creator, norm.events);
   const buyers = await deps.earlyBuyers.listForToken(input.tokenId, { limit: input.topN });
   for (const b of buyers) {
     const { walletId } = await deps.wallets.ingestDiscovery({
@@ -134,8 +139,27 @@ export async function findEarlyBuyers(deps: TokenAnalysisDeps, input: TokenAnaly
   }
   return {
     buyers: buyers.length, transactions: raw.transactions.length, parsed: norm.parsed, unparsed: norm.unparsed,
-    unparsedReasons: norm.unparsedReasons, launchReached, rateLimited: raw.rateLimited,
+    unparsedReasons: norm.unparsedReasons, launchReached, rateLimited: raw.rateLimited, creator,
   };
+}
+
+async function saveCreator(deps: TokenAnalysisDeps, input: TokenAnalysisInput, creator: TokenCreator, events: ReturnType<typeof normalizeTokenBuyers>["events"]) {
+  const { walletId } = await deps.wallets.ingestDiscovery({
+    chain: "solana", address: creator.address, source: DEV_SOURCE, isSynthetic: input.synthetic,
+    reason: `Likely creator of ${input.symbol ?? input.mint} (inferred from its first transaction)`,
+    dedupeKey: `dev:${input.mint}`, seenAt: creator.at,
+    metadata: { mint: input.mint, signature: creator.signature, createdAt: creator.at, basis: creator.basis },
+  });
+  const wallet = await deps.wallets.findWallet("solana", creator.address);
+  if (wallet?.status !== "active") return;
+  await deps.wallets.addTag(walletId, DEV_TAG, "auto");
+  const seen = events.filter((e) => e.wallet === creator.address).map(({ wallet: _wallet, ...t }) => t);
+  if (seen.length) await deps.wallets.upsertTrades(walletId, seen);
+}
+
+/** The stored creator of one token, if one was identified. */
+export async function storedCreator(wallets: WalletRepository, mint: string) {
+  return devRecords(await wallets.listDiscoveryEvents({ sources: [DEV_SOURCE], limit: 2000 })).find((d) => d.mint === mint) ?? null;
 }
 
 /** Buyers whose history has not been read in the last 24 hours, in rank order. */
@@ -143,12 +167,14 @@ export async function pendingBuyers(deps: TokenAnalysisDeps, input: TokenAnalysi
   const now = (input.now ?? (() => new Date()))().getTime();
   const buyers = await deps.earlyBuyers.listForToken(input.tokenId, { limit: input.topN });
   const out: string[] = [];
-  for (const b of buyers) {
-    if (skip.has(b.walletAddress)) continue;
-    const w = await deps.wallets.findWallet("solana", b.walletAddress);
+  // The creator is read first, then the buyers in rank order.
+  const dev = await storedCreator(deps.wallets, input.mint);
+  for (const address of new Set([...(dev ? [dev.address] : []), ...buyers.map((b) => b.walletAddress)])) {
+    if (skip.has(address)) continue;
+    const w = await deps.wallets.findWallet("solana", address);
     if (!w || w.status === "excluded" || w.status === "archived") continue;
     const last = w.metricsSnapshots.find((s) => s.source === deps.provider.id);
-    if (!last || now - Date.parse(last.capturedAt) > ANALYSIS_FRESH_MS) out.push(b.walletAddress);
+    if (!last || now - Date.parse(last.capturedAt) > ANALYSIS_FRESH_MS) out.push(address);
   }
   return out;
 }

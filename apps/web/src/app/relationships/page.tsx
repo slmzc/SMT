@@ -55,7 +55,7 @@ export default async function RelationshipsPage({ searchParams }: { searchParams
       <section aria-label="Summary" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Relationships" value={formatInt(edges.length)} hint={type || minConfidence ? "filtered view (max 100)" : "highest confidence first (max 100)"} />
         <Stat label="Observed / inferred" value={`${observed} / ${edges.length - observed}`} hint="inferences are capped at lower confidence" />
-        <Stat label="API calls today (UTC)" value={`${formatInt(used)} / ${formatInt(cfg.dailyApiCap)}`} hint="hard cap, shared by trade history + tracing" />
+        <Stat label="API calls today (resets 05:30 am)" value={`${formatInt(used)} / ${formatInt(cfg.dailyApiCap)}`} hint="hard cap, shared by trade history + tracing" />
         <Stat label="Known entities" value={formatInt(entityList.length)} hint="never expanded, never form clusters" />
       </section>
 

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { formatDate, formatDateTime } from "@/lib/format";
 import Link from "next/link";
 import { BACKTRACK_LIMITS } from "@smia/shared";
 import { getBacktrackRepository, getReverseCampaignRepository, getTokenRepository } from "@/lib/repository";
@@ -64,7 +65,7 @@ export default async function CampaignsPage({ searchParams }: { searchParams?: P
           <Link key={c.id} href={`/campaigns/${c.id}`} className="card card-pad flex flex-wrap items-center justify-between gap-3">
             <div>
               <div className="font-medium">{c.name}</div>
-              <div className="text-xs text-muted">{c.apiCallsUsed}/{c.settings.maxApiCalls} API calls • {c.createdAt.slice(0, 10)}</div>
+              <div className="text-xs text-muted">{c.apiCallsUsed}/{c.settings.maxApiCalls} API calls • {formatDate(c.createdAt)}</div>
             </div>
             <Badge tone={c.status === "completed" ? "good" : c.status === "budget_exhausted" ? "warn" : "neutral"}>{c.status.replace("_", " ")}</Badge>
           </Link>
@@ -89,7 +90,7 @@ export default async function CampaignsPage({ searchParams }: { searchParams?: P
               <div key={c.id} className="card card-pad flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <div className="font-medium">{c.name}</div>
-                  <div className="text-xs text-muted">{c.seedCount} seeds • {c.status} • {c.createdAt.slice(0, 16).replace("T", " ")}</div>
+                  <div className="text-xs text-muted">{c.seedCount} seeds • {c.status} • {formatDateTime(c.createdAt)}</div>
                 </div>
                 <div className="flex items-center gap-2">
                   <Badge tone={c.status === "completed" ? "good" : c.status === "failed" ? "bad" : "neutral"}>{c.status}</Badge>

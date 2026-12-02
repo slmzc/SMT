@@ -1,3 +1,5 @@
+import { TradeTimeline } from "@/components/viz/trade-timeline";
+import { LiveRefresh } from "@/components/live-refresh";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { lifecycleStatesFor, monitorHealth, shortAddress, MONITOR_TIER_LABELS } from "@smia/shared";
@@ -40,9 +42,10 @@ export default async function ActivityPage({ searchParams }: { searchParams?: Pr
     <>
       <PageHeader
         title="Live activity"
-        subtitle="New buys and sells by Qualified and Elite wallets, found by polling. Research only: nothing here places a trade, and an observed buy is not a recommendation."
+        subtitle="New buys and sells by followed, Qualified and Elite wallets, found by polling or pushed by webhook. Research only: nothing here places a trade, and an observed buy is not a recommendation."
         actions={
           <>
+            <LiveRefresh />
             <form action={setMonitoringPausedAction}>
               <input type="hidden" name="paused" value={control.paused ? "false" : "true"} />
               <button type="submit" className={`btn ${control.paused ? "btn-primary" : ""}`}>{control.paused ? "Start monitoring" : "Pause monitoring"}</button>
@@ -80,6 +83,11 @@ export default async function ActivityPage({ searchParams }: { searchParams?: Pr
               <Link className={`btn ${side === "sell" ? "btn-primary" : ""}`} href="/activity?side=sell">Sells</Link>
             </div>
           </div>
+          {events.length ? (
+            <div className="card card-pad">
+              <TradeTimeline title="Recent activity of monitored wallets" points={events.map((e) => ({ at: e.blockTime, side: e.side, sol: e.quoteKind === "SOL" ? e.quoteAmount : null, label: `${shortAddress(e.walletAddress, 4, 4)} · ${tokens.get(e.tokenMint)?.symbol ?? shortAddress(e.tokenMint, 4, 4)}`, href: `/wallets/${e.walletId}` }))} />
+            </div>
+          ) : null}
           {rows.length === 0 ? (
             <EmptyState title="No activity recorded yet">Events appear after monitoring has enrolled a Qualified or Elite wallet and that wallet trades.</EmptyState>
           ) : (

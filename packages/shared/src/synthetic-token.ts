@@ -21,6 +21,7 @@ const T0 = Date.parse("2026-11-01T00:00:00Z") / 1000;
 const BUYERS = 12;
 const buyer = (i: number) => syntheticAddress(`buyer-${i}`);
 const other = (i: number) => syntheticAddress(`demo-token-${i}`);
+const DEV = syntheticAddress("demo-dev");
 
 function swap(wallet: string, mint: string, side: "buy" | "sell", tokens: number, sol: number, at: number) {
   const leg = { userAccount: wallet, mint, rawTokenAmount: { tokenAmount: String(Math.round(tokens * 1e6)), decimals: 6 } };
@@ -44,10 +45,15 @@ export class SyntheticTokenProvider implements TokenAnalysisProvider {
   async fetchTokenEarliestHistory(mint: string) {
     const rnd = seeded(mint);
     const start = Math.floor(rnd() * BUYERS);
-    return page(Array.from({ length: BUYERS }, (_, i) => swap(buyer((start + i) % BUYERS), mint, "buy", 1000, 1 + (i % 4) * 0.5, T0 + (i < 3 ? 5 : i * 40))));
+    const creation = {
+      signature: `synthetic-create-${mint.slice(0, 8)}`, type: "CREATE", source: "SYNTHETIC", timestamp: T0, feePayer: DEV,
+      tokenTransfers: [{ mint, fromUserAccount: "", toUserAccount: DEV, tokenAmount: 1_000_000 }], nativeTransfers: [],
+    };
+    return page([creation, ...Array.from({ length: BUYERS }, (_, i) => swap(buyer((start + i) % BUYERS), mint, "buy", 1000, 1 + (i % 4) * 0.5, T0 + (i < 3 ? 5 : i * 40)))]);
   }
 
   async fetchSwapHistory(address: string) {
+    if (address === DEV) return page([swap(DEV, this.mint, "buy", 5000, 1, T0 + 2), swap(DEV, this.mint, "sell", 4000, 9, T0 + 2_700)]);
     const i = Array.from({ length: BUYERS }, (_, n) => buyer(n)).indexOf(address);
     if (i < 0) return page([]);
     const trade = (mint: string, mult: number, at: number) => [swap(address, mint, "buy", 1000, 2, at), ...(mult ? [swap(address, mint, "sell", 1000, 2 * mult, at + 3600)] : [])];
@@ -64,6 +70,7 @@ export class SyntheticTokenProvider implements TokenAnalysisProvider {
   }
 
   async fetchTransferHistory(address: string) {
+    if (address === DEV) return page([transfer(DEV, buyer(2), 0.6, T0 - 900), transfer(DEV, buyer(11), 0.4, T0 - 600)]);
     const i = Array.from({ length: BUYERS }, (_, n) => buyer(n)).indexOf(address);
     if (i < 0) return page([]);
     const funder = syntheticAddress("demo-funder");

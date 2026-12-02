@@ -1,3 +1,5 @@
+import { loadDevs } from "@/lib/dev-intel";
+import { LiveRefresh } from "@/components/live-refresh";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { GRADE_TEXT, TEAM_RULE, WINNER_RULE, gradeRank, shortAddress, type TraderGrade } from "@smia/shared";
@@ -27,11 +29,12 @@ export default async function WinnersPage() {
   for (const l of links) byWallet.set(l.wallet, [...(byWallet.get(l.wallet) ?? []), l]);
   const rank = (list: WinnerLink[]) => gradeRank(records.get(list[0]!.wallet)?.grade ?? "thin");
   const ranked = [...byWallet.values()].sort((a, b) => rank(a) - rank(b) || b.length - a.length || a[0]!.wallet.localeCompare(b[0]!.wallet));
+  const devs = (await loadDevs()).byAddress;
   const found = new Map(events.map((e) => [e.address, e.event.seenAt]));
 
   return (
     <>
-      <PageHeader title="Winning wallets" subtitle="Wallets found by analyzing tokens, and the tokens each one made a large realized gain on." />
+      <PageHeader title="Winning wallets" subtitle="Wallets found by analyzing tokens, and the tokens each one made a large realized gain on." actions={<LiveRefresh seconds={60} />} />
       <div className="mb-4">
         <Notice tone="neutral" title="What “winner” means here">
           A sale at least {WINNER_RULE.minRoiPct}% above cost with a gain of at least {WINNER_RULE.minSol} SOL (or ${WINNER_RULE.minUsd}), calculated from partial history without fees. One win can be luck; look for wallets with several. The badge beside each wallet grades its whole loaded record, and the list is ordered by it. It is not advice and says nothing about the future.
@@ -94,7 +97,7 @@ export default async function WinnersPage() {
             )}
           </section>
 
-          <section className="card card-pad"><h2 className="mb-2 text-sm font-semibold">Who won on what</h2><WinnerMap links={links} /></section>
+          <section className="card card-pad"><h2 className="mb-2 text-sm font-semibold">Who won on what</h2><WinnerMap links={links} devs={[...devs.keys()]} /></section>
           <section className="card card-pad">
             <h2 className="mb-2 text-sm font-semibold">{ranked.length} wallets</h2>
             <ul className="divide-y divide-line">
@@ -108,6 +111,7 @@ export default async function WinnersPage() {
                       <Link className="font-mono font-semibold underline" href={`/wallets/${w.walletId}`}>{w.walletLabel}</Link>
                       <Badge tone={list.length > 1 ? "good" : "neutral"}>{list.length} token{list.length > 1 ? "s" : ""} won</Badge>
                       {r ? <Badge tone={TONE[r.grade]} title={GRADE_TEXT[r.grade].help}>{GRADE_TEXT[r.grade].label}</Badge> : null}
+                      {devs.has(w.wallet) ? <Badge tone="warn" title="Created an analyzed token (inferred)">★ DEV</Badge> : null}
                       {team ? <Badge tone="warn" title="Its wins may not be independent of the other team members">team {team}</Badge> : null}
                       <span className="text-xs text-muted">last detected {formatDateTime(found.get(w.wallet)!)}</span>
                     </div>

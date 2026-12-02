@@ -179,7 +179,7 @@ export async function refreshHistoryAction(_prev: ActionState | null, formData: 
     if (!wallet) return { ok: false, message: "Wallet not found." };
     const day = utcDay(new Date());
     const used = await repo.getProviderUsage("helius", day);
-    if (used >= cfg.dailyApiCap) return { ok: false, message: `Daily API budget reached (${used}/${cfg.dailyApiCap} calls today, UTC). Try again tomorrow or raise SMIA_DAILY_API_CAP.` };
+    if (used >= cfg.dailyApiCap) return { ok: false, message: `Daily API budget reached (${used}/${cfg.dailyApiCap} calls today). It resets at 05:30 am; try again then or raise SMIA_DAILY_API_CAP.` };
     const res = await refreshWalletHistory(repo, new HeliusProvider(cfg.heliusKey), wallet, { maxPages: Math.min(cfg.heliusMaxPages, cfg.dailyApiCap - used) });
     await repo.addProviderUsage("helius", day, res.pagesFetched);
     refresh(id.data);

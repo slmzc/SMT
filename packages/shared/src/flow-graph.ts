@@ -19,6 +19,8 @@ export interface FlowNode {
   confidence: number;
   strength: EvidenceStrength;
   evidenceCount: number;
+  firstAt: string;
+  lastAt: string;
   viaInfrastructure: boolean;
   isSynthetic: boolean;
 }
@@ -83,6 +85,8 @@ export function buildFlowGraph(edges: readonly RelationshipEdge[], focus: string
       totalSol: amounts.length ? amounts.reduce((a, b) => a + b, 0) : null,
       confidence, strength: strengthOf(confidence),
       evidenceCount: list.reduce((n, e) => n + e.evidenceCount, 0),
+      firstAt: list.map((e) => e.firstSeen).sort()[0]!,
+      lastAt: list.map((e) => e.lastSeen).sort().at(-1)!,
       viaInfrastructure: list.some((e) => e.viaInfrastructure),
       isSynthetic: list.every((e) => e.isSynthetic),
     };

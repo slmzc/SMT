@@ -1,3 +1,4 @@
+import { formatLKDate } from "./lk-time";
 import { buildEntityIndex, type EntityIndex } from "./known-entities";
 import { ingestCandidates, emptyIngestStats, type IngestContext, type IngestStats } from "./discovery-ingest";
 import type { DiscoveryRepository } from "./discovery-repository";
@@ -155,7 +156,7 @@ export async function monitoredCounterpartyCandidates(wallets: WalletRepository,
       address,
       source: "monitored-counterparties",
       reasonCode: "monitored_counterparty" satisfies DiscoveryReasonCode,
-      reason: `Observed ${edge.evidenceCount} transfer(s) with monitored wallet ${shortAddress(root)} between ${edge.firstSeen.slice(0, 10)} and ${edge.lastSeen.slice(0, 10)} (evidence confidence ${Math.round(edge.confidence * 100)}%). A transfer is not proof of common ownership.`,
+      reason: `Observed ${edge.evidenceCount} transfer(s) with monitored wallet ${shortAddress(root)} between ${formatLKDate(edge.firstSeen)} and ${formatLKDate(edge.lastSeen)} (evidence confidence ${Math.round(edge.confidence * 100)}%). A transfer is not proof of common ownership.`,
       dedupeKey: `cp:${root}:${address}`,
       seenAt: now,
       evidence: firstEvidence(edge),
@@ -208,7 +209,7 @@ export async function funderCandidates(wallets: WalletRepository, discovery: Dis
       address,
       source: "funders",
       reasonCode: "funder",
-      reason: `Earliest observed funding of ${shortAddress(root)} came from this address (${edge.firstSeen.slice(0, 10)}). Earlier funding may be outside the fetched history; funding is not proof of control.`,
+      reason: `Earliest observed funding of ${shortAddress(root)} came from this address (${formatLKDate(edge.firstSeen)}). Earlier funding may be outside the fetched history; funding is not proof of control.`,
       dedupeKey: `fund:${address}:${root}`,
       seenAt: now,
       evidence: firstEvidence(edge),

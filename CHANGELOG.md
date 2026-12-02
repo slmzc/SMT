@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.7.15] - 2026-12-02
+
+### Sri Lanka time, token creators and interactive visuals
+
+- Every date and time on screen is Sri Lanka time (GMT+5:30) as `DD/MM/YYYY | hh:mm am`. Stored data, CSV exports and budget days stay in UTC.
+- The likely creator (dev) of an analyzed token is identified from its first transaction, kept apart from buyers, marked DEV across the app, and shown with its trades, direct money to early buyers and other tokens. Inference, not proof.
+- Connection maps: drag, zoom, full screen, search, link filters, minimum amount, time replay, dates on every link. New buy/sell timelines, radar step charts, sortable buyer table, filterable winner map, live redraw.
+- No database migration and no new environment variables. Creator detection is NOT verified against the live provider.
+
 ## [0.7.14] - 2026-12-02
 
 ### Solana names and the buy radar

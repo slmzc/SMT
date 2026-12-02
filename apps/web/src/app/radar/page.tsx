@@ -14,7 +14,7 @@ import { getRuntimeConfig } from "@/lib/runtime-settings";
 import { QUAL_1_DEFAULTS } from "@smia/shared";
 import { isDiscoveryStale, qualificationSummary } from "@/lib/radar-nav";
 import { getVersion } from "@/lib/version";
-import { formatInt } from "@/lib/format";
+import { formatInt, formatDateTime } from "@/lib/format";
 import { RadarNav } from "@/components/radar-nav";
 import { Badge, EmptyState, Notice, PageHeader, Stat } from "@/components/ui";
 import { SeedListForm } from "@/components/seed-list-form";
@@ -128,7 +128,7 @@ export default async function RadarPage() {
       <section className="card card-pad mt-3" aria-labelledby="src-h">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h2 id="src-h" className="text-sm font-semibold">Sources</h2>
-          <span className="text-xs text-muted">API calls today (UTC): {formatInt(used)} / {formatInt(cfg.dailyApiCap)} · internal sources add 0</span>
+          <span className="text-xs text-muted">API calls today (resets 05:30 am): {formatInt(used)} / {formatInt(cfg.dailyApiCap)} · internal sources add 0</span>
         </div>
         <ul className="divide-y divide-line text-sm">
           <li className="flex flex-wrap items-center justify-between gap-2 py-2">
@@ -229,7 +229,7 @@ export default async function RadarPage() {
               <tbody>
                 {rejections.map((r) => (
                   <tr key={r.id} className="border-t border-line align-top">
-                    <td className="py-1 pr-2 whitespace-nowrap tabular-nums">{r.seenAt.slice(0, 16).replace("T", " ")}</td>
+                    <td className="py-1 pr-2 whitespace-nowrap tabular-nums">{formatDateTime(r.seenAt)}</td>
                     <td className="py-1 pr-2 font-mono">{r.rawAddress.length > 12 ? shortAddress(r.rawAddress.slice(0, 64)) : r.rawAddress}</td>
                     <td className="py-1 pr-2">{r.source}</td>
                     <td className="py-1 pr-2"><Badge tone="warn">{r.reasonCode}</Badge></td>

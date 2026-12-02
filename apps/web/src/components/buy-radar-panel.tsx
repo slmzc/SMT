@@ -2,9 +2,10 @@ import Link from "next/link";
 import { FRESH_MINUTES, RADAR_WINDOWS, type RadarLevel, type RadarWindow } from "@smia/shared";
 import { followWinnersAction } from "@/app/radar-actions";
 import type { loadBuyRadar } from "@/lib/buy-radar";
-import { formatAmount, timeAgo } from "@/lib/format";
+import { formatAmount, formatDateTime, timeAgo } from "@/lib/format";
 import { CopyButton } from "./copy-button";
 import { RadarLive } from "./radar-live";
+import { BuySteps } from "./viz/buy-steps";
 import { TokenLabel } from "./token-label";
 import { Badge } from "./ui";
 
@@ -22,7 +23,7 @@ export function BuyRadarPanel({ data, window }: { data: Awaited<ReturnType<typeo
         <div>
           <h2 id="radar-h" className="font-semibold">What your followed wallets are buying now</h2>
           <p className="text-xs text-muted">
-            {data.followed.length} wallet(s) followed · last check {data.lastCheck ? timeAgo(data.lastCheck) : "never"} · redraws by itself
+            {data.followed.length} wallet(s) followed · last check {data.lastCheck ? `${formatDateTime(data.lastCheck)} (${timeAgo(data.lastCheck)})` : "never"} · redraws by itself
           </p>
         </div>
         <nav aria-label="Time window" className="flex gap-1">
@@ -65,12 +66,24 @@ export function BuyRadarPanel({ data, window }: { data: Awaited<ReturnType<typeo
                 {t.boughtSol > 0 ? ` · ${formatAmount(t.boughtSol, 2)} SOL` : ""}{t.boughtUsd > 0 ? ` · ${formatAmount(t.boughtUsd, 0)} USD` : ""}
                 {t.exited > 0 ? <span className="text-warn"> · {t.exited} already sold</span> : null}
               </p>
-              <p className="text-xs text-muted">first buy {timeAgo(t.firstBuyAt)} · latest {timeAgo(t.lastBuyAt)}</p>
+              <p className="text-xs text-muted">first buy {formatDateTime(t.firstBuyAt)} ({timeAgo(t.firstBuyAt)}) · latest {formatDateTime(t.lastBuyAt)}</p>
+              <BuySteps from={data.from.toISOString()} to={data.now.toISOString()} joins={t.buyers.map((b) => ({ at: b.firstBuyAt, name: data.nameOf(b.address) }))} />
+              {(() => {
+                const d = data.devInfo.get(t.mint);
+                return d ? (
+                  <p className="mt-1 text-xs">
+                    <Badge tone={d.sold ? "bad" : "warn"}>★ DEV</Badge>{" "}
+                    <Link className="underline" href={`/wallets/${d.walletId}`}>{data.nameOf(d.address)}</Link>
+                    {d.sold ? <b className="text-bad"> sold on {formatDateTime(d.sold)}</b> : <span className="text-muted"> no dev sale seen in loaded data</span>}
+                  </p>
+                ) : null;
+              })()}
               <ul className="mt-2 flex flex-wrap gap-1.5">
                 {t.buyers.slice(0, 12).map((b) => {
                   const id = data.walletIdOf(b.address);
                   const chip = (
                     <>
+                      {data.devs.has(b.address) ? <b className="text-warn" title="created a token that was analyzed">DEV </b> : null}
                       {data.winners.has(b.address) ? <span title="has a recorded winning trade" aria-label="winner">★ </span> : null}
                       {data.nameOf(b.address)}{b.clusterKey ? " ⛓" : ""}{b.exited ? " (sold)" : ""}
                     </>

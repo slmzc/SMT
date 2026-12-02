@@ -1,5 +1,10 @@
 # SMR_PROGRESS.md — SMR 2.0 checkpoint (resume file)
 
+## Status after v0.7.15 (LK time, dev, visuals, 2026-12-02)
+- `lk-time.ts` (display only; add new dates through `lib/format.ts`), `token-dev.ts` (stored as discovery source `token-dev`), `components/viz/*`, `dev-card.tsx`. No migration; next free: 0030.
+- Verify live: that the first transaction returned for a mint is its creation (long-lived tokens beyond the paging limit give no dev by design).
+- Tokens analyzed before 0.7.15 need "Update / continue analysis" once to get a dev.
+
 ## Status after v0.7.14 (names + buy radar, 2026-12-02)
 - `name-service.ts`, `buy-radar.ts`, `lib/sns.ts`, `lib/buy-radar.ts`, `/api/webhooks/helius`. No migration; next free: 0030.
 - Verify live first: SNS proxy v2 (experimental; the new `.sol` is expected Q4 2026 to Q1 2027, re-check `name-service.ts` then), Helius enhanced webhook payload and auth header (Helius names "Parsed Streams" as successor).

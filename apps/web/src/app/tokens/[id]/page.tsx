@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { shortAddress } from "@smia/shared";
-import { getEarlyBuyerRepository, getExtractionProgressRepository, getTokenQualificationSettingsRepository, getTokenRepository, getTokenResearchRepository } from "@/lib/repository";
+import { getEarlyBuyerRepository, getExtractionProgressRepository, getRepository, getTokenQualificationSettingsRepository, getTokenRepository, getTokenResearchRepository } from "@/lib/repository";
 import { RefreshTokenResearchButton } from "@/components/refresh-token-research";
 import { EvaluateTokenQualificationButton } from "@/components/evaluate-token-qualification";
 import { getTokenQualificationRepository } from "@/lib/repository";
@@ -9,12 +9,18 @@ import { TokenOverrideForm } from "@/components/token-override-form";
 import { deriveTokenTier, effectiveQualification } from "@smia/shared";
 import { Badge, EmptyState, PageHeader } from "@/components/ui";
 import { AnalyzeToken } from "@/components/analyze-token";
-import { BuyerSummary, BuyerTable, VERDICT, pct } from "@/components/buyer-results";
+import { BuyerSummary, VERDICT, pct } from "@/components/buyer-results";
+import { BuyerTable } from "@/components/buyer-table";
+import { DevCard } from "@/components/dev-card";
+import { LiveRefresh } from "@/components/live-refresh";
+import { TradeTimeline } from "@/components/viz/trade-timeline";
+import { loadDevView } from "@/lib/dev-intel";
 import { NetworkGraph } from "@/components/network-graph";
 import { loadTokenBuyers } from "@/lib/token-analysis";
 import { buildNetworkView } from "@/lib/network-view";
 import { getTokenNames } from "@/lib/token-names";
 import { getSettingValues } from "@/lib/runtime-settings";
+import { formatDateTime } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Token research" };
 export const dynamic = "force-dynamic";
@@ -45,34 +51,50 @@ export default async function TokenDetailPage({ params, searchParams }: { params
   const autoStart = (await searchParams).analyze === "1" && buyers.length === 0;
   const topN = (await getSettingValues()).earlyBuyerTopN ?? 20;
   const { views, edges } = await loadTokenBuyers(token, buyers);
+  const { view: dev, edges: devEdges } = await loadDevView(token, views.map((v) => v.buyer.walletAddress));
+  const allEdges = [...new Map([...edges, ...devEdges].map((e) => [`${e.type}|${e.from}|${e.to}`, e])).values()];
+  const walletRepo = await getRepository();
+  // Every buyer's stored trades of this token: who bought and sold, and when.
+  const timeline = (await Promise.all(views.map(async (v) => (v.walletId ? (await walletRepo.listTrades(v.walletId, 2000)) : [])
+    .filter((t) => t.tokenMint === token.address)
+    .map((t) => ({ at: t.blockTime, side: t.side, sol: t.quoteKind === "SOL" ? t.quoteAmount : null, label: `#${v.buyer.rank} ${shortAddress(v.buyer.walletAddress, 4, 4)}`, href: `/wallets/${v.walletId}`, dev: dev?.record.address === v.buyer.walletAddress }))))).flat();
+  if (dev && !views.some((v) => v.buyer.walletAddress === dev.record.address)) {
+    timeline.push(...dev.trades.map((t) => ({ at: t.blockTime, side: t.side, sol: t.quoteKind === "SOL" ? t.quoteAmount : null, label: dev.label ?? shortAddress(dev.record.address, 4, 4), href: `/wallets/${dev.walletId}`, dev: true })));
+  }
   const net = views.length
     ? await buildNetworkView(
-        views.map((v) => ({ address: v.buyer.walletAddress, firstBuyAt: v.buyer.firstBuyAt })),
-        edges,
+        [...views.map((v) => ({ address: v.buyer.walletAddress, firstBuyAt: v.buyer.firstBuyAt })),
+          ...(dev && !views.some((v) => v.buyer.walletAddress === dev.record.address) ? [{ address: dev.record.address }] : [])],
+        allEdges,
         new Map(views.map((v) => [v.buyer.walletAddress, {
           verdict: v.here?.verdict ?? "unknown",
           detail: [`Buyer #${v.buyer.rank} of this token: ${VERDICT[v.here?.verdict ?? "unknown"].text} ${pct(v.here?.roiPct ?? null)}`.trim() + ".", ...(v.otherWins.length ? [`Also won on ${v.otherWins.length} other token(s).`] : [])],
         }])),
       )
     : null;
-  const tokenNames = await getTokenNames([token.address, ...views.flatMap((v) => v.otherWins.slice(0, 3).map((r) => r.mint))]);
+  const tokenNames = await getTokenNames([token.address, ...views.flatMap((v) => v.otherWins.slice(0, 3).map((r) => r.mint)), ...(dev?.otherTokens.map((t) => t.mint) ?? [])]);
   return (
     <>
       <PageHeader
         title={token.symbol ?? token.name ?? tokenNames.get(token.address)?.symbol ?? shortAddress(token.address)}
         subtitle={`${token.chain} • ${shortAddress(token.address, 8, 8)}`}
-        actions={<><RefreshTokenResearchButton tokenId={token.id} liveMode={token.status === "active"} /><EvaluateTokenQualificationButton tokenId={token.id} liveMode={token.status === "active"} /></>}
+        actions={<><LiveRefresh /><RefreshTokenResearchButton tokenId={token.id} liveMode={token.status === "active"} /><EvaluateTokenQualificationButton tokenId={token.id} liveMode={token.status === "active"} /></>}
       />
       <div className="space-y-4">
         <AnalyzeToken tokenId={token.id} autoStart={autoStart} hasBuyers={views.length > 0} topN={topN} />
         {extractionProgress?.lastError ? <p className="text-xs text-warn">Last queue extraction error: {extractionProgress.lastError}</p> : null}
+        {dev ? <DevCard dev={dev} tokens={tokenNames} /> : views.length ? <p className="text-xs text-muted">The creator (dev) has not been identified. Press “Update / continue analysis”; it needs the token&apos;s very first transaction.</p> : null}
         {views.length ? (
           <>
             <section className="card card-pad space-y-3" aria-labelledby="eb-h">
               <h2 id="eb-h" className="text-sm font-semibold">Early buyers <span className="font-normal text-muted">({buyerCounts.ranked} ranked, {buyerCounts.excluded} pools/services left out)</span></h2>
               {views.some((v) => !v.buyer.launchReached) ? <p className="text-xs text-warn">Some ranks mean “earliest observed”, not “first ever”.</p> : null}
               <BuyerSummary views={views} />
-              <BuyerTable views={views} tokens={tokenNames} />
+              <BuyerTable views={views} tokens={tokenNames} dev={dev?.record.address} />
+            </section>
+            <section className="card card-pad space-y-2" aria-labelledby="tl-h">
+              <h2 id="tl-h" className="text-sm font-semibold">Who bought and sold, and when</h2>
+              <TradeTimeline title="Early buyers' trades of this token" points={timeline} />
             </section>
             {net ? (
               <section className="card card-pad space-y-3" aria-labelledby="net-h">
@@ -111,7 +133,7 @@ export default async function TokenDetailPage({ params, searchParams }: { params
           <h2 className="text-sm font-semibold">Metadata snapshots</h2>
           {meta.length === 0 ? <EmptyState title="No metadata snapshots yet">Run research to fetch provider metadata.</EmptyState> : (
             <ul className="mt-2 space-y-2 text-xs">
-              {meta.map((m) => <li key={m.id} className="flex items-center justify-between gap-3 border-t border-line pt-2"><span>{m.source}{" — "}{[m.symbol, m.name, m.decimals != null ? `${m.decimals} decimals` : null].filter(Boolean).join(" · ") || "no identity fields"}</span><span className="text-muted">{m.fetchedAt.slice(0, 16).replace("T", " ")}</span></li>)}
+              {meta.map((m) => <li key={m.id} className="flex items-center justify-between gap-3 border-t border-line pt-2"><span>{m.source}{" — "}{[m.symbol, m.name, m.decimals != null ? `${m.decimals} decimals` : null].filter(Boolean).join(" · ") || "no identity fields"}</span><span className="text-muted">{formatDateTime(m.fetchedAt)}</span></li>)}
             </ul>
           )}
         </div>
@@ -119,7 +141,7 @@ export default async function TokenDetailPage({ params, searchParams }: { params
           <h2 className="text-sm font-semibold">Market snapshots</h2>
           {market.length === 0 ? <EmptyState title="No market snapshots yet">Run research to fetch market and liquidity data.</EmptyState> : (
             <ul className="mt-2 space-y-2 text-xs">
-              {market.map((m) => <li key={m.id} className="flex items-center justify-between gap-3 border-t border-line pt-2"><span>{m.source}</span><span className="text-muted">{m.fetchedAt.slice(0, 16).replace("T", " ")}</span></li>)}
+              {market.map((m) => <li key={m.id} className="flex items-center justify-between gap-3 border-t border-line pt-2"><span>{m.source}</span><span className="text-muted">{formatDateTime(m.fetchedAt)}</span></li>)}
             </ul>
           )}
         </div>
@@ -128,7 +150,7 @@ export default async function TokenDetailPage({ params, searchParams }: { params
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <Badge tone={effective.status === "pass" && (qualification || overrides.length) ? "good" : effective.status === "fail" ? "bad" : "neutral"}>{qualification || overrides.length ? effective.status : "not evaluated"}{effective.source === "override" ? " (override)" : ""}</Badge>
             <Badge tone={tier === "priority" || tier === "investigate" ? "good" : tier === "reject" ? "bad" : "neutral"}>tier: {tier}</Badge>
-            <span className="text-xs text-muted">{qualification ? `${qualification.version} • ${qualification.evaluatedAt.slice(0, 16).replace("T", " ")}` : "Run qualification after refreshing research."}</span>
+            <span className="text-xs text-muted">{qualification ? `${qualification.version} • ${formatDateTime(qualification.evaluatedAt)}` : "Run qualification after refreshing research."}</span>
           </div>
           {effective.source === "override" ? <p className="mt-2 text-xs text-warn">Manual override active: <b>{effective.status}</b> (automated result: {effective.computedStatus ?? "none"}). Note: {effective.override?.note}</p> : null}
           {qualification?.reasons?.length ? <ul className="mt-2 space-y-1 text-xs text-muted">{qualification.reasons.map((r, i) => <li key={i}>• {r}</li>)}</ul> : null}
@@ -145,7 +167,7 @@ export default async function TokenDetailPage({ params, searchParams }: { params
           <p className="mt-2 text-xs text-muted">Unknown means evidence is missing; it is never treated as safe. Risk checks are observed on-chain fields, not a honeypot or safety verdict.</p>
           <h3 className="mt-4 text-sm font-semibold">Manual override</h3>
           <TokenOverrideForm tokenId={token.id} hasActiveOverride={effective.source === "override"} />
-          {overrides.length ? <ul className="mt-3 space-y-1 text-xs text-muted">{overrides.map((o) => <li key={o.id}>{o.createdAt.slice(0, 16).replace("T", " ")} — {o.status} (auto: {o.computedStatus ?? "none"}){o.revokedAt ? " — cleared" : ""}: {o.note}</li>)}</ul> : null}
+          {overrides.length ? <ul className="mt-3 space-y-1 text-xs text-muted">{overrides.map((o) => <li key={o.id}>{formatDateTime(o.createdAt)} — {o.status} (auto: {o.computedStatus ?? "none"}){o.revokedAt ? " — cleared" : ""}: {o.note}</li>)}</ul> : null}
         </div>
         <div className="card card-pad">
           <h2 className="text-sm font-semibold">Status</h2>

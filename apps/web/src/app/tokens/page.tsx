@@ -4,6 +4,7 @@ import { shortAddress, type Chain, type TokenRecord, type TokenStatus } from "@s
 import { getTokenRepository } from "@/lib/repository";
 import { AddTokenForm } from "@/components/add-token-form";
 import { Badge, EmptyState, PageHeader } from "@/components/ui";
+import { formatDateTime } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Token Intelligence" };
 export const dynamic = "force-dynamic";
@@ -74,7 +75,7 @@ export default async function TokensPage({ searchParams }: { searchParams: Promi
                     <td className="px-2 py-1.5">{t.chain}</td>
                     <td className="px-2 py-1.5"><Badge tone={t.status === "active" ? "good" : "neutral"}>{t.status}</Badge></td>
                     <td className="px-2 py-1.5 tabular-nums">{t.intakeCount}</td>
-                    <td className="px-2 py-1.5 whitespace-nowrap text-muted">{t.lastSeenAt.slice(0, 16).replace("T", " ")}</td>
+                    <td className="px-2 py-1.5 whitespace-nowrap text-muted">{formatDateTime(t.lastSeenAt)}</td>
                   </tr>
                 ))}
               </tbody>

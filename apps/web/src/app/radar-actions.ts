@@ -37,3 +37,14 @@ export async function followWinnersAction(): Promise<void> {
   revalidatePath("/");
   revalidatePath("/winners");
 }
+
+export async function followWalletAction(formData: FormData): Promise<void> {
+  try {
+    const repo = await getRepository();
+    const w = await repo.getWallet(String(formData.get("id") ?? ""));
+    if (w && w.status === "active") await repo.setFlags(w.id, { isMonitored: true, isWatchlisted: true });
+  } catch (e) {
+    logger.error("followWalletAction failed", { error: e instanceof Error ? e.message : String(e) });
+  }
+  revalidatePath("/", "layout");
+}

@@ -7,8 +7,8 @@ import type { RelationshipEdge } from "./relationships";
  */
 export type LinkStyle = "money" | "funding" | "same-time" | "behaviour";
 export interface NetworkMember { address: string; firstBuyAt?: string | null }
-export interface NetworkNode { address: string; x: number; y: number; kind: "member" | "shared" | "service"; group: number | null }
-export interface NetworkLink { from: string; to: string; style: LinkStyle; directed: boolean; totalSol: number | null; count: number; note?: string }
+export interface NetworkNode { address: string; x: number; y: number; kind: "member" | "shared" | "service"; group: number | null; dev?: boolean }
+export interface NetworkLink { from: string; to: string; style: LinkStyle; directed: boolean; totalSol: number | null; count: number; note?: string; firstAt?: string; lastAt?: string }
 export interface NetworkGroup { index: number; x: number; y: number; r: number; members: string[]; shared: string[]; sentences: string[] }
 export interface Network { width: number; height: number; nodes: NetworkNode[]; links: NetworkLink[]; groups: NetworkGroup[]; unlinked: number }
 
@@ -20,6 +20,8 @@ export function buildNetwork(
   opts: {
     isService?: (address: string) => boolean;
     nameOf?: (address: string) => string;
+    /** Addresses that created a token; marked in the drawing. */
+    isDev?: (address: string) => boolean;
     /** Pairs of members already judged to act together (see `findTeams`); drawn dashed and joined in one bubble. */
     pairs?: ReadonlyArray<{ a: string; b: string; note: string }>;
   } = {},
@@ -46,7 +48,9 @@ export function buildNetwork(
     const style: LinkStyle = e.type === "funding" || cur?.style === "funding" ? "funding" : "money";
     // Both rows of one pair (funding + transfer) can describe the same transaction: take the larger, never the sum.
     const totalSol = Math.max(cur?.totalSol ?? 0, e.totalSol ?? 0) || null;
-    merged.set(key, { from: e.from, to: e.to, style, directed: true, totalSol, count: Math.max(cur?.count ?? 0, e.evidenceCount) });
+    const firstAt = cur?.firstAt && cur.firstAt < e.firstSeen ? cur.firstAt : e.firstSeen;
+    const lastAt = cur?.lastAt && cur.lastAt > e.lastSeen ? cur.lastAt : e.lastSeen;
+    merged.set(key, { from: e.from, to: e.to, style, directed: true, totalSol, count: Math.max(cur?.count ?? 0, e.evidenceCount), firstAt, lastAt });
   }
   const links = [...merged.values()].sort((a, b) => a.from.localeCompare(b.from) || a.to.localeCompare(b.to));
 
@@ -130,5 +134,6 @@ export function buildNetwork(
   for (const list of byTime.values()) {
     for (let i = 1; i < list.length; i++) links.push({ from: list[i - 1]!, to: list[i]!, style: "same-time", directed: false, totalSol: null, count: 1 });
   }
+  if (opts.isDev) for (const n of nodes) if (opts.isDev(n.address)) n.dev = true;
   return { width: WIDTH, height: Math.max(height, 120), nodes, links, groups, unlinked: lonely.length };
 }

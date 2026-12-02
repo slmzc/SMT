@@ -219,7 +219,7 @@ export async function scanTokenAction(_prev: TokenScanState | null, formData: Fo
     const wallets = await getRepository();
     const provider = new HeliusProvider(cfg.heliusKey);
     const lease = await leaseBudget(wallets, { provider: provider.id, day: utcDay(new Date()), calls: parsed.data.maxPages, dailyCap: cfg.dailyApiCap });
-    if (lease.granted === 0) return { ok: false, message: `Daily API budget reached (cap ${cfg.dailyApiCap} calls, UTC). Raise SMIA_DAILY_API_CAP or wait until tomorrow.` };
+    if (lease.granted === 0) return { ok: false, message: `Daily API budget reached (cap ${cfg.dailyApiCap} calls). Raise SMIA_DAILY_API_CAP or wait until 05:30 am.` };
     let report: TokenScanReport;
     try {
       report = await scanToken(lease.wallets(wallets), await getDiscoveryRepository(), provider, {
@@ -274,7 +274,7 @@ export async function scanHoldersAction(_prev: HolderScanState | null, formData:
     const wallets = await getRepository();
     const provider = new HeliusProvider(cfg.heliusKey);
     const lease = await leaseBudget(wallets, { provider: provider.id, day: utcDay(new Date()), calls: 1, dailyCap: cfg.dailyApiCap });
-    if (lease.granted === 0) return { ok: false, message: `Daily API budget reached (cap ${cfg.dailyApiCap} calls, UTC).` };
+    if (lease.granted === 0) return { ok: false, message: `Daily API budget reached (cap ${cfg.dailyApiCap} calls; resets 05:30 am).` };
     let report: HolderIngestReport;
     try {
       report = await scanAndIngestHolders(lease.wallets(wallets), await getDiscoveryRepository(), provider, {
@@ -336,7 +336,7 @@ export async function investigateQueueAction(_prev: InvestigateState | null, _fo
     const discovery = await getDiscoveryRepository();
     const provider = new HeliusProvider(cfg.heliusKey);
     const lease = await leaseBudget(wallets, { provider: provider.id, day: utcDay(new Date()), calls: 5 * cfg.candidateMaxPages, dailyCap: cfg.dailyApiCap });
-    if (lease.granted === 0) return { ok: false, message: `Daily API budget reached (cap ${cfg.dailyApiCap} calls, UTC). Candidates stay queued.` };
+    if (lease.granted === 0) return { ok: false, message: `Daily API budget reached (cap ${cfg.dailyApiCap} calls; resets 05:30 am). Candidates stay queued.` };
     let summary: ProcessQueueSummary;
     try {
       summary = await processQueue(

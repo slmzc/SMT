@@ -1,3 +1,4 @@
+import { LiveRefresh } from "@/components/live-refresh";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { shortAddress } from "@smia/shared";
@@ -25,9 +26,12 @@ export default async function SignalsPage() {
         title="Signals"
         subtitle={`Independent Qualified and Elite wallets buying the same token within ${Number((consensus.windowMinutes / 60).toFixed(2))} hours. Wallets in one cluster count once. Research input only, not a recommendation.`}
         actions={
-          <form action={recomputeSignalsAction}>
-            <button type="submit" className="btn btn-primary">Recalculate</button>
-          </form>
+          <>
+            <LiveRefresh />
+            <form action={recomputeSignalsAction}>
+              <button type="submit" className="btn btn-primary">Recalculate</button>
+            </form>
+          </>
         }
       />
       <div className="space-y-4">

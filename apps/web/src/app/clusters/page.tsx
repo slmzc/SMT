@@ -1,3 +1,4 @@
+import { LiveRefresh } from "@/components/live-refresh";
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ClusterFeedback, ClusterRun, StoredCluster } from "@smia/shared";
@@ -8,11 +9,12 @@ import { Badge, EmptyState, Notice, PageHeader } from "@/components/ui";
 import { NetworkGraph } from "@/components/network-graph";
 import { TokenLabel } from "@/components/token-label";
 import { describeCluster } from "@/lib/cluster-picture";
+import { formatDateTime } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Cluster intelligence" };
 export const dynamic = "force-dynamic";
 
-const when = (iso: string) => iso.replace("T", " ").slice(0, 16) + " UTC";
+const when = formatDateTime;
 
 export default async function ClustersPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const showDismissed = (await searchParams).show === "dismissed";
@@ -41,7 +43,7 @@ export default async function ClustersPage({ searchParams }: { searchParams: Pro
       <PageHeader
         title="Cluster intelligence"
         subtitle="Clusters are inferred from stored relationship edges. A cluster is an investigation lead, never proof of common ownership. Your confirm/dismiss decisions are kept and are only applied to the exact same member set."
-        actions={<RebuildClustersForm />}
+        actions={<><LiveRefresh seconds={60} /><RebuildClustersForm /></>}
       />
       {"error" in load ? (
         <Notice tone="bad" title="Could not load clusters">{load.error}</Notice>

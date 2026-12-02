@@ -2,6 +2,7 @@ import type { DiscoveryRunRecord, DiscoverySettings } from "@smia/shared";
 import { setAutomationAction, setPausedAction } from "@/app/radar/actions";
 import { Badge, EmptyState } from "./ui";
 import { DiscoveryRunNow } from "./discovery-run-now";
+import { formatDateTime } from "@/lib/format";
 
 const OUTCOME_TONE = { ran: "good", failed: "bad" } as const;
 
@@ -28,7 +29,7 @@ export function AutomationPanel({
     <section className="card card-pad mt-3" aria-labelledby="auto-h">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h2 id="auto-h" className="text-sm font-semibold">Automation &amp; runs <span className="font-normal text-muted">· cadence, budget, pause</span></h2>
-        <span className="text-xs text-muted">API today (UTC): {usedToday} / {dailyCap} · automation may use {automationShare}% (SMIA_AUTOMATION_SHARE)</span>
+        <span className="text-xs text-muted">API today (resets 05:30 am): {usedToday} / {dailyCap} · automation may use {automationShare}% (SMIA_AUTOMATION_SHARE)</span>
       </div>
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <Badge tone={settings.enabled ? "good" : "neutral"}>Automation {settings.enabled ? "on" : "off"}</Badge>
@@ -57,7 +58,7 @@ export function AutomationPanel({
             <tbody>
               {runs.map((r) => (
                 <tr key={r.id} className="border-t border-line align-top">
-                  <td className="py-1 pr-2 whitespace-nowrap tabular-nums">{r.startedAt.slice(0, 16).replace("T", " ")}</td>
+                  <td className="py-1 pr-2 whitespace-nowrap tabular-nums">{formatDateTime(r.startedAt)}</td>
                   <td className="py-1 pr-2">{r.trigger}</td>
                   <td className="py-1 pr-2"><Badge tone={r.status === "complete" ? "good" : r.status === "failed" ? "bad" : "warn"}>{r.status}</Badge></td>
                   <td className="py-1 pr-2 tabular-nums">{r.apiCalls}</td>

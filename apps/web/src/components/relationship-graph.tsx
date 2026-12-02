@@ -2,13 +2,16 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import type { FlowNode, FlowSide } from "@smia/shared";
+import { formatLKDate, formatLKDateTime, type EvidenceStrength, type FlowNode, type FlowSide } from "@smia/shared";
+import { usePanZoom, ZoomButtons } from "./viz/pan-zoom";
 
 export interface GraphNodeView extends FlowNode {
   label: string;
   /** Name of a known service (exchange, router...), if any. */
   entity: string | null;
   walletId: string | null;
+  /** Created a token that was analyzed here (inferred). */
+  dev?: boolean;
 }
 
 const W = 900;
@@ -18,12 +21,19 @@ const SIDE_TITLE: Record<FlowSide, string> = { in: "Sent money to it", out: "Rec
 const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 const STROKE = { weak: 1.5, moderate: 2.5, strong: 4 } as const;
 
-export function RelationshipGraph({ focusLabel, focusAddress, nodes, hidden, recenterBase }: {
+export function RelationshipGraph({ focusLabel, focusAddress, focusDev, nodes: all, hidden, recenterBase }: {
+  focusDev?: boolean;
   focusLabel: string; focusAddress: string; nodes: GraphNodeView[]; hidden: Record<FlowSide, number>;
   /** When set, a selected address can be made the new centre by linking to `${recenterBase}<address>`. */
   recenterBase?: string;
 }) {
   const [selected, setSelected] = useState<string | null>(null);
+  const [minStrength, setMin] = useState<EvidenceStrength>("weak");
+  const [query, setQuery] = useState("");
+  const rankOf: Record<EvidenceStrength, number> = { weak: 0, moderate: 1, strong: 2 };
+  const q = query.trim().toLowerCase();
+  const nodes = all.filter((n) => rankOf[n.strength] >= rankOf[minStrength] && (!q || n.address.toLowerCase().includes(q) || (n.entity ?? n.label).toLowerCase().includes(q)));
+  const biggest = Math.max(0, ...nodes.map((n) => n.totalSol ?? 0));
   const by = (s: FlowSide) => nodes.filter((n) => n.side === s);
   const left = by("in"), right = by("out"), shared = by("shared");
   const columns = Math.max(left.length, right.length, 1);
@@ -38,17 +48,29 @@ export function RelationshipGraph({ focusLabel, focusAddress, nodes, hidden, rec
     list.forEach((n, i) => pos.set(n.address, { x, y: top + offset + i * ROW + ROW / 2 }));
   }
   shared.forEach((n, i) => pos.set(n.address, { x: 112 + (i % perRow) * 225, y: sharedY + Math.floor(i / perRow) * ROW + 10 }));
+  const pz = usePanZoom(W, H);
   const chosen = nodes.find((n) => n.address === selected) ?? null;
 
   return (
     <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <input className="input w-44" type="search" placeholder="Find an address" aria-label="Find an address in the drawing" value={query} onChange={(e) => setQuery(e.target.value)} />
+        {(["weak", "moderate", "strong"] as const).map((s) => (
+          <button key={s} type="button" aria-pressed={minStrength === s} className={`btn ${minStrength === s ? "btn-primary" : ""}`} onClick={() => setMin(s)}>{s === "weak" ? "All evidence" : `${s}+`}</button>
+        ))}
+        <span className="text-xs text-muted">{nodes.length} of {all.length} shown</span>
+      </div>
+      <div ref={pz.box} className="space-y-2 bg-panel">
+      <ZoomButtons zoom={pz.zoom} reset={pz.reset} fullscreen={pz.fullscreen} />
       <div className="overflow-x-auto rounded-lg border border-line bg-bg">
-        <svg viewBox={`0 0 ${W} ${H}`} className="block w-full min-w-[680px]" role="group" aria-label={`Money flow around ${focusLabel}`}>
+        <svg ref={pz.svg} viewBox={`0 0 ${W} ${H}`} className="block max-h-[80vh] w-full min-w-[680px]" role="group" aria-label={`Money flow around ${focusLabel}`}>
           <defs>
             <marker id="rg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
               <path d="M0 0 L10 5 L0 10 z" style={{ fill: "rgb(var(--muted))" }} />
             </marker>
           </defs>
+          <rect x={0} y={0} width={W} height={H} fill="transparent" className="cursor-grab" {...pz.background} />
+          <g transform={pz.transform}>
           {left.length ? <text x={105} y={22} textAnchor="middle" fontSize="13" fontWeight="600" style={{ fill: "rgb(var(--good))" }}>{SIDE_TITLE.in}</text> : null}
           {right.length ? <text x={W - 105} y={22} textAnchor="middle" fontSize="13" fontWeight="600" style={{ fill: "rgb(var(--info))" }}>{SIDE_TITLE.out}</text> : null}
           {shared.length ? <text x={W / 2} y={sharedY - 34} textAnchor="middle" fontSize="13" fontWeight="600" style={{ fill: "rgb(var(--muted))" }}>{SIDE_TITLE.shared} (dashed)</text> : null}
@@ -62,16 +84,18 @@ export function RelationshipGraph({ focusLabel, focusAddress, nodes, hidden, rec
             const dim = selected && selected !== n.address;
             return (
               <path
-                key={`e-${n.address}`} d={bend} fill="none" strokeWidth={STROKE[n.strength]} opacity={dim ? 0.2 : 0.75}
-                strokeDasharray={isShared ? "5 5" : undefined} style={{ stroke: "rgb(var(--muted))" }}
+                key={`e-${n.address}`} d={bend} fill="none" strokeWidth={STROKE[n.strength] + (biggest ? ((n.totalSol ?? 0) / biggest) * 3 : 0)} opacity={dim ? 0.2 : 0.75}
+                strokeDasharray={isShared ? "5 5" : selected === n.address ? "8 4" : undefined} style={{ stroke: selected === n.address ? "rgb(var(--accent))" : "rgb(var(--muted))" }}
                 markerEnd={isShared ? undefined : "url(#rg-arrow)"} markerStart={n.bothWays ? "url(#rg-arrow)" : undefined}
-              />
+              >
+                {selected === n.address && !isShared ? <animate attributeName="stroke-dashoffset" from="24" to="0" dur="0.8s" repeatCount="indefinite" /> : null}
+              </path>
             );
           })}
 
           <g>
             <rect x={W / 2 - 95} y={midY - 30} width={190} height={60} rx={14} style={{ fill: "rgb(var(--accent))" }} />
-            <text x={W / 2} y={midY - 4} textAnchor="middle" fontSize="14" fontWeight="700" style={{ fill: "rgb(var(--onaccent))" }}>{clip(focusLabel, 22)}</text>
+            <text x={W / 2} y={midY - 4} textAnchor="middle" fontSize="14" fontWeight="700" style={{ fill: "rgb(var(--onaccent))" }}>{focusDev ? "★ DEV " : ""}{clip(focusLabel, focusDev ? 16 : 22)}</text>
             <text x={W / 2} y={midY + 16} textAnchor="middle" fontSize="11" style={{ fill: "rgb(var(--onaccent))" }}>in the middle</text>
           </g>
 
@@ -85,15 +109,17 @@ export function RelationshipGraph({ focusLabel, focusAddress, nodes, hidden, rec
                 onClick={pick} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } }}
               >
                 <rect x={p.x - BOX_W / 2} y={p.y - 24} width={BOX_W} height={48} rx={10} strokeWidth={on ? 3 : 1.5}
-                  style={{ fill: "rgb(var(--panel))", stroke: on ? "rgb(var(--accent))" : n.entity ? "rgb(var(--warn))" : "rgb(var(--line))" }} />
-                <text x={p.x} y={p.y - 3} textAnchor="middle" fontSize="13" fontWeight="600" style={{ fill: "rgb(var(--fg))" }}>{clip(n.entity ?? n.label, 24)}</text>
+                  style={{ fill: "rgb(var(--panel))", stroke: on ? "rgb(var(--accent))" : n.dev || n.entity ? "rgb(var(--warn))" : "rgb(var(--line))" }} />
+                <text x={p.x} y={p.y - 3} textAnchor="middle" fontSize="13" fontWeight="600" style={{ fill: "rgb(var(--fg))" }}>{n.dev ? "★ DEV " : ""}{clip(n.entity ?? n.label, n.dev ? 18 : 24)}</text>
                 <text x={p.x} y={p.y + 15} textAnchor="middle" fontSize="11" style={{ fill: "rgb(var(--muted))" }}>
-                  {n.totalSol !== null && n.side !== "shared" ? `${n.totalSol.toFixed(2)} SOL${n.bothWays ? " both ways" : ""} · ` : ""}{n.strength} evidence
+                  {n.totalSol !== null && n.side !== "shared" ? `${n.totalSol.toFixed(2)} SOL${n.bothWays ? " ⇄" : ""} · ` : ""}{n.side === "shared" ? `${n.strength} evidence` : formatLKDate(n.lastAt)}
                 </text>
               </g>
             );
           })}
+          </g>
         </svg>
+      </div>
       </div>
 
       <div className="rounded-lg border border-line p-3 text-sm" aria-live="polite">
@@ -103,6 +129,7 @@ export function RelationshipGraph({ focusLabel, focusAddress, nodes, hidden, rec
               <span className="font-semibold">{chosen.entity ?? chosen.label}</span>
               <span className="break-all font-mono text-xs text-muted">{chosen.address}</span>
             </div>
+            <p className="text-xs">First: <b>{formatLKDateTime(chosen.firstAt)}</b> · Latest: <b>{formatLKDateTime(chosen.lastAt)}</b> · {chosen.strength} evidence</p>
             <ul className="list-disc space-y-0.5 pl-5">{chosen.sentences.map((s, i) => <li key={i}>{s}</li>)}</ul>
             {chosen.viaInfrastructure ? <p className="text-warn">This is a shared service (such as an exchange). Many unrelated people use it.</p> : null}
             <p className="text-xs text-muted">Based on {chosen.evidenceCount} transaction{chosen.evidenceCount === 1 ? "" : "s"}. A link does not mean one person owns both addresses.{chosen.isSynthetic ? " (Synthetic demo data.)" : ""}</p>
@@ -112,7 +139,7 @@ export function RelationshipGraph({ focusLabel, focusAddress, nodes, hidden, rec
             </div>
           </div>
         ) : (
-          <p className="text-muted">Tap a box to read what connects it to the one in the middle. Arrows show which way money went; a thicker line means more evidence.</p>
+          <p className="text-muted">Tap a box to read what connects it to the one in the middle. Arrows show which way money went; a thicker line means more evidence or more SOL. Dates are Sri Lanka time.</p>
         )}
       </div>
       {hidden.in + hidden.out + hidden.shared > 0 ? <p className="text-xs text-muted">{hidden.in + hidden.out + hidden.shared} weaker connection(s) are not drawn. The list has all of them.</p> : null}

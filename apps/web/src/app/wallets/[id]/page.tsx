@@ -1,3 +1,7 @@
+import { LiveRefresh } from "@/components/live-refresh";
+import { TokenLabel } from "@/components/token-label";
+import { TradeTimeline } from "@/components/viz/trade-timeline";
+import { loadDevs } from "@/lib/dev-intel";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -76,6 +80,8 @@ export default async function WalletProfilePage({ params }: { params: Promise<{ 
   })();
   // Most recent first: these are the tokens the page shows.
   const tokens = await getTokenNames([...trades.slice(0, 200).flatMap((t) => [t.tokenMint, t.quoteMint]), ...edges.flatMap((e) => e.evidence.map((x) => x.asset))]);
+  const created = (await loadDevs()).byAddress.get(w.address) ?? [];
+  const createdNames = await getTokenNames(created.map((d) => d.mint));
   const provenance = w.provenance.map((p) => toProvenanceView(p, { synthetic: w.isSynthetic, chain: w.chain }));
   const entities = buildEntityIndex(entityList);
   const relLookup = await repo.lookupWallets(w.chain, [...new Set(edges.flatMap((e) => [e.from, e.to]))]);
@@ -95,6 +101,7 @@ export default async function WalletProfilePage({ params }: { params: Promise<{ 
         }
         actions={
           <>
+            <LiveRefresh seconds={60} />
             <a className="btn" href={explorerUrl(w.chain, w.address)} target="_blank" rel="noopener noreferrer">Open in explorer ↗</a>
           </>
         }
@@ -104,6 +111,7 @@ export default async function WalletProfilePage({ params }: { params: Promise<{ 
         <Badge tone={w.status === "active" ? "good" : w.status === "excluded" ? "bad" : "warn"}>{w.status}</Badge>
         {w.isWatchlisted ? <Badge tone="info">watching</Badge> : null}
         {w.isMonitored ? <Badge tone="accent">monitored</Badge> : null}
+        {created.length ? <Badge tone="warn" title="Inferred from the first transaction of each token">★ DEV of {created.length} token(s)</Badge> : null}
         {w.isSynthetic ? <EvidenceBadge kind="synthetic" /> : null}
         {w.statusReason ? <span className="text-xs text-muted">Reason: {w.statusReason}</span> : null}
       </div>
@@ -117,6 +125,24 @@ export default async function WalletProfilePage({ params }: { params: Promise<{ 
       ) : null}
 
       <WalletSummary trades={trades} edges={edges} address={w.address} tier={LIFECYCLE_LABELS[lifecycleState]} tokens={tokens} />
+
+      {created.length ? (
+        <section className="card card-pad mb-4 border-2 border-warn/60">
+          <h2 className="text-sm font-semibold">★ Tokens this wallet likely created</h2>
+          <ul className="mt-2 flex flex-wrap gap-4 text-sm">
+            {created.map((d) => <li key={d.mint}><TokenLabel mint={d.mint} tokens={createdNames} /><div className="text-xs text-muted">{formatDateTime(d.createdAt)}</div></li>)}
+          </ul>
+          <p className="mt-2 text-xs text-muted">Inferred from who paid for each token&apos;s first transaction; not proof of identity.</p>
+        </section>
+      ) : null}
+
+      {trades.length ? (
+        <section className="card card-pad mb-4 space-y-2" aria-labelledby="wtl-h">
+          <h2 id="wtl-h" className="text-sm font-semibold">When it bought and sold</h2>
+          <TradeTimeline title="This wallet's trades" points={trades.slice(0, 500).map((t) => ({ at: t.blockTime, side: t.side, sol: t.quoteKind === "SOL" ? t.quoteAmount : null, label: tokens.get(t.tokenMint)?.symbol ?? shortAddress(t.tokenMint, 4, 4), href: `/search?q=${t.tokenMint}`, dev: created.some((d) => d.mint === t.tokenMint) }))} />
+          {trades.length > 500 ? <p className="text-xs text-muted">The newest 500 trades are drawn.</p> : null}
+        </section>
+      ) : null}
 
       {unrealized ? (
         <div className="mb-4 card card-pad">

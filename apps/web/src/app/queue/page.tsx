@@ -57,7 +57,7 @@ export default async function JobsPage({ searchParams }: { searchParams?: Promis
         {!cronSet ? <Notice tone="warn" title="No scheduled runs yet">Set SMIA_CRON_SECRET and have a scheduler call POST /api/jobs/tick every few minutes. An example is in deploy/scheduler.example.yml.</Notice> : null}
 
         <div className="grid gap-3 sm:grid-cols-3">
-          <Stat label="Helius calls today" value={`${used} / ${cfg.dailyApiCap}`} hint="UTC day, manual and automated" />
+          <Stat label="Helius calls today" value={`${used} / ${cfg.dailyApiCap}`} hint="resets 05:30 am; manual and automated" />
           <Stat label="Automated calls today" value={`${autoUsed} / ${automationCap(cfg.dailyApiCap, cfg.automationShare)}`} hint={`${cfg.automationShare}% share; jobs always use it`} />
           <Stat label="Suspended jobs" value={states.filter((s) => s.suspended).length} hint={`suspended after ${settings.maxFailures} failures in a row`} />
         </div>

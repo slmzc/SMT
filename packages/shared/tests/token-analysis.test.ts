@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  MemoryEarlyBuyerRepository, MemoryWalletRepository, SOL_MINT, SyntheticTokenProvider, TokenAnalysisRefusedError, WINNER_SOURCE,
+  MemoryEarlyBuyerRepository, MemoryWalletRepository, DEV_SOURCE, devRecords, SOL_MINT, SyntheticTokenProvider, TokenAnalysisRefusedError, WINNER_SOURCE,
   analyzeBuyer, buildNetwork, finalizeEdge, findEarlyBuyers, normalizeHeliusSwap, normalizeTokenBuyers, pendingBuyers,
   swapFromBalances, syntheticAddress, tokenResults, type RelationshipEdge, type Trade,
 } from "../src";
@@ -52,7 +52,12 @@ describe("one-button token analysis", () => {
     const { wallets, deps, input } = await run();
     expect(await findEarlyBuyers(deps, input)).toMatchObject({ buyers: 12, launchReached: true });
     const pending = await pendingBuyers(deps, input);
-    expect(pending).toHaveLength(12);
+    // The 12 buyers, with the token's creator read first.
+    const dev = syntheticAddress("demo-dev");
+    expect(pending).toHaveLength(13);
+    expect(pending[0]).toBe(dev);
+    expect((await wallets.findWallet("solana", dev))?.tags.map((t) => t.tag)).toContain("token-dev");
+    expect(devRecords(await wallets.listDiscoveryEvents({ sources: [DEV_SOURCE] }))).toMatchObject([{ mint: MINT, address: dev, basis: "mint-transaction" }]);
     for (const a of pending) await analyzeBuyer(deps, input, a);
     expect(await pendingBuyers(deps, input)).toEqual([]);
     const won = await wallets.listDiscoveryEvents({ sources: [WINNER_SOURCE] });

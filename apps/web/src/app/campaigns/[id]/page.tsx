@@ -6,12 +6,13 @@ import { getTokenNames } from "@/lib/token-names";
 import { getBacktrackRepository, getConfig } from "@/lib/repository";
 import { addBudgetAction, runBacktrackAction } from "../actions";
 import { Badge, EmptyState, Notice, PageHeader, Stat } from "@/components/ui";
+import { formatDateTime } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Backtracking campaign" };
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-const when = (iso: string) => `${iso.slice(0, 16).replace("T", " ")} UTC`;
+const when = formatDateTime;
 
 export default async function CampaignPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams?: Promise<{ message?: string }> }) {
   const { id } = await params;

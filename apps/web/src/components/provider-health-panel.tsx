@@ -41,7 +41,7 @@ export function ProviderHealthPanel({ report }: { report: ProviderHealthReport }
         </table>
       </div>
       <dl className="mt-3 grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
-        <div><dt className="text-muted">Daily API budget (UTC)</dt><dd className="font-medium tabular-nums">{b.usedToday === null ? "unavailable" : `${b.usedToday} / ${b.dailyCap}`}{pct !== null ? ` (${pct}%)` : ""}</dd></div>
+        <div><dt className="text-muted">Daily API budget (resets 05:30 am)</dt><dd className="font-medium tabular-nums">{b.usedToday === null ? "unavailable" : `${b.usedToday} / ${b.dailyCap}`}{pct !== null ? ` (${pct}%)` : ""}</dd></div>
         <div><dt className="text-muted">Automation share</dt><dd className="font-medium tabular-nums">{b.automationShare}% of cap</dd></div>
         <div><dt className="text-muted">Request limit / timeout</dt><dd className="font-medium tabular-nums">{report.limits.maxRequestsPerMinute}/min · {report.limits.timeoutMs} ms</dd></div>
         <div><dt className="text-muted">Cache</dt><dd className="font-medium tabular-nums">{report.limits.cacheEntries} / {report.limits.cacheMaxEntries} entries · TTL {report.limits.cacheTtlSeconds}s</dd></div>

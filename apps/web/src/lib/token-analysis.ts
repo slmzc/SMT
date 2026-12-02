@@ -1,6 +1,6 @@
 import "server-only";
 import {
-  SyntheticTokenProvider, TokenAnalysisRefusedError, WINNER_SOURCE, analyzeBuyer, findEarlyBuyers, pendingBuyers, tokenResults,
+  SyntheticTokenProvider, TokenAnalysisRefusedError, WINNER_SOURCE, analyzeBuyer, findEarlyBuyers, pendingBuyers, storedCreator, tokenResults,
   type RelationshipEdge, type StoredEarlyBuyer, type TokenAnalysisDeps, type TokenRecord, type TokenResult,
 } from "@smia/shared";
 import { rebuildClusters } from "./clusters";
@@ -50,7 +50,13 @@ export async function analyzeTokenStep(tokenId: string, find: boolean, skip: rea
   const fail = (message: string): AnalysisStep => ({ ok: false, done: true, message, processed: [], failed: [], total: 0, remaining: 0 });
   try {
     const { deps, input } = await setup(tokenId);
-    const count = async () => (await deps.earlyBuyers.countForToken(tokenId)).ranked;
+    // Wallets to read = ranked buyers, plus the creator when it is not one of them.
+    const count = async () => {
+      const dev = await storedCreator(deps.wallets, input.mint);
+      const ranked = (await deps.earlyBuyers.countForToken(tokenId)).ranked;
+      const extra = dev && !(await deps.earlyBuyers.listForToken(tokenId, { limit: input.topN })).some((b) => b.walletAddress === dev.address) ? 1 : 0;
+      return ranked + extra;
+    };
     if (find) {
       const r = await findEarlyBuyers(deps, input);
       const remaining = (await pendingBuyers(deps, input)).length;
@@ -60,9 +66,9 @@ export async function analyzeTokenStep(tokenId: string, find: boolean, skip: rea
           : `${r.transactions} transactions were read but no buy could be recognised${r.unparsed ? ` (${Object.entries(r.unparsedReasons).map(([k, v]) => `${v}× ${k}`).join(", ")})` : ""}.`;
         return fail(`No buyers found. ${r.rateLimited ? "The provider rate-limited the request; try again in a minute." : why}`);
       }
-      const found = `Found ${r.buyers} early buyers${r.launchReached ? " from the token's first transactions" : " (earliest observed only)"}.`;
+      const found = `Found ${r.buyers} early buyers${r.launchReached ? " from the token's first transactions" : " (earliest observed only)"}.${r.creator ? " The token's likely creator (dev) was identified." : ""}`;
       if (remaining === 0) await rebuild();
-      return { ok: true, done: remaining === 0, message: remaining === 0 ? `${found} All were read in the last 24 hours. Analysis finished.` : found, processed: [], failed: [], total: r.buyers, remaining };
+      return { ok: true, done: remaining === 0, message: remaining === 0 ? `${found} All were read in the last 24 hours. Analysis finished.` : found, processed: [], failed: [], total: await count(), remaining };
     }
     const pending = await pendingBuyers(deps, input, new Set(skip));
     const processed: string[] = [];

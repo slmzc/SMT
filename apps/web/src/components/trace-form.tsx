@@ -36,7 +36,7 @@ export function TraceForm({ walletId, disabledReason, dailyUsed, dailyCap }: { w
       <button className="btn btn-primary" disabled={pending || disabledReason !== null} title={disabledReason ?? undefined}>
         {pending ? "Tracing…" : "Trace relationships"}
       </button>
-      <p className="text-xs text-muted">API budget today (UTC): {dailyUsed}/{dailyCap} calls. A 5-minute cooldown applies per wallet.</p>
+      <p className="text-xs text-muted">API budget today (resets 05:30 am): {dailyUsed}/{dailyCap} calls. A 5-minute cooldown applies per wallet.</p>
       {disabledReason ? <p className="text-xs text-muted">{disabledReason}</p> : null}
       {state ? <p role="status" className={`text-xs ${state.ok ? "text-good" : "text-bad"}`}>{state.message}</p> : null}
     </form>

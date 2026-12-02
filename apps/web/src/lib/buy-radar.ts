@@ -4,6 +4,7 @@ import {
   type RadarWindow, type WalletActivityEvent,
 } from "@smia/shared";
 import { getClusterRepository, getConfig, getRepository, getWalletMonitorRepository } from "./repository";
+import { loadDevs } from "./dev-intel";
 import { getTokenNames } from "./token-names";
 import { followedWallets } from "./wallet-monitor";
 
@@ -36,13 +37,26 @@ export async function loadBuyRadar(window: RadarWindow) {
   }
   const clusterOf = new Map(groups.flatMap((c) => c.members.map((a) => [a, c.key] as const)));
   const tokens = buildBuyRadar(events, { now, windowMinutes: RADAR_WINDOWS[window], clusterOf });
-  const lookup = await repo.lookupWallets("solana", [...new Set(tokens.flatMap((t) => t.buyers.map((b) => b.address)))]);
+  const allDevs = await loadDevs();
+  const lookup = await repo.lookupWallets("solana", [...new Set(tokens.flatMap((t) => [...t.buyers.map((b) => b.address), ...(allDevs.byMint.get(t.mint) ? [allDevs.byMint.get(t.mint)!.address] : [])]))]);
   const names = await getTokenNames(tokens.map((t) => t.mint));
   const winnerEvents = await repo.listDiscoveryEvents({ sources: [WINNER_SOURCE], limit: 2000 });
   const winners = new Set(winnerEvents.map((e) => e.address));
   const followedSet = new Set(followed.map((w) => w.address));
+  const devs = allDevs;
+  // The creator selling is worth knowing even when the creator is not followed.
+  const devInfo = new Map<string, { address: string; walletId: string; sold: string | null }>();
+  for (const t of tokens) {
+    const d = devs.byMint.get(t.mint);
+    if (!d) continue;
+    const stored = await repo.listTrades(d.walletId, 500);
+    const sells = [...stored.filter((x) => x.tokenMint === t.mint && x.side === "sell").map((x) => x.blockTime),
+      ...events.filter((x) => x.walletAddress === d.address && x.tokenMint === t.mint && x.side === "sell").map((x) => x.blockTime)].sort();
+    devInfo.set(t.mint, { address: d.address, walletId: d.walletId, sold: sells.at(-1) ?? null });
+  }
   return {
-    now, tokens, names, synthetic, winners,
+    now, tokens, devInfo, devs: new Set(devs.byAddress.keys()),
+    from: new Date(now.getTime() - RADAR_WINDOWS[window] * 60_000), names, synthetic, winners,
     nameOf: (a: string) => lookup.get(a)?.displayLabel ?? shortAddress(a, 4, 4),
     walletIdOf: (a: string) => lookup.get(a)?.id ?? null,
     followed: followed.map((w) => w.address),
