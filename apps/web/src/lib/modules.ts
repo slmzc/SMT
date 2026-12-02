@@ -42,7 +42,7 @@ export const MODULES: ModuleDef[] = [
   },
   {
     slug: "campaigns", title: "Reverse Discovery", group: "Intelligence", milestone: "M9", status: "live",
-    purpose: "Auditable campaigns that investigate wallets linked to historical winners.",
+    purpose: "Backtrack from historical winner tokens to repeat early buyers, with evidence and bounded budgets.",
     planned: [], guardrails: [],
   },
   {

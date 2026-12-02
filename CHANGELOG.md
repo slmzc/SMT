@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.7.8] - 2026-12-02
+
+### SMR-M9 completed: reverse discovery from historical winner tokens
+
+- Backtracking campaigns: user-selected source tokens (max 10) -> early buyers -> each repeat buyer's other trades -> SMR-M7 gates.
+- Bounded (tokens, wallets, pages, campaign API budget, daily budget) and resumable (state saved per step, run lease).
+- Evidence per wallet links source token, first-buy time and transaction signature.
+- Pages `/campaigns` and `/campaigns/[id]`; `POST /api/campaigns/tick` (cron secret) resumes one paused campaign.
+- Migration **0026**. Seed-wallet campaigns from 0016 are kept unchanged.
+- Not verified against live Supabase or live Helius.
+
 ## [0.7.7] - 2026-12-02
 
 ### SMR-M12 completed: live activity monitoring of Qualified / Elite wallets

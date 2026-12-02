@@ -793,3 +793,26 @@ describe("SMR-M12 0025 wallet monitoring tables", () => {
     await expect(db.query("insert into wallet_monitor_runs (trigger, status) values ('tick','done')")).rejects.toThrow();
   });
 });
+
+describe("SMR-M9 0026 backtracking tables", () => {
+  const add = "insert into backtrack_campaigns (name, settings) values ('Winners', '{}') returning id";
+  const wallet = "insert into backtrack_campaign_wallets (campaign_id, address, position, chain, evidence) values ($1, 'addr', 0, 'solana', $2::jsonb)";
+
+  it("requires evidence, keeps one row per campaign wallet and cascades with the campaign", async () => {
+    const id = (await db.query<{ id: string }>(add)).rows[0]!.id;
+    await expect(db.query(wallet, [id, "[]"])).rejects.toThrow();
+    await db.query(wallet, [id, '[{"tokenId":"t"}]']);
+    await expect(db.query(wallet, [id, '[{"tokenId":"t"}]'])).rejects.toThrow();
+    await db.query("delete from backtrack_campaigns where id=$1", [id]);
+    const r = await db.query<{ n: number }>("select count(*)::int n from backtrack_campaign_wallets where campaign_id=$1", [id]);
+    expect(r.rows[0]!.n).toBe(0);
+  });
+
+  it("the lease update admits one holder until it expires", async () => {
+    const id = (await db.query<{ id: string }>(add)).rows[0]!.id;
+    const lease = "update backtrack_campaigns set lease_holder=$2, lease_until=$4::timestamptz where id=$1 and (lease_until is null or lease_until <= $3::timestamptz) returning id";
+    expect((await db.query(lease, [id, "a", "2026-12-02T10:00:00Z", "2026-12-02T10:05:00Z"])).rows).toHaveLength(1);
+    expect((await db.query(lease, [id, "b", "2026-12-02T10:01:00Z", "2026-12-02T10:06:00Z"])).rows).toHaveLength(0);
+    expect((await db.query(lease, [id, "b", "2026-12-02T10:05:00Z", "2026-12-02T10:10:00Z"])).rows).toHaveLength(1);
+  });
+});

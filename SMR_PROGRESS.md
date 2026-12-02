@@ -1,5 +1,11 @@
 # SMR_PROGRESS.md — SMR 2.0 checkpoint (resume file)
 
+## Status after v0.7.8 (SMR-M9 completed, 2026-12-02)
+- M9 is now **done**: backtracking campaigns (`backtrack.ts`, migration **0026**, `/campaigns`, `POST /api/campaigns/tick`). See `docs/backtracking.md`. Next free migration: 0027.
+- Apply migration 0026 before opening `/campaigns` on a live database (the page reads the new table).
+- NOT built: automatic selection of "winner" tokens (the user picks them), campaign export. NOT run: live Supabase / live Helius.
+- Remaining partial: M14, M15, M17, M18. Not started: M13, M16.
+
 ## Status after v0.7.7 (SMR-M12 completed, 2026-12-02)
 - M12 is now **done**: bounded polling monitor for Elite (priority) / Qualified (standard) wallets (Emerging/Watch optional, off by default), deduplicated buy/sell activity events with detection delay, backoff + suspension, recorded gaps and rate limits, daily-budget reservation per call, mute/retry/pause controls, `/activity` page, `POST /api/monitor/tick`. Migration **0025**. Next free migration: 0026. See CHANGELOG 0.7.7 and `docs/monitoring.md`.
 - **Monitoring starts PAUSED.** After applying 0025, open `/activity`, press "Start monitoring" and schedule `POST /api/monitor/tick` (same cron-secret header as the discovery tick).

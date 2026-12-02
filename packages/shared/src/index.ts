@@ -61,3 +61,5 @@ export * from "./wallet-lifecycle";
 export * from "./backtest";
 export * from "./entity-labels";
 export * from "./wallet-monitor";
+export * from "./backtrack";
+export * from "./memory-backtrack";
