@@ -1,5 +1,8 @@
 # SMR_PROGRESS.md — SMR 2.0 checkpoint (resume file)
 
+## Status after v0.7.23 (simpler menu, 2026-12-02)
+- Menu order lives in `EVERYDAY` in `components/shell.tsx`. Nothing deleted; no migration (next free: 0031). Pages were not merged.
+
 ## Status after v0.7.22 (profiles, clues, measured score, Tamil, 2026-12-02)
 - `entity-intel.ts`, `lib/entity.ts`, `lib/holdings.ts`, `components/expand-graph.tsx`, `components/t.tsx`. No migration; next free: 0031.
 - Profile grouping and every buyer clue are inference. Holdings are not stored (5 minute cache).

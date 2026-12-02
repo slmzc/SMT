@@ -986,4 +986,7 @@ export const TA: Readonly<Record<string, string>> = {
   "No connections found yet.": "இன்னும் தொடர்புகள் கிடைக்கவில்லை.",
   "Stop watching as main": "Main ஆகக் கண்காணிப்பதை நிறுத்து",
   "Watch as main wallet": "Main wallet ஆகக் கண்காணி",
+  "Advanced": "மேலதிகமானவை",
+  "Scores, qualification and their history": "Scores, qualification மற்றும் வரலாறு",
+  "Raw provider snapshots": "Provider மூலத் தரவுப் பதிவுகள்",
 };

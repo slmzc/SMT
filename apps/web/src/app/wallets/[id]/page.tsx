@@ -218,78 +218,7 @@ export default async function WalletProfilePage({ params }: { params: Promise<{ 
         </div>
       ) : null}
 
-      {lifecycle ? (
-        <div className="mb-4 card card-pad">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold"><T s={"Qualification lifecycle"} /></h2>
-            <form action={reevaluateWalletAction}>
-              <input type="hidden" name="id" value={w.id} />
-              <button type="submit" className="btn"><T s={"Re-evaluate now"} /></button>
-            </form>
-          </div>
-          <div className="mt-2 flex flex-wrap items-center gap-2">
-            <Badge tone={LIFECYCLE_TONE[lifecycleState]}>{LIFECYCLE_LABELS[lifecycleState]}</Badge>
-            {lifecycle.record?.pinned ? <Badge tone="warn" title="Set manually; automatic re-evaluation will not change it until the override is cleared"><T s={"Pinned by manual override"} /></Badge> : null}
-            {lifecycle.record ? <span className="text-xs text-muted">since {formatDateTime(lifecycle.record.since)}</span> : <span className="text-xs text-muted"><T s={"Not evaluated yet"} /></span>}
-          </div>
-          <p className="mt-2 text-xs text-muted"><T s={"A state is a research classification under the current rules (sample-size gates, confidence minimums and hysteresis). It is not proof of smart-money status and not a prediction."} /></p>
-          {lifecycle.history.length > 0 ? (
-            <ul className="mt-3 space-y-1 text-xs">
-              {lifecycle.history.map((h) => (
-                <li key={h.id} className="flex flex-wrap gap-x-2">
-                  <span className="text-muted">{formatDateTime(h.createdAt)}</span>
-                  <span>{h.fromState ? LIFECYCLE_LABELS[h.fromState] : "—"} → {LIFECYCLE_LABELS[h.toState]}</span>
-                  <span className="text-muted">{h.actor === "system" ? "automatic" : h.actor} · {h.reasonCode.replace(/_/g, " ")}{h.score !== null ? ` · score ${h.score}` : ""}</span>
-                  {h.note ? <span className="w-full text-muted">{h.note}</span> : null}
-                </li>
-              ))}
-            </ul>
-          ) : null}
-          <LifecycleOverrideForm walletId={w.id} current={lifecycleState} pinned={Boolean(lifecycle.record?.pinned)} />
-        </div>
-      ) : null}
-
-      {scoreV2 ? (
-        <div className="mb-4 card card-pad">
-          <h2 className="text-sm font-semibold"><T s={"Score v2 preview"} /></h2>
-          <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div><div className="label"><T s={"Score"} /></div><div className="font-medium">{scoreV2.score}/100</div></div>
-            <div><div className="label"><T s={"Confidence"} /></div><div className="font-medium">{Math.round(scoreV2.confidence * 100)}%</div></div>
-            <div><div className="label"><T s={"Version"} /></div><div className="font-medium">{scoreV2.version}</div></div>
-            <div><div className="label"><T s={"Early entry"} /></div><div className="font-medium">{Math.round(scoreV2.components.earlyEntry * 100)}%</div></div>
-            <div><div className="label"><T s={"Highest supportable tier"} /></div><div className="font-medium">{scoreV2.maxTier}</div></div>
-            <div><div className="label"><T s={"Completed outcomes"} /></div><div className="font-medium">{scoreV2.sampleResults}</div></div>
-          </div>
-          <p className="mt-2 text-xs text-muted">{scoreV2.explanation}</p>
-          {scoreV2.reasonCodes.length > 0 ? <p className="mt-1 text-xs text-muted">Reason codes: {scoreV2.reasonCodes.join(", ")}</p> : null}
-          <p className="mt-1 text-xs text-muted"><T s={"Research indicator only; never a guarantee of profitability or proof of smart-money status."} /></p>
-        </div>
-      ) : null}
-
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
-        {/* Score — score, confidence and risk are always separate */}
-        <section className="card card-pad lg:col-span-2" aria-labelledby="score-h">
-          <div className="mb-3 flex items-center justify-between gap-2">
-            <h2 id="score-h" className="text-sm font-semibold"><T s={"Latest score"} /></h2>
-            {s ? <EvidenceBadge kind={w.isSynthetic ? "synthetic" : "calculated"} /> : null}
-          </div>
-          {s ? (
-            <>
-              <div className="grid grid-cols-3 gap-3">
-                <Metric label="Score" value={Math.round(s.score)} suffix="/100" hint="Performance & behaviour" />
-                <Metric label="Confidence" value={formatPct(s.confidence)} hint="Data coverage & evidence" />
-                <Metric label="Risk" value={Math.round(s.risk)} suffix="/100" hint="Suspicion, concentration, data quality" />
-              </div>
-              <p className="mt-3 text-xs text-muted">
-                Version <code className="font-mono">{s.scoreVersion}</code> · calculated {formatDateTime(s.calculatedAt)}. {s.explanation}
-              </p>
-              <p className="mt-1 text-xs text-muted"><T s={"A score is a research indicator, not a guarantee of profitability."} /></p>
-            </>
-          ) : (
-            <p className="text-sm text-muted"><T s={"No score yet. Transparent scoring (with component breakdown and confidence) is built in M5; metrics in M2."} /></p>
-          )}
-        </section>
-
         {/* Controls */}
         <section className="card card-pad space-y-3" aria-labelledby="ctl-h">
           <h2 id="ctl-h" className="text-sm font-semibold"><T s={"Controls"} /></h2>
@@ -340,7 +269,7 @@ export default async function WalletProfilePage({ params }: { params: Promise<{ 
         </section>
 
         {/* Notes */}
-        <section className="card card-pad lg:col-span-2" aria-labelledby="notes-h">
+        <section className="card card-pad" aria-labelledby="notes-h">
           <h2 id="notes-h" className="mb-2 text-sm font-semibold"><T s={"Notes"} /></h2>
           <form action={addNoteAction} className="mb-3 flex flex-col gap-2 sm:flex-row">
             <input type="hidden" name="id" value={w.id} />
@@ -436,6 +365,83 @@ export default async function WalletProfilePage({ params }: { params: Promise<{ 
           </section>
         ) : null}
 
+      </div>
+
+      <details className="card card-pad mt-4">
+        <summary className="cursor-pointer text-sm font-semibold"><T s={"Scores, qualification and their history"} /></summary>
+        <div className="mt-3">
+      {lifecycle ? (
+        <div className="mb-4 card card-pad">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold"><T s={"Qualification lifecycle"} /></h2>
+            <form action={reevaluateWalletAction}>
+              <input type="hidden" name="id" value={w.id} />
+              <button type="submit" className="btn"><T s={"Re-evaluate now"} /></button>
+            </form>
+          </div>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <Badge tone={LIFECYCLE_TONE[lifecycleState]}>{LIFECYCLE_LABELS[lifecycleState]}</Badge>
+            {lifecycle.record?.pinned ? <Badge tone="warn" title="Set manually; automatic re-evaluation will not change it until the override is cleared"><T s={"Pinned by manual override"} /></Badge> : null}
+            {lifecycle.record ? <span className="text-xs text-muted">since {formatDateTime(lifecycle.record.since)}</span> : <span className="text-xs text-muted"><T s={"Not evaluated yet"} /></span>}
+          </div>
+          <p className="mt-2 text-xs text-muted"><T s={"A state is a research classification under the current rules (sample-size gates, confidence minimums and hysteresis). It is not proof of smart-money status and not a prediction."} /></p>
+          {lifecycle.history.length > 0 ? (
+            <ul className="mt-3 space-y-1 text-xs">
+              {lifecycle.history.map((h) => (
+                <li key={h.id} className="flex flex-wrap gap-x-2">
+                  <span className="text-muted">{formatDateTime(h.createdAt)}</span>
+                  <span>{h.fromState ? LIFECYCLE_LABELS[h.fromState] : "—"} → {LIFECYCLE_LABELS[h.toState]}</span>
+                  <span className="text-muted">{h.actor === "system" ? "automatic" : h.actor} · {h.reasonCode.replace(/_/g, " ")}{h.score !== null ? ` · score ${h.score}` : ""}</span>
+                  {h.note ? <span className="w-full text-muted">{h.note}</span> : null}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          <LifecycleOverrideForm walletId={w.id} current={lifecycleState} pinned={Boolean(lifecycle.record?.pinned)} />
+        </div>
+      ) : null}
+
+      {scoreV2 ? (
+        <div className="mb-4 card card-pad">
+          <h2 className="text-sm font-semibold"><T s={"Score v2 preview"} /></h2>
+          <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div><div className="label"><T s={"Score"} /></div><div className="font-medium">{scoreV2.score}/100</div></div>
+            <div><div className="label"><T s={"Confidence"} /></div><div className="font-medium">{Math.round(scoreV2.confidence * 100)}%</div></div>
+            <div><div className="label"><T s={"Version"} /></div><div className="font-medium">{scoreV2.version}</div></div>
+            <div><div className="label"><T s={"Early entry"} /></div><div className="font-medium">{Math.round(scoreV2.components.earlyEntry * 100)}%</div></div>
+            <div><div className="label"><T s={"Highest supportable tier"} /></div><div className="font-medium">{scoreV2.maxTier}</div></div>
+            <div><div className="label"><T s={"Completed outcomes"} /></div><div className="font-medium">{scoreV2.sampleResults}</div></div>
+          </div>
+          <p className="mt-2 text-xs text-muted">{scoreV2.explanation}</p>
+          {scoreV2.reasonCodes.length > 0 ? <p className="mt-1 text-xs text-muted">Reason codes: {scoreV2.reasonCodes.join(", ")}</p> : null}
+          <p className="mt-1 text-xs text-muted"><T s={"Research indicator only; never a guarantee of profitability or proof of smart-money status."} /></p>
+        </div>
+      ) : null}
+
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
+        {/* Score — score, confidence and risk are always separate */}
+        <section className="card card-pad lg:col-span-3" aria-labelledby="score-h">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <h2 id="score-h" className="text-sm font-semibold"><T s={"Latest score"} /></h2>
+            {s ? <EvidenceBadge kind={w.isSynthetic ? "synthetic" : "calculated"} /> : null}
+          </div>
+          {s ? (
+            <>
+              <div className="grid grid-cols-3 gap-3">
+                <Metric label="Score" value={Math.round(s.score)} suffix="/100" hint="Performance & behaviour" />
+                <Metric label="Confidence" value={formatPct(s.confidence)} hint="Data coverage & evidence" />
+                <Metric label="Risk" value={Math.round(s.risk)} suffix="/100" hint="Suspicion, concentration, data quality" />
+              </div>
+              <p className="mt-3 text-xs text-muted">
+                Version <code className="font-mono">{s.scoreVersion}</code> · calculated {formatDateTime(s.calculatedAt)}. {s.explanation}
+              </p>
+              <p className="mt-1 text-xs text-muted"><T s={"A score is a research indicator, not a guarantee of profitability."} /></p>
+            </>
+          ) : (
+            <p className="text-sm text-muted"><T s={"No score yet. Transparent scoring (with component breakdown and confidence) is built in M5; metrics in M2."} /></p>
+          )}
+        </section>
+
         {/* History */}
         <section className="card card-pad lg:col-span-2" aria-labelledby="hist-h">
           <h2 id="hist-h" className="mb-2 text-sm font-semibold"><T s={"Score history"} /></h2>
@@ -476,6 +482,8 @@ export default async function WalletProfilePage({ params }: { params: Promise<{ 
           )}
         </section>
       </div>
+        </div>
+      </details>
 
       <div className="mt-4">
         <Notice tone="neutral" title={<T s={"Keep in mind"} />}><T s={"Scores and risk notes cover only what has been loaded. A wallet address does not necessarily represent a single person or entity."} /></Notice>

@@ -71,7 +71,9 @@ export default async function CampaignsPage({ searchParams }: { searchParams?: P
             <Badge tone={c.status === "completed" ? "good" : c.status === "budget_exhausted" ? "warn" : "neutral"}>{c.status.replace("_", " ")}</Badge>
           </Link>
         ))}
-        <h2 className="pt-4 font-medium"><T s={"Seed-wallet campaigns (earlier method)"} /></h2>
+        <details>
+          <summary className="cursor-pointer pt-4 font-medium"><T s={"Seed-wallet campaigns (earlier method)"} /></summary>
+          <div className="mt-3 space-y-3">
         <form action={createCampaignAction} className="card card-pad grid gap-3 sm:grid-cols-[1fr_120px_auto] sm:items-end">
           <div>
             <label className="label" htmlFor="campaign-name"><T s={"Campaign name"} /></label>
@@ -104,6 +106,8 @@ export default async function CampaignsPage({ searchParams }: { searchParams?: P
             ))}
           </div>
         )}
+          </div>
+        </details>
       </div>
     </>
   );

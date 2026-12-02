@@ -187,6 +187,9 @@ export default async function TokenDetailPage({ params, searchParams }: { params
             ) : null}
           </>
         ) : null}
+        <details className="card card-pad">
+          <summary className="cursor-pointer text-sm font-semibold"><T s={"Raw provider snapshots"} /></summary>
+          <div className="mt-3 space-y-3">
         <div className="card card-pad">
           <h2 className="text-sm font-semibold"><T s={"Metadata snapshots"} /></h2>
           {meta.length === 0 ? <EmptyState title={<T s={"No metadata snapshots yet"} />}><T s={"Run research to fetch provider metadata."} /></EmptyState> : (
@@ -203,6 +206,8 @@ export default async function TokenDetailPage({ params, searchParams }: { params
             </ul>
           )}
         </div>
+          </div>
+        </details>
         <div className="card card-pad">
           <h2 className="text-sm font-semibold"><T s={"Preliminary qualification"} /></h2>
           <div className="mt-2 flex flex-wrap items-center gap-2">

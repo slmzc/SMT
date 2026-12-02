@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.7.23] - 2026-12-02
+### Changed
+- The menu shows 8 everyday pages; the other 8 are under "Advanced" (it opens by itself when one of them is showing).
+- Folded away, not removed: wallet scores/qualification/history, token provider snapshots, the earlier seed-wallet campaigns.
+- The add-wallet and add-token forms offer Solana only. Existing records of other chains are kept and can still be filtered; EVM addresses can still be added from Search.
+
 ## [0.7.22] - 2026-12-02
 ### Added
 - Profile page `/entity/[address]`: a wallet, or a likely main wallet with the wallets it paid, with a name, holdings, value, results, counterparties, trade timeline and trading hours.

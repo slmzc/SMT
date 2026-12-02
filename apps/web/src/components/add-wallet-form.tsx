@@ -2,7 +2,6 @@
 
 import { useActionState } from "react";
 import Link from "next/link";
-import { CHAINS } from "@smia/shared";
 import { addWalletAction, type ActionState } from "@/app/wallets/actions";
 import { T } from "@/components/t";
 
@@ -13,7 +12,7 @@ export function AddWalletForm() {
       <div>
         <label className="label" htmlFor="add-chain"><T s={"Chain"} /></label>
         <select id="add-chain" name="chain" className="input" defaultValue="solana">
-          {CHAINS.map((c) => <option key={c} value={c}>{c}</option>)}
+          <option value="solana">solana</option>
         </select>
       </div>
       <div>

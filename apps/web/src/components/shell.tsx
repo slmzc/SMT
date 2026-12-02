@@ -8,36 +8,45 @@ import { LangToggle, useT } from "./lang";
 import { ThemeToggle } from "./theme-toggle";
 import { SearchBox } from "./search-box";
 
-const GROUPS = ["Intelligence", "Investigation", "Operations", "System"] as const;
+/** The everyday pages, in order. Every other module stays reachable under "Advanced". */
+const EVERYDAY = ["", "winners", "tokens", "wallets", "activity", "backtesting", "alerts", "settings"];
 
 function NavList({ onNavigate }: { onNavigate?: () => void }) {
   const path = usePathname();
   const t = useT();
   const active = (slug: string) => (slug === "" ? path === "/" : path === `/${slug}` || path.startsWith(`/${slug}/`));
-  return (
-    <nav aria-label="Main" className="space-y-5">
-      {GROUPS.map((g) => (
-        <div key={g}>
-          <div className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted/80">{t(g)}</div>
-          <ul className="space-y-0.5">
-            {MODULES.filter((m) => m.group === g).map((m) => (
-              <li key={m.slug}>
-                <Link
-                  href={`/${m.slug}`}
-                  onClick={onNavigate}
-                  aria-current={active(m.slug) ? "page" : undefined}
-                  className={`flex min-h-9 items-center justify-between gap-2 rounded-lg px-3 text-sm transition ${
-                    active(m.slug) ? "bg-accent/15 font-medium text-accent" : "text-fg/85 hover:bg-raised"
-                  }`}
-                >
-                  <span>{t(m.title)}</span>
-                  {m.status === "planned" ? <span className="text-[10px] font-medium text-muted">{m.milestone}</span> : null}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </div>
+  const main = EVERYDAY.flatMap((slug) => MODULES.filter((m) => m.slug === slug));
+  const more = MODULES.filter((m) => !EVERYDAY.includes(m.slug));
+  const inMore = more.some((m) => active(m.slug));
+  const list = (items: typeof MODULES) => (
+    <ul className="space-y-0.5">
+      {items.map((m) => (
+        <li key={m.slug}>
+          <Link
+            href={`/${m.slug}`}
+            onClick={onNavigate}
+            aria-current={active(m.slug) ? "page" : undefined}
+            className={`flex min-h-9 items-center justify-between gap-2 rounded-lg px-3 text-sm transition ${
+              active(m.slug) ? "bg-accent/15 font-medium text-accent" : "text-fg/85 hover:bg-raised"
+            }`}
+          >
+            <span>{t(m.title)}</span>
+            {m.status === "planned" ? <span className="text-[10px] font-medium text-muted">{m.milestone}</span> : null}
+          </Link>
+        </li>
       ))}
+    </ul>
+  );
+  return (
+    <nav aria-label="Main" className="space-y-4">
+      {list(main)}
+      {/* Open while one of its pages is showing, so the current page is never hidden in the menu. */}
+      <details key={String(inMore)} open={inMore || undefined} className="[&[open]>summary>span]:rotate-180">
+        <summary className="flex min-h-9 cursor-pointer items-center justify-between rounded-lg px-3 text-[11px] font-semibold uppercase tracking-wider text-muted hover:bg-raised [&::-webkit-details-marker]:hidden">
+          {t("Advanced")}<span aria-hidden className="text-sm">{"▾"}</span>
+        </summary>
+        {list(more)}
+      </details>
     </nav>
   );
 }
