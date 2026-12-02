@@ -1,6 +1,6 @@
-import { pushedActivity } from "@smia/shared";
+import { WATCH_LOOKBACK_HOURS, buildEntityIndex, listMainWallets, newlyFunded, pushedActivity, saveFundedWallet } from "@smia/shared";
 import { logger } from "@/lib/logger";
-import { getConfig, getWalletMonitorRepository } from "@/lib/repository";
+import { getConfig, getRepository, getWalletMonitorRepository } from "@/lib/repository";
 import { secretsMatch } from "@/lib/tick";
 import { followedWallets } from "@/lib/wallet-monitor";
 
@@ -36,8 +36,23 @@ export async function POST(req: Request) {
   }
   if (!Array.isArray(body)) return json({ ok: false }, 400);
   try {
+    const transactions = body.slice(0, 500);
+    const now = new Date();
+    // A watched main wallet paying someone: follow the receiver at once.
+    const repo = await getRepository();
+    const mains = await listMainWallets(repo);
+    if (mains.length) {
+      const entities = buildEntityIndex(await repo.listKnownEntities("solana"));
+      const mainSet = new Set(mains.map((m) => m.address));
+      const since = new Date(now.getTime() - WATCH_LOOKBACK_HOURS * 3_600_000).toISOString();
+      for (const m of mains) {
+        for (const f of newlyFunded(transactions, m.address, { since, known: mainSet, isService: (a) => entities.has("solana", a) })) {
+          if (!(await repo.findWallet("solana", f.address))) await saveFundedWallet(repo, m.address, f);
+        }
+      }
+    }
     const followed = new Map((await followedWallets()).filter((w) => !w.isSynthetic).map((w) => [w.address, { walletId: w.id }]));
-    const events = pushedActivity(body.slice(0, 500), followed, new Date());
+    const events = pushedActivity(transactions, followed, now);
     const { inserted } = events.length ? await (await getWalletMonitorRepository()).insertEvents(events) : { inserted: 0 };
     return json({ ok: true, received: body.length, inserted }, 200);
   } catch (e) {

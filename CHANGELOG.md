@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.7.16] - 2026-12-02
+### Added
+- Main wallet detection: who paid each buying wallet before it bought (SOL transfers, at least 0.3 SOL, 7 days back; one extra hop through a wallet that does not trade; exchanges and services are skipped).
+- A main wallet and the wallets it paid are judged as one trader. Proof levels: repeated and mostly right, repeated, one win (may be luck), losing, none.
+- "Watch as main wallet": new wallets it pays are followed automatically (monitor run, and Helius webhook when TRANSFER pushes are enabled) and their buys since the payment are read.
+- Main wallet views on the Token, Winning Wallets and Wallet pages; Radar shows the paying main wallet and counts wallets of one main once.
+
+### Changed
+- "Follow all winning wallets" is now "Follow wallets with 2+ wins".
+- Radar marks: filled star for wins on two or more tokens, open star for a single win.
+- Helius webhook instructions: enable SWAP and TRANSFER.
+
+### Fixed
+- Planned-module pages (for example Backtesting) could show "Not found" after pressing a button that refreshed the app.
+
 ## [0.7.15] - 2026-12-02
 
 ### Sri Lanka time, token creators and interactive visuals

@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { PLANNED_SLUGS, getModule } from "@/lib/modules";
 import { Badge, Notice, PageHeader } from "@/components/ui";
 
-export const dynamicParams = false;
+// Unknown slugs end in notFound() below. `dynamicParams = false` made these pages 404 after any revalidatePath("/", "layout").
 export function generateStaticParams() {
   return PLANNED_SLUGS.map((slug) => ({ slug }));
 }

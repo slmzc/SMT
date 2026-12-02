@@ -1,3 +1,5 @@
+import { OperatorList } from "@/components/operator-list";
+import { loadOperators } from "@/lib/operators";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { shortAddress } from "@smia/shared";
@@ -72,6 +74,7 @@ export default async function TokenDetailPage({ params, searchParams }: { params
         }])),
       )
     : null;
+  const ops = await loadOperators(views.map((v) => v.buyer.walletAddress), new Map(views.map((v) => [v.buyer.walletAddress, v.buyer.firstBuyAt])));
   const tokenNames = await getTokenNames([token.address, ...views.flatMap((v) => v.otherWins.slice(0, 3).map((r) => r.mint)), ...(dev?.otherTokens.map((t) => t.mint) ?? [])]);
   return (
     <>
@@ -90,7 +93,12 @@ export default async function TokenDetailPage({ params, searchParams }: { params
               <h2 id="eb-h" className="text-sm font-semibold">Early buyers <span className="font-normal text-muted">({buyerCounts.ranked} ranked, {buyerCounts.excluded} pools/services left out)</span></h2>
               {views.some((v) => !v.buyer.launchReached) ? <p className="text-xs text-warn">Some ranks mean “earliest observed”, not “first ever”.</p> : null}
               <BuyerSummary views={views} />
-              <BuyerTable views={views} tokens={tokenNames} dev={dev?.record.address} />
+              <BuyerTable views={views} tokens={tokenNames} dev={dev?.record.address} trails={ops.trails} repeatOperators={new Set([...ops.operatorOf].filter(([, o]) => o.proof === "proven" || o.proof === "repeated").map(([a]) => a))} />
+            </section>
+            <section className="card card-pad space-y-2" aria-labelledby="mw-h">
+              <h2 id="mw-h" className="text-sm font-semibold">Main wallets behind these buyers</h2>
+              <p className="text-xs text-muted">Who paid the buying wallets shortly before they bought. Their record is counted together. A very early buy alone does not show skill.</p>
+              <OperatorList operators={ops.operators} watched={ops.watched} />
             </section>
             <section className="card card-pad space-y-2" aria-labelledby="tl-h">
               <h2 id="tl-h" className="text-sm font-semibold">Who bought and sold, and when</h2>

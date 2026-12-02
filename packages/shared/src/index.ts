@@ -77,3 +77,5 @@ export * from "./name-service";
 export * from "./buy-radar";
 export * from "./lk-time";
 export * from "./token-dev";
+export * from "./funding-trail";
+export * from "./main-watch";

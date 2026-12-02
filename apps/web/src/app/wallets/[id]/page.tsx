@@ -1,3 +1,6 @@
+import { OperatorList } from "@/components/operator-list";
+import { WatchMainButton } from "@/components/watch-main-button";
+import { loadOperators } from "@/lib/operators";
 import { LiveRefresh } from "@/components/live-refresh";
 import { TokenLabel } from "@/components/token-label";
 import { TradeTimeline } from "@/components/viz/trade-timeline";
@@ -82,6 +85,9 @@ export default async function WalletProfilePage({ params }: { params: Promise<{ 
   const tokens = await getTokenNames([...trades.slice(0, 200).flatMap((t) => [t.tokenMint, t.quoteMint]), ...edges.flatMap((e) => e.evidence.map((x) => x.asset))]);
   const created = (await loadDevs()).byAddress.get(w.address) ?? [];
   const createdNames = await getTokenNames(created.map((d) => d.mint));
+  const ops = w.chain === "solana" ? await loadOperators([w.address, ...edges.filter((e) => e.directed && e.from === w.address).map((e) => e.to)]) : null;
+  const trail = ops?.trails.get(w.address);
+  const asMain = ops?.operators.filter((o) => o.main === w.address && o.funded.length) ?? [];
   const provenance = w.provenance.map((p) => toProvenanceView(p, { synthetic: w.isSynthetic, chain: w.chain }));
   const entities = buildEntityIndex(entityList);
   const relLookup = await repo.lookupWallets(w.chain, [...new Set(edges.flatMap((e) => [e.from, e.to]))]);
@@ -125,6 +131,20 @@ export default async function WalletProfilePage({ params }: { params: Promise<{ 
       ) : null}
 
       <WalletSummary trades={trades} edges={edges} address={w.address} tier={LIFECYCLE_LABELS[lifecycleState]} tokens={tokens} />
+
+      {ops ? (
+        <section className="card card-pad mb-4 space-y-2" aria-labelledby="money-h">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 id="money-h" className="text-sm font-semibold">Main wallet and funded wallets</h2>
+            <WatchMainButton address={w.address} watched={ops.watched.has(w.address)} />
+          </div>
+          {trail ? (
+            <p className="text-sm">Paid <b>{trail.sol.toFixed(2)} SOL</b> on {formatDateTime(trail.at)} by <Link className="font-mono underline" href={`/search?q=${trail.main}`}>{shortAddress(trail.main, 5, 5)}</Link> <span className="text-muted">(likely its main wallet)</span></p>
+          ) : <p className="text-sm text-muted">No main wallet found behind this one in the loaded transfers.</p>}
+          {asMain.length ? <OperatorList operators={asMain} watched={ops.watched} /> : null}
+          <p className="text-xs text-muted">Watching it as a main wallet follows each new wallet it sends 0.3 SOL or more.</p>
+        </section>
+      ) : null}
 
       {created.length ? (
         <section className="card card-pad mb-4 border-2 border-warn/60">

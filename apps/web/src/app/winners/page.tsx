@@ -1,3 +1,5 @@
+import { OperatorList } from "@/components/operator-list";
+import { loadOperators } from "@/lib/operators";
 import { loadDevs } from "@/lib/dev-intel";
 import { LiveRefresh } from "@/components/live-refresh";
 import type { Metadata } from "next";
@@ -30,6 +32,7 @@ export default async function WinnersPage() {
   const rank = (list: WinnerLink[]) => gradeRank(records.get(list[0]!.wallet)?.grade ?? "thin");
   const ranked = [...byWallet.values()].sort((a, b) => rank(a) - rank(b) || b.length - a.length || a[0]!.wallet.localeCompare(b[0]!.wallet));
   const devs = (await loadDevs()).byAddress;
+  const ops = await loadOperators([...lookup.keys()]);
   const found = new Map(events.map((e) => [e.address, e.event.seenAt]));
 
   return (
@@ -37,7 +40,7 @@ export default async function WinnersPage() {
       <PageHeader title="Winning wallets" subtitle="Wallets found by analyzing tokens, and the tokens each one made a large realized gain on." actions={<LiveRefresh seconds={60} />} />
       <div className="mb-4">
         <Notice tone="neutral" title="What “winner” means here">
-          A sale at least {WINNER_RULE.minRoiPct}% above cost with a gain of at least {WINNER_RULE.minSol} SOL (or ${WINNER_RULE.minUsd}), calculated from partial history without fees. One win can be luck; look for wallets with several. The badge beside each wallet grades its whole loaded record, and the list is ordered by it. It is not advice and says nothing about the future.
+          A sale at least {WINNER_RULE.minRoiPct}% above cost with a gain of at least {WINNER_RULE.minSol} SOL (or ${WINNER_RULE.minUsd}), calculated from partial history without fees. One win can be luck, even a very early buy; look for wins on several tokens, counted together with the main wallet behind them. The badge beside each wallet grades its whole loaded record, and the list is ordered by it. It is not advice and says nothing about the future.
         </Notice>
       </div>
       {ranked.length === 0 ? (
@@ -62,6 +65,15 @@ export default async function WinnersPage() {
               </ul>
             </section>
           ) : null}
+
+          <section className="card card-pad space-y-2">
+            <h2 className="text-sm font-semibold">Main wallets behind the buyers</h2>
+            <p className="text-xs text-muted">
+              Large traders often send money to other wallets and buy from those. A main wallet and the wallets it paid are judged together, and a token two of them won counts once.
+              One win proves little. Watching a main wallet follows every new wallet it pays. Inference from transfers, not proof of one owner.
+            </p>
+            <OperatorList operators={ops.operators} watched={ops.watched} />
+          </section>
 
           <section className="card card-pad">
             <h2 className="text-sm font-semibold">Wallets that act as one team</h2>
@@ -111,6 +123,7 @@ export default async function WinnersPage() {
                       <Link className="font-mono font-semibold underline" href={`/wallets/${w.walletId}`}>{w.walletLabel}</Link>
                       <Badge tone={list.length > 1 ? "good" : "neutral"}>{list.length} token{list.length > 1 ? "s" : ""} won</Badge>
                       {r ? <Badge tone={TONE[r.grade]} title={GRADE_TEXT[r.grade].help}>{GRADE_TEXT[r.grade].label}</Badge> : null}
+                      {ops.trails.has(w.wallet) ? <Badge tone="accent" title="Paid by this wallet before buying (inferred)">← {shortAddress(ops.trails.get(w.wallet)!.main, 4, 4)}</Badge> : null}
                       {devs.has(w.wallet) ? <Badge tone="warn" title="Created an analyzed token (inferred)">★ DEV</Badge> : null}
                       {team ? <Badge tone="warn" title="Its wins may not be independent of the other team members">team {team}</Badge> : null}
                       <span className="text-xs text-muted">last detected {formatDateTime(found.get(w.wallet)!)}</span>

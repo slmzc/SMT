@@ -5,6 +5,8 @@ import {
 } from "@smia/shared";
 import { getClusterRepository, getConfig, getRepository, getWalletMonitorRepository } from "./repository";
 import { loadDevs } from "./dev-intel";
+import { loadOperators } from "./operators";
+import { repeatWinners } from "./repeat-winners";
 import { getTokenNames } from "./token-names";
 import { followedWallets } from "./wallet-monitor";
 
@@ -36,9 +38,17 @@ export async function loadBuyRadar(window: RadarWindow) {
     events = events.map((e) => ({ ...e, walletId: ids.get(e.walletAddress)?.id ?? e.walletAddress }));
   }
   const clusterOf = new Map(groups.flatMap((c) => c.members.map((a) => [a, c.key] as const)));
+  // Wallets paid by the same main wallet are one trader, not several.
+  const first = buildBuyRadar(events, { now, windowMinutes: RADAR_WINDOWS[window], clusterOf });
+  // The trail is read before each wallet's first stored buy, which can be much older than the buy on the radar.
+  const ops = await loadOperators(first.flatMap((t) => t.buyers.map((b) => b.address)));
+  for (const [address, t] of ops.trails) {
+    clusterOf.set(address, `main:${t.main}`);
+    clusterOf.set(t.main, `main:${t.main}`);
+  }
   const tokens = buildBuyRadar(events, { now, windowMinutes: RADAR_WINDOWS[window], clusterOf });
   const allDevs = await loadDevs();
-  const lookup = await repo.lookupWallets("solana", [...new Set(tokens.flatMap((t) => [...t.buyers.map((b) => b.address), ...(allDevs.byMint.get(t.mint) ? [allDevs.byMint.get(t.mint)!.address] : [])]))]);
+  const lookup = await repo.lookupWallets("solana", [...new Set([...ops.trails.values()].map((t) => t.main).concat(tokens.flatMap((t) => [...t.buyers.map((b) => b.address), ...(allDevs.byMint.get(t.mint) ? [allDevs.byMint.get(t.mint)!.address] : [])])))]);
   const names = await getTokenNames(tokens.map((t) => t.mint));
   const winnerEvents = await repo.listDiscoveryEvents({ sources: [WINNER_SOURCE], limit: 2000 });
   const winners = new Set(winnerEvents.map((e) => e.address));
@@ -55,12 +65,13 @@ export async function loadBuyRadar(window: RadarWindow) {
     devInfo.set(t.mint, { address: d.address, walletId: d.walletId, sold: sells.at(-1) ?? null });
   }
   return {
-    now, tokens, devInfo, devs: new Set(devs.byAddress.keys()),
+    now, tokens, devInfo, ops, mains: ops.watched.size, devs: new Set(devs.byAddress.keys()),
     from: new Date(now.getTime() - RADAR_WINDOWS[window] * 60_000), names, synthetic, winners,
     nameOf: (a: string) => lookup.get(a)?.displayLabel ?? shortAddress(a, 4, 4),
     walletIdOf: (a: string) => lookup.get(a)?.id ?? null,
     followed: followed.map((w) => w.address),
-    unfollowedWinners: [...winners].filter((a) => !followedSet.has(a)).length,
+    unfollowedWinners: repeatWinners(winnerEvents).filter((a) => !followedSet.has(a)).length,
+    oneWinOnly: winners.size - repeatWinners(winnerEvents).length,
     paused: control.paused,
     lastCheck: runs[0]?.startedAt ?? null,
     truncated: !synthetic && events.length === EVENT_LIMIT && events.every((e) => Date.parse(e.blockTime) >= now.getTime() - RADAR_WINDOWS[window] * 60_000),

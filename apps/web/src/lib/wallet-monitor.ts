@@ -1,8 +1,9 @@
 import "server-only";
-import { reserveBudget, runMonitor, utcDay, type MonitorRunResult, type WalletRecord } from "@smia/shared";
+import { checkMainWallets, reserveBudget, runMonitor, type MainWatchResult, utcDay, type MonitorRunResult, type WalletRecord } from "@smia/shared";
 export { monitorConfigFromEnv } from "./monitor-env";
 import { getMonitorSettings, getRuntimeConfig } from "./runtime-settings";
 import { HeliusProvider } from "./helius";
+import { logger } from "./logger";
 import { getRepository, getWalletLifecycleRepository, getWalletMonitorRepository } from "./repository";
 
 /** Wallets a person chose to follow (first 300; more than that cannot be polled in useful time anyway). */
@@ -18,7 +19,7 @@ export async function followedWallets(): Promise<WalletRecord[]> {
 }
 const followedWalletIds = async () => (await followedWallets()).map((w) => w.id);
 
-export type MonitorRunOutcome = MonitorRunResult | { ran: false; status: "unavailable"; reason: string };
+export type MonitorRunOutcome = (MonitorRunResult & { mains?: MainWatchResult }) | { ran: false; status: "unavailable"; reason: string };
 
 /**
  * One bounded monitoring run (scheduled tick or the "Run now" button). Provider calls are reserved from the daily budget BEFORE each
@@ -34,7 +35,7 @@ export async function runWalletMonitor(trigger: "tick" | "manual", opts: { unatt
   const provider = new HeliusProvider(cfg.heliusKey);
   const day = utcDay(new Date());
   const req = (calls: number) => ({ provider: provider.id, day, calls, dailyCap: cfg.dailyApiCap, ...(limited ? { automationShare: cfg.automationShare } : {}) });
-  return runMonitor(
+  const result = await runMonitor(
     {
       monitor, lifecycle, wallets, provider, config: await getMonitorSettings(),
       followed: () => followedWalletIds(),
@@ -46,4 +47,16 @@ export async function runWalletMonitor(trigger: "tick" | "manual", opts: { unatt
     },
     { trigger, force: trigger === "manual" },
   );
+  if (result.status === "paused") return result;
+  // Then see whether a watched main wallet has paid a new wallet. A failure here must not hide the run's result.
+  try {
+    const mains = await checkMainWallets({
+      wallets, provider, dailyCap: cfg.dailyApiCap, ...(limited ? { automationShare: cfg.automationShare } : {}),
+      insertEvents: (events) => monitor.insertEvents(events),
+    }, Math.floor(Date.now() / 300_000));
+    return { ...result, mains };
+  } catch (e) {
+    logger.warn("main wallet check failed", { error: e instanceof Error ? e.message : String(e) });
+    return result;
+  }
 }

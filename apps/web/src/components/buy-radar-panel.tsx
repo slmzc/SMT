@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { FRESH_MINUTES, RADAR_WINDOWS, type RadarLevel, type RadarWindow } from "@smia/shared";
+import { FRESH_MINUTES, PROOF_TEXT, RADAR_WINDOWS, type RadarLevel, type RadarWindow } from "@smia/shared";
 import { followWinnersAction } from "@/app/radar-actions";
 import type { loadBuyRadar } from "@/lib/buy-radar";
 import { formatAmount, formatDateTime, timeAgo } from "@/lib/format";
@@ -23,7 +23,7 @@ export function BuyRadarPanel({ data, window }: { data: Awaited<ReturnType<typeo
         <div>
           <h2 id="radar-h" className="font-semibold">What your followed wallets are buying now</h2>
           <p className="text-xs text-muted">
-            {data.followed.length} wallet(s) followed · last check {data.lastCheck ? `${formatDateTime(data.lastCheck)} (${timeAgo(data.lastCheck)})` : "never"} · redraws by itself
+            {data.followed.length} wallet(s) followed · {data.mains} main wallet(s) watched · last check {data.lastCheck ? `${formatDateTime(data.lastCheck)} (${timeAgo(data.lastCheck)})` : "never"} · redraws by itself
           </p>
         </div>
         <nav aria-label="Time window" className="flex gap-1">
@@ -40,8 +40,8 @@ export function BuyRadarPanel({ data, window }: { data: Awaited<ReturnType<typeo
       ) : null}
       {data.unfollowedWinners > 0 ? (
         <form action={followWinnersAction} className="flex flex-wrap items-center gap-2 text-sm">
-          <button type="submit" className="btn btn-primary">Follow all winning wallets</button>
-          <span className="text-muted">{data.unfollowedWinners} winning wallet(s) are not followed yet.</span>
+          <button type="submit" className="btn btn-primary">Follow wallets with 2+ wins</button>
+          <span className="text-muted">{data.unfollowedWinners} not followed yet. {data.oneWinOnly > 0 ? `${data.oneWinOnly} with only one win are left out: that can be luck.` : ""}</span>
         </form>
       ) : null}
 
@@ -84,8 +84,13 @@ export function BuyRadarPanel({ data, window }: { data: Awaited<ReturnType<typeo
                   const chip = (
                     <>
                       {data.devs.has(b.address) ? <b className="text-warn" title="created a token that was analyzed">DEV </b> : null}
-                      {data.winners.has(b.address) ? <span title="has a recorded winning trade" aria-label="winner">★ </span> : null}
-                      {data.nameOf(b.address)}{b.clusterKey ? " ⛓" : ""}{b.exited ? " (sold)" : ""}
+                      {(() => {
+                        const op = data.ops.operatorOf.get(b.address);
+                        if (op && (op.proof === "proven" || op.proof === "repeated")) return <span title={`${PROOF_TEXT[op.proof].label}: ${op.tokensWon.length} tokens won`} aria-label="won repeatedly">★ </span>;
+                        return data.winners.has(b.address) || op?.proof === "one-off" ? <span title={PROOF_TEXT["one-off"].help} aria-label="one win, may be luck">☆ </span> : null;
+                      })()}
+                      {data.ops.newWallets.has(b.address) ? <b className="text-info">NEW </b> : null}
+                      {data.nameOf(b.address)}{data.ops.trails.has(b.address) ? <span className="text-muted"> ← {data.nameOf(data.ops.trails.get(b.address)!.main)}</span> : b.clusterKey ? " ⛓" : ""}{b.exited ? " (sold)" : ""}
                     </>
                   );
                   return (
@@ -102,7 +107,7 @@ export function BuyRadarPanel({ data, window }: { data: Awaited<ReturnType<typeo
       )}
 
       <p className="text-xs text-muted">
-        ★ has a winning trade · ⛓ in a money-linked cluster (counted once). Several wallets buying can come before a price rise, and can also be one team setting a trap. Check the token yourself; this is not advice.
+        ★ won on 2+ tokens (main wallet and the wallets it paid together) · ☆ one win, may be luck · ← paid by that main wallet · ⛓ money-linked (linked wallets are counted once). Several wallets buying can come before a price rise, and can also be one team setting a trap. Check the token yourself; this is not advice.
         {data.truncated ? " Only the newest 500 trades were read." : ""}
       </p>
 
@@ -112,8 +117,8 @@ export function BuyRadarPanel({ data, window }: { data: Awaited<ReturnType<typeo
           <p>Checking asks for each wallet about every 15 minutes (set on the Settings page). For alerts within seconds, let Helius push the trades:</p>
           <ol className="list-decimal space-y-1 pl-5">
             <li>On the server set <code className="font-mono">SMIA_WEBHOOK_SECRET</code> (a random value of 24+ characters), then redeploy. {data.webhookReady ? <Badge tone="good">set</Badge> : <Badge>not set</Badge>}</li>
-            <li>In the Helius dashboard create a webhook: type <b>enhanced</b>, transaction type <b>SWAP</b>, URL <code className="font-mono">https://your-site/api/webhooks/helius</code>, and put the same value in its authentication header.</li>
-            <li>Paste the followed addresses into it. Update the list when you follow more wallets.</li>
+            <li>In the Helius dashboard create a webhook: type <b>enhanced</b>, transaction types <b>SWAP</b> and <b>TRANSFER</b>, URL <code className="font-mono">https://your-site/api/webhooks/helius</code>, and put the same value in its authentication header.</li>
+            <li>Paste the followed addresses into it. Update the list when you follow more wallets. With TRANSFER on, a watched main wallet’s new receivers are followed at once; their later trades arrive by normal checking until you add them to the list.</li>
           </ol>
           {data.followed.length ? <p className="flex items-center gap-2">Followed addresses ({data.followed.length}) <CopyButton value={data.followed.join("\n")} label="Copy all followed addresses" /></p> : null}
           <p className="text-xs text-muted">Helius charges credits for each pushed transaction; the app’s daily call cap does not cover those.</p>

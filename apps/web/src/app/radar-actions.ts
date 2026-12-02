@@ -1,9 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { WINNER_SOURCE } from "@smia/shared";
+import { MAIN_TAG, WINNER_SOURCE, isValidAddress } from "@smia/shared";
 import { logger } from "@/lib/logger";
-import { getRepository } from "@/lib/repository";
+import { getConfig, getRepository } from "@/lib/repository";
+import { repeatWinners } from "@/lib/repeat-winners";
 import { runWalletMonitor } from "@/lib/wallet-monitor";
 
 /** One bounded check of the wallets that are due. `unattended` = repeated by an open page: automation share only. */
@@ -13,6 +14,7 @@ export async function checkWalletsAction(unattended: boolean): Promise<string> {
     revalidatePath("/");
     if (!("walletsPolled" in r)) return r.reason;
     const parts = [`${r.walletsPolled} wallet(s) checked`, `${r.newEvents} new trade(s)`];
+    if (r.mains?.found) parts.push(`${r.mains.found} new wallet(s) paid by a watched main wallet (${r.mains.buys} buy(s))`);
     if (r.walletsEnrolled) parts.push(`${r.walletsEnrolled} started (their trades count from now)`);
     if (r.stoppedReason) parts.push(r.stoppedReason);
     return parts.join(" · ");
@@ -25,8 +27,9 @@ export async function checkWalletsAction(unattended: boolean): Promise<string> {
 export async function followWinnersAction(): Promise<void> {
   try {
     const repo = await getRepository();
+    // One win can be luck: only wallets with wins on two or more different tokens.
     const events = await repo.listDiscoveryEvents({ sources: [WINNER_SOURCE], limit: 2000 });
-    for (const address of [...new Set(events.map((e) => e.address))].slice(0, 200)) {
+    for (const address of repeatWinners(events).slice(0, 200)) {
       const w = await repo.findWallet("solana", address);
       // Archived or excluded wallets stay as the person left them.
       if (w && w.status === "active" && !w.isMonitored) await repo.setFlags(w.id, { isMonitored: true });
@@ -47,4 +50,33 @@ export async function followWalletAction(formData: FormData): Promise<void> {
     logger.error("followWalletAction failed", { error: e instanceof Error ? e.message : String(e) });
   }
   revalidatePath("/", "layout");
+}
+
+/** Watch (or stop watching) a main wallet: what it sends out is checked, and the receivers are followed. Returns whether it is watched now. */
+export async function watchMainAction(address: string, watch: boolean): Promise<boolean> {
+  let watched = !watch;
+  try {
+    if (typeof address !== "string" || !isValidAddress("solana", address)) return false;
+    const repo = await getRepository();
+    let wallet = await repo.findWallet("solana", address);
+    if (!wallet) {
+      await repo.ingestDiscovery({
+        chain: "solana", address, source: "manual", reason: "Added to be watched as a main wallet", dedupeKey: "main-watch",
+        seenAt: new Date().toISOString(), isSynthetic: getConfig().mode === "demo",
+      });
+      wallet = await repo.findWallet("solana", address);
+    }
+    // Archived or excluded wallets stay as the person left them.
+    if (!wallet || wallet.status !== "active") return false;
+    if (watch) {
+      await repo.addTag(wallet.id, MAIN_TAG, "user");
+      await repo.setFlags(wallet.id, { isMonitored: true, isWatchlisted: true });
+    } else await repo.removeTag(wallet.id, MAIN_TAG);
+    watched = watch;
+  } catch (e) {
+    logger.error("watchMainAction failed", { error: e instanceof Error ? e.message : String(e) });
+  }
+  // No revalidatePath here: redrawing this large page from the action response sometimes stalled in the browser.
+  // The button shows the returned state, and every page is read fresh when opened.
+  return watched;
 }

@@ -209,3 +209,9 @@ Alternative: finish the in-flight scoring (SMIA M5c–M5k) first, since it is al
 ## Checkpoint v0.7.13
 
 Done: instant address preview, direct add, team detection, wallet record grades, next-token suggestions. Not verified against live Helius / Supabase / DexScreener. Thresholds (TEAM_RULE, grades) are first values and untuned.
+
+## Checkpoint 2026-12-02 — v0.7.16 main wallets
+- Done: funding-trail / main-watch (shared), operator views (token, winners, wallet, radar), watch main wallet, webhook TRANSFER handling, follow only 2+ wins, planned-page 404 fix.
+- No migration, no new environment variables. Existing Helius webhooks need TRANSFER added to their transaction types.
+- Limits: money through exchanges cannot be traced; a transfer does not prove one owner; 3 main wallets checked per run, 24h lookback; not verified against live Helius.
+- Observed: redrawing the token page from a server action sometimes stalled in the browser; the watch button avoids that redraw. Other buttons on that page were not tested for it.
