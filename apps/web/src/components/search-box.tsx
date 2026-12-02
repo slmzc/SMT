@@ -1,10 +1,39 @@
-/** A plain GET form: works without JavaScript. */
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState, useTransition } from "react";
+
+const ADDRESS = /^(?:[1-9A-HJ-NP-Za-km-z]{32,44}|0x[0-9a-fA-F]{40})$/;
+
+/**
+ * Looks an address up as soon as it is pasted (or typed and left alone). Names still need the button or Enter.
+ * It stays a plain GET form, so it also works without JavaScript.
+ */
 export function SearchBox({ initial = "", id = "q" }: { initial?: string; id?: string }) {
+  const router = useRouter();
+  const [value, setValue] = useState(initial);
+  const [pending, start] = useTransition();
+  const pasted = useRef(false);
+
+  useEffect(() => setValue(initial), [initial]);
+  useEffect(() => {
+    const q = value.trim();
+    if (q === initial || !ADDRESS.test(q)) return;
+    // A paste is complete at once; typing waits for a pause because a half-typed address can already look valid.
+    const timer = setTimeout(() => start(() => router.push(`/search?q=${encodeURIComponent(q)}`)), pasted.current ? 0 : 900);
+    pasted.current = false;
+    return () => clearTimeout(timer);
+  }, [value, initial, router]);
+
   return (
-    <form action="/search" method="get" role="search" className="flex w-full max-w-2xl gap-2">
-      <label className="sr-only" htmlFor={id}>Search wallet or token</label>
-      <input id={id} name="q" defaultValue={initial} maxLength={100} required autoComplete="off" spellCheck={false} className="input" placeholder="Search: wallet address, token address or name" />
-      <button type="submit" className="btn btn-primary">Search</button>
-    </form>
+    <div className="w-full max-w-2xl">
+      <form action="/search" method="get" role="search" className="flex w-full gap-2">
+        <label className="sr-only" htmlFor={id}>Search wallet or token</label>
+        <input id={id} name="q" value={value} onChange={(e) => setValue(e.target.value)} onPaste={() => { pasted.current = true; }}
+          maxLength={100} required autoComplete="off" spellCheck={false} className="input" placeholder="Paste a wallet or token address, or type a name" />
+        <button type="submit" className="btn btn-primary">Search</button>
+      </form>
+      <p aria-live="polite" className="text-xs text-muted">{pending ? "Looking it up…" : ""}</p>
+    </div>
   );
 }

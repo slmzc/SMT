@@ -42,6 +42,8 @@ async function setup(tokenId: string) {
   return { deps, input: { tokenId, mint: token.address, symbol: token.symbol, topN, dailyCap: cfg.dailyApiCap, synthetic: demo } };
 }
 
+const rebuild = () => rebuildClusters().catch((e) => logger.warn("cluster rebuild after analysis failed", { error: e instanceof Error ? e.message : String(e) }));
+
 /** One bounded step: first find the buyers, then analyze a few of them. The page calls it until `done`. */
 export async function analyzeTokenStep(tokenId: string, find: boolean, skip: readonly string[]): Promise<AnalysisStep> {
   const fail = (message: string): AnalysisStep => ({ ok: false, done: true, message, processed: [], failed: [], total: 0, remaining: 0 });
@@ -57,7 +59,9 @@ export async function analyzeTokenStep(tokenId: string, find: boolean, skip: rea
           : `${r.transactions} transactions were read but no buy could be recognised${r.unparsed ? ` (${Object.entries(r.unparsedReasons).map(([k, v]) => `${v}× ${k}`).join(", ")})` : ""}.`;
         return fail(`No buyers found. ${r.rateLimited ? "The provider rate-limited the request; try again in a minute." : why}`);
       }
-      return { ok: true, done: remaining === 0, message: `Found ${r.buyers} early buyers${r.launchReached ? " from the token's first transactions" : " (earliest observed only)"}.`, processed: [], failed: [], total: r.buyers, remaining };
+      const found = `Found ${r.buyers} early buyers${r.launchReached ? " from the token's first transactions" : " (earliest observed only)"}.`;
+      if (remaining === 0) await rebuild();
+      return { ok: true, done: remaining === 0, message: remaining === 0 ? `${found} All were read in the last 24 hours. Analysis finished.` : found, processed: [], failed: [], total: r.buyers, remaining };
     }
     const pending = await pendingBuyers(deps, input, new Set(skip));
     const processed: string[] = [];
@@ -73,7 +77,7 @@ export async function analyzeTokenStep(tokenId: string, find: boolean, skip: rea
       }
     }
     const remaining = pending.length - processed.length - failed.length;
-    if (remaining === 0) await rebuildClusters().catch((e) => logger.warn("cluster rebuild after analysis failed", { error: e instanceof Error ? e.message : String(e) }));
+    if (remaining === 0) await rebuild();
     return { ok: true, done: remaining === 0, message: remaining ? `${remaining} wallets left…` : "Analysis finished.", processed, failed, total: await count(), remaining };
   } catch (e) {
     if (!(e instanceof TokenAnalysisRefusedError)) logger.error("token analysis failed", { error: e instanceof Error ? e.message : String(e) });

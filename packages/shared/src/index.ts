@@ -72,3 +72,4 @@ export * from "./swap-balance";
 export * from "./token-analysis";
 export * from "./network-graph";
 export * from "./synthetic-token";
+export * from "./network-intel";

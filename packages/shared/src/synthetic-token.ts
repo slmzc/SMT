@@ -51,11 +51,15 @@ export class SyntheticTokenProvider implements TokenAnalysisProvider {
     const i = Array.from({ length: BUYERS }, (_, n) => buyer(n)).indexOf(address);
     if (i < 0) return page([]);
     const trade = (mint: string, mult: number, at: number) => [swap(address, mint, "buy", 1000, 2, at), ...(mult ? [swap(address, mint, "sell", 1000, 2 * mult, at + 3600)] : [])];
+    const at = i === 10 ? 9 : i;
     return page([
       // Same pattern per buyer for the analysed token; other tokens overlap between wallets.
-      ...trade(this.mint, [3, 2.2, 0.5, 0, 1.1][i % 5]!, T0 + 60 + i),
-      ...(i % 2 === 0 ? trade(other(1), 4, T0 + 10_000 + i) : trade(other(1), 0.4, T0 + 10_000 + i)),
-      ...(i % 3 === 0 ? trade(other(2), 2.5, T0 + 20_000 + i) : []),
+      // Buyers are spread out in time, except 9 and 10, which always move together so a behaviour team can be seen.
+      ...trade(this.mint, [3, 2.2, 0.5, 0, 1.1][i % 5]!, T0 + 600 + at * 400 + i),
+      ...trade(other(1), i % 2 === 0 ? 4 : 0.4, T0 + 10_000 + at * 500 + i),
+      // Bought but not sold, and never analyzed: shows up as a "next place to look".
+      ...(i % 4 === 0 ? trade(other(3), 0, T0 + 30_000 + i * 900) : []),
+      ...(i % 3 === 0 || i === 10 ? trade(other(2), 2.5, T0 + 20_000 + at * 700 + i) : []),
     ]);
   }
 

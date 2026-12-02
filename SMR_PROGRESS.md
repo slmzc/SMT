@@ -195,3 +195,7 @@ Alternative: finish the in-flight scoring (SMIA M5c–M5k) first, since it is al
 - [ ] Relationship trace caps and cooldown
 - [ ] `/radar` candidates, run now, pause, tick endpoint with and without `SMIA_CRON_SECRET`
 - [ ] No secret in `.next/static`; no UI text with "profitable"/"guaranteed"
+
+## Checkpoint v0.7.13
+
+Done: instant address preview, direct add, team detection, wallet record grades, next-token suggestions. Not verified against live Helius / Supabase / DexScreener. Thresholds (TEAM_RULE, grades) are first values and untuned.

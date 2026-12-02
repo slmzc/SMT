@@ -29,6 +29,7 @@ export function NetworkGraph({ network, info, showLegend = true }: { network: Ne
         {showLegend ? LEGEND.map(([c, t]) => <span key={t} className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full" style={{ background: `rgb(var(${c}))` }} />{t}</span>) : null}
         {showLegend ? null : <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full" style={{ background: "rgb(var(--good))" }} />has a winning trade</span>}
         <span>◇ shared address</span><span>□ exchange / service</span><span>→ money sent</span><span>⇢ thick: first funding</span><span>┄ bought at the same moment</span>
+        {network.links.some((l) => l.style === "behaviour") ? <span style={{ color: "rgb(var(--accent))" }}>╌ act together (no direct money)</span> : null}
       </div>
       <div className="overflow-x-auto rounded-lg border border-line bg-bg">
         <svg viewBox={`0 0 ${network.width} ${network.height}`} className="block w-full min-w-[680px]" role="group" aria-label="Map of connections between wallets">
@@ -43,7 +44,7 @@ export function NetworkGraph({ network, info, showLegend = true }: { network: Ne
               <text x={g.x} y={g.y - g.r + 17} textAnchor="middle" fontSize="12" fontWeight="700" style={{ fill: "rgb(var(--accent))" }}>Group {g.index + 1} · {g.members.length} wallets</text>
             </g>
           ))}
-          {network.unlinked ? <text x={20} y={unlinkedTop - 28} fontSize="12" fontWeight="600" style={{ fill: "rgb(var(--muted))" }}>No money link found</text> : null}
+          {network.unlinked ? <text x={20} y={unlinkedTop - 28} fontSize="12" fontWeight="600" style={{ fill: "rgb(var(--muted))" }}>No link found</text> : null}
           {network.links.map((l, i) => {
             const a = pos.get(l.from), b = pos.get(l.to);
             if (!a || !b) return null;
@@ -52,9 +53,9 @@ export function NetworkGraph({ network, info, showLegend = true }: { network: Ne
             const on = !selected || l.from === selected || l.to === selected;
             return (
               <line key={i} x1={a.x + (dx / len) * gap} y1={a.y + (dy / len) * gap} x2={b.x - (dx / len) * gap} y2={b.y - (dy / len) * gap}
-                strokeWidth={l.style === "funding" ? 3.5 : 1.8} strokeDasharray={l.style === "same-time" ? "3 5" : undefined}
-                opacity={on ? (l.style === "same-time" ? 0.55 : 0.85) : 0.1} style={{ stroke: "rgb(var(--muted))" }} markerEnd={l.directed ? "url(#net-arrow)" : undefined}>
-                <title>{l.style === "same-time" ? "Bought at the same moment (a weak hint)" : `${l.style === "funding" ? "First funding" : "Money sent"}${l.totalSol ? `: ${l.totalSol.toFixed(2)} SOL` : ""}`}</title>
+                strokeWidth={l.style === "funding" ? 3.5 : 1.8} strokeDasharray={l.style === "same-time" ? "3 5" : l.style === "behaviour" ? "9 5" : undefined}
+                opacity={on ? (l.style === "same-time" ? 0.55 : 0.85) : 0.1} style={{ stroke: l.style === "behaviour" ? "rgb(var(--accent))" : "rgb(var(--muted))" }} markerEnd={l.directed ? "url(#net-arrow)" : undefined}>
+                <title>{l.style === "behaviour" ? l.note : l.style === "same-time" ? "Bought at the same moment (a weak hint)" : `${l.style === "funding" ? "First funding" : "Money sent"}${l.totalSol ? `: ${l.totalSol.toFixed(2)} SOL` : ""}`}</title>
               </line>
             );
           })}

@@ -5,10 +5,10 @@ import type { RelationshipEdge } from "./relationships";
  * A shared third address (e.g. a common funder) joins a group; known services (exchanges...) are drawn but never join
  * wallets, because unrelated people use them. A link is evidence of contact, never proof of one owner.
  */
-export type LinkStyle = "money" | "funding" | "same-time";
+export type LinkStyle = "money" | "funding" | "same-time" | "behaviour";
 export interface NetworkMember { address: string; firstBuyAt?: string | null }
 export interface NetworkNode { address: string; x: number; y: number; kind: "member" | "shared" | "service"; group: number | null }
-export interface NetworkLink { from: string; to: string; style: LinkStyle; directed: boolean; totalSol: number | null; count: number }
+export interface NetworkLink { from: string; to: string; style: LinkStyle; directed: boolean; totalSol: number | null; count: number; note?: string }
 export interface NetworkGroup { index: number; x: number; y: number; r: number; members: string[]; shared: string[]; sentences: string[] }
 export interface Network { width: number; height: number; nodes: NetworkNode[]; links: NetworkLink[]; groups: NetworkGroup[]; unlinked: number }
 
@@ -17,7 +17,12 @@ const WIDTH = 900;
 export function buildNetwork(
   members: readonly NetworkMember[],
   edges: readonly RelationshipEdge[],
-  opts: { isService?: (address: string) => boolean; nameOf?: (address: string) => string } = {},
+  opts: {
+    isService?: (address: string) => boolean;
+    nameOf?: (address: string) => string;
+    /** Pairs of members already judged to act together (see `findTeams`); drawn dashed and joined in one bubble. */
+    pairs?: ReadonlyArray<{ a: string; b: string; note: string }>;
+  } = {},
 ): Network {
   const isService = opts.isService ?? (() => false);
   const nameOf = opts.nameOf ?? ((a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`);
@@ -50,6 +55,14 @@ export function buildNetwork(
   for (const l of links) {
     if (isService(l.from) || isService(l.to)) continue;
     parent.set(find(l.from), find(l.to));
+  }
+  for (const p of opts.pairs ?? []) {
+    if (!memberSet.has(p.a) || !memberSet.has(p.b) || isService(p.a) || isService(p.b)) continue;
+    parent.set(find(p.a), find(p.b));
+    // A money arrow already says it; only add a dashed line where no money moved between the two.
+    if (!links.some((l) => (l.from === p.a && l.to === p.b) || (l.from === p.b && l.to === p.a))) {
+      links.push({ from: p.a, to: p.b, style: "behaviour", directed: false, totalSol: null, count: 1, note: p.note });
+    }
   }
   const sets = new Map<string, string[]>();
   for (const a of [...shown].sort()) if (!isService(a)) sets.set(find(a), [...(sets.get(find(a)) ?? []), a]);
@@ -85,7 +98,7 @@ export function buildNetwork(
 
     const sentences: string[] = [];
     const out = new Map<string, string[]>();
-    for (const l of links) if (list.includes(l.from) && list.includes(l.to)) out.set(l.from, [...(out.get(l.from) ?? []), l.to]);
+    for (const l of links) if (l.directed && list.includes(l.from) && list.includes(l.to)) out.set(l.from, [...(out.get(l.from) ?? []), l.to]);
     for (const [from, tos] of [...out].sort((a, b) => b[1].length - a[1].length)) {
       const mine = links.filter((l) => l.from === from && tos.includes(l.to));
       const sol = mine.reduce((n, l) => n + (l.totalSol ?? 0), 0);

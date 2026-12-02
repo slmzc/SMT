@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { PreviewCard } from "@/components/address-preview";
+import { QuickAdd } from "@/components/quick-add";
+import { previewAddress } from "@/lib/address-preview";
 import { redirect } from "next/navigation";
 import { explorerUrl, isValidAddress, normalizeAddress, shortAddress, type TokenIdentity } from "@smia/shared";
 import { TokenLabel } from "@/components/token-label";
@@ -11,6 +14,8 @@ import { formatDateTime } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Search" };
 export const dynamic = "force-dynamic";
+// "Add token" resolves details and runs qualification inside the same request.
+export const maxDuration = 60;
 
 async function safe<T>(run: () => Promise<T>, fallback: T): Promise<T> {
   try {
@@ -46,22 +51,36 @@ export default async function SearchPage({ searchParams }: { searchParams?: Prom
     const token = tokens.find((t) => t.address === address);
     if (token) redirect(`/tokens/${token.id}`);
 
-    const names = solana ? await getTokenNames([address]) : new Map<string, TokenIdentity>();
+    const preview = solana ? await previewAddress(address) : null;
+    const mints = preview?.kind === "wallet" ? [...preview.holdings.map((h) => h.mint), ...preview.trades.map((t) => t.tokenMint)] : [];
+    const names = solana ? await getTokenNames([address, ...mints]) : new Map<string, TokenIdentity>();
     const identity = names.get(address);
     const events = solana ? await safe(async () => (await (await getWalletMonitorRepository()).listEvents({ limit: 500 })).filter((e) => e.tokenMint === address).slice(0, 20), []) : [];
-    const isToken = Boolean(identity?.symbol || identity?.name);
+    // A name from the token list also marks a token when no market or mint answer came back.
+    const kind = preview && preview.kind !== "unknown" ? preview.kind : identity?.symbol || identity?.name ? "token" : null;
+    const title = kind === "token" ? `Token ${(preview?.kind === "token" ? preview.symbol : null) ?? identity?.symbol ?? identity?.name ?? ""}` : kind === "wallet" ? "Wallet" : "Address";
+    const evm = chain !== "solana";
     return (
       <>
-        <PageHeader title={isToken ? `Token ${identity!.symbol ?? identity!.name}` : "Address"} subtitle={<span className="break-all font-mono">{address}</span>} />
+        <PageHeader title={title} subtitle={<span className="break-all font-mono">{address}</span>} />
         <SearchBox initial={q} />
-        <div className="mt-4 card card-pad space-y-3">
-          {isToken ? <TokenLabel mint={address} tokens={names} /> : <p className="text-sm">This address is not saved in the app yet.</p>}
-          {isToken ? <p className="text-xs text-muted">The name comes from a third-party source and is not verified. Check the address.</p> : null}
-          <div className="flex flex-wrap gap-2">
-            <Link className="btn btn-primary" href={isToken ? "/tokens" : "/wallets"}>{isToken ? "Add it on the Tokens page" : "Add it on the Wallets page"}</Link>
-            {isToken ? null : <Link className="btn" href="/tokens">It is a token: add on the Tokens page</Link>}
+        <div className="mt-2 card card-pad space-y-4">
+          <p className="text-sm text-muted">Not saved in the app yet.</p>
+          <div className="flex flex-wrap items-start gap-2">
+            {kind !== "wallet" ? <QuickAdd chain={chain} address={address} mode={evm ? "token" : "token-analyze"} label={evm ? "Add as token" : "Add token and find winners"} primary={kind === "token"} /> : null}
+            {kind === "token" && !evm ? <QuickAdd chain={chain} address={address} mode="token" label="Add token only" /> : null}
+            {kind !== "token" ? <QuickAdd chain={chain} address={address} mode="wallet" label="Add as wallet" primary={kind === "wallet"} /> : null}
+            {kind !== "token" && !evm ? <QuickAdd chain={chain} address={address} mode="wallet-follow" label="Add wallet and follow" /> : null}
             <a className="btn" href={explorerUrl(chain, address)} target="_blank" rel="noopener noreferrer">Open in explorer ↗</a>
           </div>
+          {kind !== "wallet" && !evm ? <p className="text-xs text-muted">“Find winners” reads the early buyers and can use about 100 provider calls from today’s budget.</p> : null}
+          {preview ? <PreviewCard preview={preview} tokens={names} /> : <p className="text-sm">Live details are available for Solana addresses only. For another EVM chain, add it from the Tokens or Wallets page.</p>}
+          {kind ? (
+            <details className="text-sm">
+              <summary className="cursor-pointer text-muted">Not a {kind}?</summary>
+              <div className="mt-2"><QuickAdd chain={chain} address={address} mode={kind === "token" ? "wallet" : "token"} label={kind === "token" ? "Add it as a wallet" : "Add it as a token"} /></div>
+            </details>
+          ) : null}
         </div>
         {events.length ? (
           <section className="mt-4 card card-pad">
@@ -103,7 +122,12 @@ export default async function SearchPage({ searchParams }: { searchParams?: Prom
             {tokens.map((t) => (
               <li key={t.id}><Link className="underline" href={`/tokens/${t.id}`}>{t.symbol ?? t.name ?? shortAddress(t.address)}</Link> <span className="font-mono text-xs text-muted">{shortAddress(t.address, 6, 6)}</span></li>
             ))}
-            {others.map((t) => <li key={t.mint}><TokenLabel mint={t.mint} tokens={names} /></li>)}
+            {others.map((t) => (
+              <li key={t.mint} className="flex flex-wrap items-center gap-3">
+                <TokenLabel mint={t.mint} tokens={names} />
+                <QuickAdd chain="solana" address={t.mint} mode="token-analyze" label="Add and find winners" />
+              </li>
+            ))}
           </ul>
         </section>
       ) : null}

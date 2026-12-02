@@ -1,0 +1,20 @@
+"use client";
+
+import { useActionState } from "react";
+import { quickAddAction } from "@/app/search/actions";
+
+export type QuickAddMode = "token" | "token-analyze" | "wallet" | "wallet-follow";
+
+/** A single button that saves the address straight away and opens it. */
+export function QuickAdd({ chain, address, mode, label, primary = false }: { chain: string; address: string; mode: QuickAddMode; label: string; primary?: boolean }) {
+  const [state, action, pending] = useActionState(quickAddAction, null);
+  return (
+    <form action={action} className="inline-flex flex-col items-start gap-1">
+      <input type="hidden" name="chain" value={chain} />
+      <input type="hidden" name="address" value={address} />
+      <input type="hidden" name="mode" value={mode} />
+      <button type="submit" className={primary ? "btn btn-primary" : "btn"} disabled={pending}>{pending ? "Adding…" : label}</button>
+      {state?.message ? <span role="alert" className="text-xs text-bad">{state.message}</span> : null}
+    </form>
+  );
+}

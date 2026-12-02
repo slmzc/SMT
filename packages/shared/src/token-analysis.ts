@@ -128,6 +128,9 @@ export async function findEarlyBuyers(deps: TokenAnalysisDeps, input: TokenAnaly
     // Keep the buyer's trades of this token seen here: their later history may be too long to reach back to the buy.
     const seen = norm.events.filter((e) => e.wallet === b.walletAddress).map(({ wallet: _wallet, ...t }) => t);
     if (seen.length) await deps.wallets.upsertTrades(walletId, seen);
+    // A buyer read recently for another token is not fetched again, so judge what is already stored now.
+    const status = (await deps.wallets.findWallet("solana", b.walletAddress))?.status;
+    if (status === "active") await recordWinners(deps, input, walletId, b.walletAddress);
   }
   return {
     buyers: buyers.length, transactions: raw.transactions.length, parsed: norm.parsed, unparsed: norm.unparsed,
@@ -148,6 +151,22 @@ export async function pendingBuyers(deps: TokenAnalysisDeps, input: TokenAnalysi
     if (!last || now - Date.parse(last.capturedAt) > ANALYSIS_FRESH_MS) out.push(b.walletAddress);
   }
   return out;
+}
+
+/** Saves a record for every large realized gain found in the wallet's stored trades. Safe to repeat. */
+async function recordWinners(deps: TokenAnalysisDeps, input: TokenAnalysisInput, walletId: string, address: string) {
+  const now = input.now ?? (() => new Date());
+  const won = tokenResults(await deps.wallets.listTrades(walletId, MAX_STORED_TRADES)).filter((r) => r.verdict === "winner");
+  for (const r of won) {
+    await deps.wallets.ingestDiscovery({
+      chain: "solana", address, source: WINNER_SOURCE, isSynthetic: input.synthetic,
+      reason: `Realized +${Math.round(r.roiPct ?? 0)}% on a token (calculated from loaded history)`,
+      dedupeKey: `win:${r.mint}:${address}`, seenAt: now().toISOString(),
+      metadata: { mint: r.mint, roiPct: r.roiPct, pnlSol: r.pnlSol, pnlUsd: r.pnlUsd },
+    });
+  }
+  if (won.length) await deps.wallets.addTag(walletId, "token-winner", "auto");
+  return won.length;
 }
 
 /** History, money links, winner records and score for one buyer. */
@@ -180,16 +199,7 @@ export async function analyzeBuyer(deps: TokenAnalysisDeps, input: TokenAnalysis
   } finally {
     await l.release();
   }
-  const won = tokenResults(await deps.wallets.listTrades(wallet.id, MAX_STORED_TRADES)).filter((r) => r.verdict === "winner");
-  for (const r of won) {
-    await deps.wallets.ingestDiscovery({
-      chain: "solana", address, source: WINNER_SOURCE, isSynthetic: input.synthetic,
-      reason: `Realized +${Math.round(r.roiPct ?? 0)}% on a token (calculated from loaded history)`,
-      dedupeKey: `win:${r.mint}:${address}`, seenAt: now().toISOString(),
-      metadata: { mint: r.mint, roiPct: r.roiPct, pnlSol: r.pnlSol, pnlUsd: r.pnlUsd },
-    });
-  }
-  if (won.length) await deps.wallets.addTag(wallet.id, "token-winner", "auto");
+  const winners = await recordWinners(deps, input, wallet.id, address);
   await deps.evaluate?.(wallet.id).catch(() => null);
-  return { winners: won.length, links };
+  return { winners, links };
 }

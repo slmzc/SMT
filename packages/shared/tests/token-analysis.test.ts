@@ -61,6 +61,19 @@ describe("one-button token analysis", () => {
     expect(won.every((w) => w.isSynthetic)).toBe(true);
     expect((await wallets.listRelationships({ chain: "solana", limit: 100 })).length).toBeGreaterThan(0);
   });
+  it("records wins for a second token even when its buyers were read recently", async () => {
+    const { wallets, deps, input } = await run();
+    await findEarlyBuyers(deps, input);
+    for (const a of await pendingBuyers(deps, input)) await analyzeBuyer(deps, input, a);
+    // A wallet's stored history already holds a won round trip; scanning another token must not lose it.
+    const before = (await wallets.listDiscoveryEvents({ sources: [WINNER_SOURCE] })).length;
+    const second = { ...input, tokenId: "tok2", mint: syntheticAddress("demo-token-1") };
+    await findEarlyBuyers({ ...deps, provider: new SyntheticTokenProvider(second.mint) }, second);
+    expect(await pendingBuyers(deps, second)).toEqual([]);
+    const won = await wallets.listDiscoveryEvents({ sources: [WINNER_SOURCE] });
+    expect(won.length).toBeGreaterThanOrEqual(before);
+    expect(won.some((w) => w.event.metadata?.mint === second.mint)).toBe(true);
+  });
   it("refuses when the daily budget is used up", async () => {
     const { deps, input } = await run(0);
     await expect(findEarlyBuyers(deps, input)).rejects.toThrow(TokenAnalysisRefusedError);

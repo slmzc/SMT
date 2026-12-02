@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.13] - 2026-12-02
+
+- Search looks an address up as soon as it is pasted, and shows live details for addresses not saved yet (token market figures; wallet balance, holdings and recent swaps).
+- "Add" buttons on search results save directly and open the saved page.
+- Winning wallets: team detection from several clues (direct money, shared funder or collector, repeated co-buying, same size), a record grade per wallet, and "Where to look next" token suggestions.
+- No database migration and no new environment variables.
+
 ## [0.7.12] - 2026-12-02
 
 ### Early buyers, winning wallets and connection maps
