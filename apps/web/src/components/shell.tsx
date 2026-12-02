@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { MODULES } from "@/lib/modules";
+import { LangToggle, useT } from "./lang";
 import { ThemeToggle } from "./theme-toggle";
 import { SearchBox } from "./search-box";
 
@@ -11,12 +12,13 @@ const GROUPS = ["Intelligence", "Investigation", "Operations", "System"] as cons
 
 function NavList({ onNavigate }: { onNavigate?: () => void }) {
   const path = usePathname();
+  const t = useT();
   const active = (slug: string) => (slug === "" ? path === "/" : path === `/${slug}` || path.startsWith(`/${slug}/`));
   return (
     <nav aria-label="Main" className="space-y-5">
       {GROUPS.map((g) => (
         <div key={g}>
-          <div className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted/80">{g}</div>
+          <div className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted/80">{t(g)}</div>
           <ul className="space-y-0.5">
             {MODULES.filter((m) => m.group === g).map((m) => (
               <li key={m.slug}>
@@ -28,7 +30,7 @@ function NavList({ onNavigate }: { onNavigate?: () => void }) {
                     active(m.slug) ? "bg-accent/15 font-medium text-accent" : "text-fg/85 hover:bg-raised"
                   }`}
                 >
-                  <span>{m.title}</span>
+                  <span>{t(m.title)}</span>
                   {m.status === "planned" ? <span className="text-[10px] font-medium text-muted">{m.milestone}</span> : null}
                 </Link>
               </li>
@@ -79,6 +81,7 @@ function Brand({ version }: { version: ShellVersion }) {
 export function Shell({ children, footer, version }: { children: ReactNode; footer: ReactNode; version: ShellVersion }) {
   const [open, setOpen] = useState(false);
   const path = usePathname();
+  const t = useT();
   useEffect(() => setOpen(false), [path]);
   useEffect(() => {
     if (!open) return;
@@ -90,11 +93,12 @@ export function Shell({ children, footer, version }: { children: ReactNode; foot
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[250px_1fr]">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-accent focus:px-3 focus:py-2 focus:text-onaccent">
-        Skip to content
+        {t("Skip to content")}
       </a>
 
       <aside className="sticky top-0 hidden h-dvh flex-col gap-6 overflow-y-auto border-r border-line bg-panel py-5 lg:flex">
         <Brand version={version} />
+        <div className="px-4"><LangToggle /></div>
         <div className="flex-1 px-2"><NavList /></div>
         <div className="px-4"><ThemeToggle /></div>
         <div className="px-4 text-[11px] text-muted">{footer}</div>
@@ -112,12 +116,13 @@ export function Shell({ children, footer, version }: { children: ReactNode; foot
               aria-controls="mobile-nav"
               onClick={() => setOpen((o) => !o)}
             >
-              {open ? "Close" : "Menu"}
+              {open ? t("Close") : t("Menu")}
             </button>
           </div>
         </header>
         {open ? (
           <div id="mobile-nav" className="fixed inset-x-0 bottom-0 top-[53px] z-20 overflow-y-auto bg-panel px-2 py-4 lg:hidden">
+            <div className="mb-4 px-3"><LangToggle /></div>
             <NavList onNavigate={() => setOpen(false)} />
             <div className="mt-6 px-3 text-[11px] text-muted">{footer}</div>
           </div>

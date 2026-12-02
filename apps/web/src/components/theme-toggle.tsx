@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useT } from "./lang";
 
 type Theme = "light" | "dark";
 const KEY = "smia-theme";
@@ -18,12 +19,14 @@ function apply(t: Theme) {
 export function ThemeToggle({ compact = false }: { compact?: boolean }) {
   const [theme, setTheme] = useState<Theme | null>(null);
 
+  const t = useT();
+
   useEffect(() => {
     setTheme(document.documentElement.dataset.theme === "dark" ? "dark" : "light");
   }, []);
 
   const next: Theme = theme === "dark" ? "light" : "dark";
-  const label = theme === null ? "Theme" : theme === "dark" ? "Light mode" : "Dark mode";
+  const label = theme === null ? t("Theme") : theme === "dark" ? t("Light mode") : t("Dark mode");
 
   return (
     <button

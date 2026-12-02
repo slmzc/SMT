@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
+import { useT } from "./lang";
 
 const ADDRESS = /^(?:[1-9A-HJ-NP-Za-km-z]{32,44}|0x[0-9a-fA-F]{40}|[^\s./\\?#]{1,63}\.(?:sol|sns))$/i;
 
@@ -11,6 +12,7 @@ const ADDRESS = /^(?:[1-9A-HJ-NP-Za-km-z]{32,44}|0x[0-9a-fA-F]{40}|[^\s./\\?#]{1
  */
 export function SearchBox({ initial = "", id = "q" }: { initial?: string; id?: string }) {
   const router = useRouter();
+  const t = useT();
   const [value, setValue] = useState(initial);
   const [pending, start] = useTransition();
   const pasted = useRef(false);
@@ -28,12 +30,12 @@ export function SearchBox({ initial = "", id = "q" }: { initial?: string; id?: s
   return (
     <div className="w-full max-w-2xl">
       <form action="/search" method="get" role="search" className="flex w-full gap-2">
-        <label className="sr-only" htmlFor={id}>Search wallet or token</label>
+        <label className="sr-only" htmlFor={id}>{t("Search wallet or token")}</label>
         <input id={id} name="q" value={value} onChange={(e) => setValue(e.target.value)} onPaste={() => { pasted.current = true; }}
-          maxLength={100} required autoComplete="off" spellCheck={false} className="input" placeholder="Address, paul.sol, or a token name" />
-        <button type="submit" className="btn btn-primary">Search</button>
+          maxLength={100} required autoComplete="off" spellCheck={false} className="input" placeholder={t("Address, paul.sol, or a token name")} />
+        <button type="submit" className="btn btn-primary">{t("Search")}</button>
       </form>
-      <p aria-live="polite" className="text-xs text-muted">{pending ? "Looking it up…" : ""}</p>
+      <p aria-live="polite" className="text-xs text-muted">{pending ? t("Looking it up…") : ""}</p>
     </div>
   );
 }

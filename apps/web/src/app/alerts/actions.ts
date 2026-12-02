@@ -2,10 +2,12 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { ALERTS_KEY } from "@/lib/alerts";
+import { ALERTS_KEY, ALERTS_TAMIL_KEY } from "@/lib/alerts";
 import { logger } from "@/lib/logger";
 import { getAppSettingsRepository } from "@/lib/repository";
 import { sendTelegram, telegramReady } from "@/lib/telegram";
+import { alertSettings } from "@/lib/alerts";
+import { translator } from "@/lib/lang";
 
 export async function setAlertsAction(formData: FormData): Promise<void> {
   const on = formData.get("on") === "1";
@@ -29,6 +31,23 @@ export async function setAlertsAction(formData: FormData): Promise<void> {
 }
 
 export async function testAlertAction(): Promise<void> {
-  const r = await sendTelegram("SMR test message. If you can read this, alerts can reach you.");
+  const t = translator((await alertSettings()).lang);
+  const r = await sendTelegram(t("SMR test message. If you can read this, alerts can reach you."));
   redirect(r.ok ? "/alerts?saved=test" : `/alerts?error=${encodeURIComponent(r.reason ?? "Not sent.")}`);
+}
+
+export async function setAlertLanguageAction(formData: FormData): Promise<void> {
+  let query = "saved=language";
+  try {
+    const repo = await getAppSettingsRepository();
+    const values = await repo.get();
+    if (formData.get("lang") === "ta") values[ALERTS_TAMIL_KEY] = 1;
+    else delete values[ALERTS_TAMIL_KEY];
+    await repo.save(values, "user");
+  } catch (e) {
+    logger.error("setAlertLanguageAction failed", { error: e instanceof Error ? e.message : String(e) });
+    query = `error=${encodeURIComponent("The switch could not be saved. Check that migration 0028 is applied.")}`;
+  }
+  revalidatePath("/alerts");
+  redirect(`/alerts?${query}`);
 }

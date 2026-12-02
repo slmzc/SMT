@@ -5,24 +5,27 @@ import { MAIN_TAG, SyntheticTokenProvider, WINNER_SOURCE, findSuccessors, isVali
 import { HeliusProvider } from "@/lib/helius";
 import { getRuntimeConfig } from "@/lib/runtime-settings";
 import { logger } from "@/lib/logger";
+import { getT } from "@/lib/lang-server";
 import { getConfig, getRepository } from "@/lib/repository";
 import { repeatWinners } from "@/lib/repeat-winners";
 import { runWalletMonitor } from "@/lib/wallet-monitor";
 
 /** One bounded check of the wallets that are due. `unattended` = repeated by an open page: automation share only. */
 export async function checkWalletsAction(unattended: boolean): Promise<string> {
+  const t = await getT();
   try {
     const r = await runWalletMonitor("manual", { unattended: unattended === true });
     revalidatePath("/");
-    if (!("walletsPolled" in r)) return r.reason;
-    const parts = [`${r.walletsPolled} wallet(s) checked`, `${r.newEvents} new trade(s)`];
-    if (r.mains?.found) parts.push(`${r.mains.found} new wallet(s) paid by a watched main wallet (${r.mains.buys} buy(s))`);
-    if (r.walletsEnrolled) parts.push(`${r.walletsEnrolled} started (their trades count from now)`);
+    // The only reason for "unavailable". The variable name is passed in so it never ships in browser code.
+    if (!("walletsPolled" in r)) return t("Live monitoring needs a configured database and {name}.", { name: "HELIUS_API_KEY" });
+    const parts = [t("{n} wallet(s) checked", { n: r.walletsPolled }), t("{n} new trade(s)", { n: r.newEvents })];
+    if (r.mains?.found) parts.push(t("{n} new wallet(s) paid by a watched main wallet ({buys} buy(s))", { n: r.mains.found, buys: r.mains.buys }));
+    if (r.walletsEnrolled) parts.push(t("{n} started (their trades count from now)", { n: r.walletsEnrolled }));
     if (r.stoppedReason) parts.push(r.stoppedReason);
     return parts.join(" · ");
   } catch (e) {
     logger.error("checkWalletsAction failed", { error: e instanceof Error ? e.message : String(e) });
-    return "The check failed. See the server logs.";
+    return t("The check failed. See the server logs.");
   }
 }
 

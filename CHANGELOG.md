@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.7.20] - 2026-12-02
+### Added
+- English / தமிழ் switch (remembered in the browser). Phase 1: menu, front page, Alerts page. Tamil keeps terms such as wallet, token and market cap in English.
+- Telegram message language, chosen on the Alerts page.
+
+### Known limitations
+- Other pages, some tooltips, the project-progress section and some provider messages are still English.
+
 ## [0.7.19] - 2026-12-02
 ### Added
 - Telegram alerts (buys, sells, tokens moved), OFF until switched on at `/alerts`; test message button; thresholds in Settings.

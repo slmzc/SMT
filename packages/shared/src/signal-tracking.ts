@@ -199,17 +199,18 @@ export function impliedMarketCap(quoteAmount: number, tokenAmount: number, suppl
 
 /** The text sent to a phone. Plain text: token names come from whoever created the token. */
 export function alertText(a: {
-  kind: SignalKind; symbol: string; mint: string; independent: number; wallets: readonly string[]; marketCapUsd: number | null; warnings: readonly string[]; synthetic?: boolean;
+  kind: SignalKind; symbol: string; mint: string; independent: number; wallets: readonly string[]; marketCapUsd: number | null; warnings: readonly string[]; synthetic?: boolean; lang?: "en" | "ta";
 }): string {
+  const ta = a.lang === "ta";
   const clean = (s: string) => s.replace(/[\p{Cc}\p{Cf}]/gu, " ").slice(0, 40);
   return [
-    `${a.synthetic ? "[DEMO] " : ""}${a.kind === "buy" ? "🟢 BUYING" : "🔴 SELLING"}: ${clean(a.symbol)}`,
-    `${a.independent} independent followed wallet(s): ${a.wallets.slice(0, 5).map(clean).join(", ")}${a.wallets.length > 5 ? "…" : ""}`,
-    a.marketCapUsd !== null ? `Market cap about $${Math.round(a.marketCapUsd).toLocaleString("en-US")}` : null,
+    `${a.synthetic ? "[DEMO] " : ""}${a.kind === "buy" ? (ta ? "🟢 வாங்குகிறார்கள்" : "🟢 BUYING") : ta ? "🔴 விற்கிறார்கள்" : "🔴 SELLING"}: ${clean(a.symbol)}`,
+    `${a.independent} ${ta ? "சுயாதீன followed wallet(s)" : "independent followed wallet(s)"}: ${a.wallets.slice(0, 5).map(clean).join(", ")}${a.wallets.length > 5 ? "…" : ""}`,
+    a.marketCapUsd !== null ? `${ta ? "Market cap சுமார்" : "Market cap about"} $${Math.round(a.marketCapUsd).toLocaleString("en-US")}` : null,
     ...a.warnings.map((w) => `⚠ ${w}`),
     a.mint,
     `https://dexscreener.com/solana/${a.mint}`,
-    "A lead to check, not advice.",
+    ta ? "சரிபார்க்க ஒரு தடயம் மட்டுமே; அறிவுரை அல்ல." : "A lead to check, not advice.",
   ].filter(Boolean).join("\n");
 }
 

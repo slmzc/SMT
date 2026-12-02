@@ -1,6 +1,6 @@
 {
   "name": "smia",
-  "version": "0.7.19",
+  "version": "0.7.20",
   "private": true,
   "description": "SMIA — Smart Money Intelligence & Wallet Investigation System",
   "workspaces": [

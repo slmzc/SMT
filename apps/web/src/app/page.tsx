@@ -18,6 +18,8 @@ import {
 import { SMR_MILESTONES, summarizeSmr, type SmrStatus } from "@/lib/smr-milestones";
 import { PRODUCT, getVersion } from "@/lib/version";
 import { formatInt, timeAgo } from "@/lib/format";
+import { ago } from "@/lib/lang";
+import { getT } from "@/lib/lang-server";
 import { Badge, Notice, PageHeader, Stat } from "@/components/ui";
 import { SearchBox } from "@/components/search-box";
 import { TokenLabel } from "@/components/token-label";
@@ -51,6 +53,7 @@ export const maxDuration = 60;
 
 export default async function OverviewPage({ searchParams }: { searchParams?: Promise<{ w?: string | string[]; bots?: string }> }) {
   const asked = await searchParams;
+  const t = await getT();
   const w = asked?.w;
   const hideBots = asked?.bots === "hide";
   const radarWindow: RadarWindow = typeof w === "string" && w in RADAR_WINDOWS ? (w as RadarWindow) : "6h";
@@ -104,44 +107,44 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
     <>
       <PageHeader
         title={`${PRODUCT} · Autonomous Smart Money Radar`}
-        subtitle="Look up a Solana wallet or token, see who it trades and who it sends money to, and follow the wallets you care about. Research only: no trading."
+        subtitle={t("Look up a Solana wallet or token, see who it trades and who it sends money to, and follow the wallets you care about. Research only: no trading.")}
       />
 
-      <section className="card card-pad mb-4" aria-label="Search">
+      <section className="card card-pad mb-4" aria-label={t("Search")}>
         <SearchBox id="home-search" />
-        <p className="mt-2 text-xs text-muted">Paste a wallet or token address, or type a name the app already knows.</p>
+        <p className="mt-2 text-xs text-muted">{t("Paste a wallet or token address, or type a name the app already knows.")}</p>
       </section>
 
-      {radar.ok ? <BuyRadarPanel data={radar.value} window={radarWindow} extras={extras?.ok ? extras.value : null} hideBots={hideBots} /> : <div className="mb-4"><Notice tone="warn" title="The buy radar is unavailable">{radar.error}</Notice></div>}
+      {radar.ok ? <BuyRadarPanel data={radar.value} window={radarWindow} extras={extras?.ok ? extras.value : null} hideBots={hideBots} /> : <div className="mb-4"><Notice tone="warn" title={t("The buy radar is unavailable")}>{radar.error}</Notice></div>}
       {extras?.ok ? <SellPanel data={extras.value} window={radarWindow} /> : null}
       {health.ok ? <HealthCard health={health.value} /> : null}
 
-      <section aria-label="What do you want to do?" className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {TASKS.map((t) => (
-          <Link key={t.href} href={t.href} className="card card-pad block transition hover:border-accent/60">
-            <div aria-hidden className="text-2xl">{t.icon}</div>
-            <div className="mt-2 font-semibold">{t.title}</div>
-            <p className="mt-1 text-sm text-muted">{t.text}</p>
+      <section aria-label={t("What do you want to do?")} className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {TASKS.map((task) => (
+          <Link key={task.href} href={task.href} className="card card-pad block transition hover:border-accent/60">
+            <div aria-hidden className="text-2xl">{task.icon}</div>
+            <div className="mt-2 font-semibold">{t(task.title)}</div>
+            <p className="mt-1 text-sm text-muted">{t(task.text)}</p>
           </Link>
         ))}
       </section>
 
       <section className="card card-pad mb-4" aria-labelledby="recent-h">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-          <h2 id="recent-h" className="text-sm font-semibold">Latest trades by followed wallets</h2>
-          <Link href="/activity" className="btn">All activity →</Link>
+          <h2 id="recent-h" className="text-sm font-semibold">{t("Latest trades by followed wallets")}</h2>
+          <Link href="/activity" className="btn">{t("All activity")} →</Link>
         </div>
         {rows.length === 0 ? (
-          <p className="text-sm text-muted">{recent.ok ? "Nothing yet. Start monitoring on the Live Activity page to see trades here." : "Activity is unavailable."}</p>
+          <p className="text-sm text-muted">{recent.ok ? t("Nothing yet. Start monitoring on the Live Activity page to see trades here.") : t("Activity is unavailable.")}</p>
         ) : (
           <ul className="divide-y divide-line">
             {rows.map((r) => (
               <li key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm">
                 <Link href={`/wallets/${r.walletId}`} className="font-mono underline">{r.walletShort}</Link>
-                <Badge tone={r.side === "buy" ? "good" : "warn"}>{r.side === "buy" ? "bought" : "sold"}</Badge>
+                <Badge tone={r.side === "buy" ? "good" : "warn"}>{r.side === "buy" ? t("bought") : t("sold")}</Badge>
                 <TokenLabel mint={r.tokenMint} tokens={tokenNames} compact />
-                <span>{r.priced ? `for ${r.quoteText}` : "(swapped for another token)"}</span>
-                <span className="ml-auto text-xs text-muted">{timeAgo(r.blockTime)}</span>
+                <span>{r.priced ? t("for {amount}", { amount: r.quoteText }) : t("(swapped for another token)")}</span>
+                <span className="ml-auto text-xs text-muted">{ago(t, r.blockTime)}</span>
               </li>
             ))}
           </ul>
@@ -157,7 +160,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
       ) : null}
 
       <details className="card card-pad">
-        <summary className="cursor-pointer text-sm font-semibold">System status and project progress</summary>
+        <summary className="cursor-pointer text-sm font-semibold">{t("System status and project progress")}</summary>
         <div className="mt-4">
       <section aria-label="Pipeline" className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         {pipeline.map((p, i) => (
@@ -244,8 +247,8 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
       </details>
 
       <div className="mt-3">
-        <Notice tone="neutral" title="Signals are research indicators, not guarantees.">
-          A wallet address does not necessarily represent one person. Scores, clusters and labels are hypotheses backed by evidence and never prove insider status or future profit.
+        <Notice tone="neutral" title={t("Signals are research indicators, not guarantees.")}>
+          {t("A wallet address does not necessarily represent one person. Scores, clusters and labels are hypotheses backed by evidence and never prove insider status or future profit.")}
         </Notice>
       </div>
     </>

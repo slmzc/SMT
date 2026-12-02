@@ -4,6 +4,7 @@ import {
   type RadarSignal, type TokenMove,
 } from "@smia/shared";
 import { loadBuyRadar } from "./buy-radar";
+import { translator, warningText, type Lang, type T } from "./lang";
 import { logger } from "./logger";
 import { getQuotes } from "./market";
 import { MOVE_SOURCE } from "./move-source";
@@ -15,12 +16,14 @@ import { getTokenNames } from "./token-names";
 
 /** The switch is stored with the settings (and their history). Absent means OFF. */
 export const ALERTS_KEY = "alertsEnabled";
+/** Present (1) = messages in Tamil. Webhooks and ticks have no browser, so this is stored, not read from the page. */
+export const ALERTS_TAMIL_KEY = "alertsTamil";
 const PER_RUN = 5;
 const MEASURE_PER_RUN = 30;
 
 export async function alertSettings() {
   const v = await getSettingValues();
-  return { enabled: v[ALERTS_KEY] === 1, minBuyers: v.alertMinBuyers ?? 2, minSellers: v.alertMinSellers ?? 1, skipBots: (v.alertSkipBots ?? 1) === 1, ready: telegramReady() };
+  return { enabled: v[ALERTS_KEY] === 1, minBuyers: v.alertMinBuyers ?? 2, minSellers: v.alertMinSellers ?? 1, skipBots: (v.alertSkipBots ?? 1) === 1, ready: telegramReady(), lang: (v[ALERTS_TAMIL_KEY] === 1 ? "ta" : "en") as Lang };
 }
 
 /** "When did this last happen" marks for the status card. Never fails the caller. */
@@ -90,7 +93,8 @@ export async function processSignals(): Promise<{ recorded: number; sent: number
         if (!sendable || result.sent >= PER_RUN || !wanted(d.kind, d.independent, settings)) continue;
         const sent = await sendTelegram(alertText({
           kind: d.kind, mint: d.mint, symbol: names.get(d.mint)?.symbol ?? shortAddress(d.mint, 4, 4), independent: d.independent,
-          wallets: d.wallets.map(nameOf), marketCapUsd: saved.marketCapUsd, warnings: risks.get(d.mint)?.warnings ?? [],
+          wallets: d.wallets.map(nameOf), marketCapUsd: saved.marketCapUsd, lang: settings.lang,
+          warnings: (risks.get(d.mint)?.warnings ?? []).map((w: string) => warningText(translator(settings.lang), w)),
         }));
         if (sent.ok) {
           await repo.markNotified(saved.id, new Date().toISOString());
@@ -105,6 +109,9 @@ export async function processSignals(): Promise<{ recorded: number; sent: number
   }
   return result;
 }
+
+const moveText = (t: T, symbol: string, from: string, to: string, mint: string) =>
+  [`🟠 ${t("TOKEN MOVED")}: ${symbol}`, t("{from} sent it to {to}", { from, to }), t("Not a sale yet; it may be sold from the new wallet."), mint].join("\n");
 
 /** A followed wallet sent a token elsewhere: store it, and say so when alerts are on. */
 export async function recordMoves(moves: readonly TokenMove[]): Promise<void> {
@@ -123,7 +130,7 @@ export async function recordMoves(moves: readonly TokenMove[]): Promise<void> {
       const names = await getTokenNames([m.mint]);
       const nameOf = await walletNames([m.from, m.to]);
       const symbol = (names.get(m.mint)?.symbol ?? shortAddress(m.mint, 4, 4)).replace(/[\p{Cc}\p{Cf}]/gu, " ").slice(0, 40);
-      if ((await sendTelegram(`🟠 TOKEN MOVED: ${symbol}\n${nameOf(m.from).replace(/[\p{Cc}\p{Cf}]/gu, " ")} sent it to ${m.to}\nNot a sale yet; it may be sold from the new wallet.\n${m.mint}`)).ok) sent++;
+      if ((await sendTelegram(moveText(translator(settings.lang), symbol, nameOf(m.from).replace(/[\p{Cc}\p{Cf}]/gu, " "), m.to, m.mint))).ok) sent++;
     }
   } catch (e) {
     logger.warn("token moves not recorded", { error: e instanceof Error ? e.message : String(e) });
