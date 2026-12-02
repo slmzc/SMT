@@ -1,5 +1,12 @@
 # SMR_PROGRESS.md — SMR 2.0 checkpoint (resume file)
 
+## Status after v0.7.5 (SMR-M11 completed + CI fixes, 2026-12-02)
+- M11 is now **done**: `entity_labels` + append-only `entity_label_history` (migration **0023**), rank-based resolution (built-in > registry > manual > import > external, then confidence, then date), conflicts/contested display, CSV/JSON import with preview, export, retract/restore with audit note, optional external-source adapter interface. See CHANGELOG 0.7.5 and `docs/labels.md`. Next free migration: 0024.
+- Labels only affect discovery when they are confident (>= 0.6) infrastructure labels for addresses the registry does not know; everything else is display-only. No vendor adapter is shipped.
+- CI fixes in the same release: backtest test cast (TS2352) and `.gitleaks.toml` allowlist for 8 false positives.
+- Verification limits: no network. 34 new shared tests pass through a local vitest shim; shared module and its tests pass strict `tsc`. NOT run: the 0023 SQL tests, web package typecheck/lint/tests, `next build`. **Run `npm ci && npm run ci` first**, then apply migration 0023.
+- Remaining partial: M9, M10, M14, M15, M17, M18. Next suggested: M10 (cluster versioning, dismiss/confirm) or M9 (true winner-token backtracking).
+
 ## Status after v0.7.4 (SMR-M5 completed, 2026-12-02)
 - M5 is now **done**: resumable extraction (saved Helius `before` cursor in `token_extraction_progress`, per-run and total page limits, rate-limit/error handling, parked after repeated no-progress runs), cross-run re-ranking with top-N/window re-applied to the combined set, and a calculated per-buy price (`token_early_buyers.price_per_token`). See CHANGELOG 0.7.4 and `docs/discovery.md` (Resumable extraction). Apply migration **0022**. Next free migration: 0023.
 - New env: `SMR_EXTRACTION_MAX_PAGES_PER_RUN`, `SMR_EXTRACTION_MAX_PAGES_TOTAL` (default 30), `SMR_EXTRACTION_MAX_FAILURES` (default 3).

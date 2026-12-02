@@ -619,3 +619,35 @@ describe("0022 early-buyer price and extraction progress", () => {
     expect(r.rows[0]!.n).toBe(0);
   });
 });
+
+describe("0023 entity labels", () => {
+  const ADDR = "LabelProbeAddress1111111111111111111111111111";
+  const base = "insert into entity_labels (chain,address,category,label,source_class,source,source_id,confidence) values";
+
+  it("stores a label with provenance and rejects invalid rows", async () => {
+    await db.query(`${base} ('solana',$1,'exchange','Acme','import','file-1','',0.9)`, [ADDR]);
+    const r = await db.query<{ status: string; aliases: string[]; confidence: string }>("select status, aliases, confidence from entity_labels where address=$1", [ADDR]);
+    expect(r.rows[0]!.status).toBe("active");
+    expect(r.rows[0]!.aliases).toEqual([]);
+    expect(Number(r.rows[0]!.confidence)).toBe(0.9);
+    await expect(db.query(`${base} ('solana',$1,'wizard','Acme','import','file-2','',0.9)`, [ADDR])).rejects.toThrow(); // category
+    await expect(db.query(`${base} ('solana',$1,'exchange','Acme','import','file-2','',1.5)`, [ADDR])).rejects.toThrow(); // confidence
+    await expect(db.query(`${base} ('solana',$1,'exchange','  ','import','file-2','',0.5)`, [ADDR])).rejects.toThrow(); // blank label
+    await expect(db.query(`${base} ('solana',$1,'exchange','Acme','builtin','file-2','',0.5)`, [ADDR])).rejects.toThrow(); // source class
+    await expect(db.query(`${base} ('base','0xABCDEF0123456789abcdef0123456789ABCDEF01','exchange','Acme','import','file-2','',0.5)`)).rejects.toThrow(); // EVM lower-case
+  });
+
+  it("keeps one row per (chain, address, source, source id) but lets different sources disagree", async () => {
+    await expect(db.query(`${base} ('solana',$1,'exchange','Acme again','import','file-1','',0.7)`, [ADDR])).rejects.toThrow(); // same key
+    await db.query(`${base} ('solana',$1,'individual','Someone','external','prov-x','r1',0.4)`, [ADDR]); // another source: allowed
+    const r = await db.query<{ n: number }>("select count(*)::int n from entity_labels where address=$1", [ADDR]);
+    expect(r.rows[0]!.n).toBe(2);
+  });
+
+  it("history is append-only, and a retraction needs an audit note", async () => {
+    await db.query("insert into entity_label_history (chain,address,source,source_id,action,actor,note) values ('solana',$1,'file-1','','created','user',null)", [ADDR]);
+    await expect(db.query("insert into entity_label_history (chain,address,source,source_id,action,actor,note) values ('solana',$1,'file-1','','retracted','user','short')", [ADDR])).rejects.toThrow();
+    await db.query("insert into entity_label_history (chain,address,source,source_id,action,actor,note) values ('solana',$1,'file-1','','retracted','user','source withdrew the label')", [ADDR]);
+    await expect(db.query("update entity_label_history set note='edited' where address=$1", [ADDR])).rejects.toThrow(/append-only/);
+  });
+});

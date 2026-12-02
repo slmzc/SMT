@@ -1,12 +1,18 @@
 # Changelog
 
-## [0.7.4-ci] - 2026-12-02 (no version bump, lockfile untouched)
+## [0.7.5] - 2026-12-02
 
-### CI fixes (typecheck + secret-scan)
+### SMR-M11 completed: entity labels with provenance, CSV/JSON import, conflicts, export (+ CI fixes)
 
-- **typecheck:** `packages/shared/tests/backtest.test.ts` cast a `readonly` array to a mutable `{ pnl: number }[]` (TS2352 at three places). The casts are removed; `sum` already accepts `readonly` arrays and the scorer's parameter is already typed with `pnl`.
-- **secret-scan:** gitleaks `generic-api-key` flagged 8 false positives (dummy keys in `apps/web/tests/*.test.ts` and `{ key: "...", label: ... }` field definitions in `apps/web/src/lib/token-settings-form.ts`). No real secret was involved. Added `.gitleaks.toml` (extends the default rules) that allowlists only those test files and that one form-definition file. Real source files are still scanned.
-- NOT run here (no network, no `node_modules`): the actual `npm run typecheck` / CI. Re-run the workflow after pushing.
+- **Label tables (migration 0023):** `entity_labels` (one row per chain + address + source + source id: category, label, aliases, entity name, source class, confidence, observed date, evidence, licence note, status) and append-only `entity_label_history` (before/after JSON, actor, note; DB trigger blocks edits; a retraction/restore needs a note of at least 10 characters). `known_entities` is unchanged. Next free migration: 0024.
+- **A label is a claim, not a fact.** Nothing is overwritten by a weaker source: every source keeps its own row and the effective label is resolved at read time by source rank (built-in > registry > manual > import > external), then confidence, then date. Conflicts (different category, or no shared name/alias/entity) are shown with both sides. Same-rank confident labels with different infrastructure categories are *contested*: no label is applied until a person retracts one.
+- **What a label can affect:** only confident (>= 0.6) infrastructure labels (exchange, bridge, router, lp, treasury, faucet, service) for addresses the registry does not know are added to the known-entity index (which suppresses addresses from discovery and clusters). Individuals, funds, market makers, teams and other are display-only. `listKnownEntities` (memory and Supabase) merges them; a missing table or any label error falls back to the registry, so SMIA keeps working without migration 0023.
+- **Import (CSV or JSON, preview first):** address validated with the chain (no chain guessing), category/confidence/date/length checks, control characters rejected, duplicates in the file rejected with row numbers, max 2000 rows / 1 MB (refused, never cut), a retracted label is never re-activated by an import, an import cannot raise its own source class. CSV export guards spreadsheet formulas; the import removes the guard so exports round-trip.
+- **Optional external sources:** `ExternalLabelSource` + `refreshExternalLabels` (isolated per adapter, no adapter = skipped, never an error). No vendor adapter ships (access, terms and licences differ per source; nothing assumes bulk access) and there is no refresh button until an adapter is configured.
+- **UI/API:** `/relationships/labels` (import with preview, conflicts, all labels with source/date/confidence/evidence/licence, retract/restore with audit note, entity-linked addresses, recent changes) and `/api/labels/export?format=csv|json[&all=1]`. Linked from the Relationship Explorer.
+- **CI fixes:** `packages/shared/tests/backtest.test.ts` no longer casts a `readonly` array to a mutable type (TS2352, three places). `.gitleaks.toml` (extends the default rules) allowlists only test fixtures and `token-settings-form.ts` that `generic-api-key` flagged as false positives (8 findings, no real secret).
+- Tests: `entity-labels.test.ts` (29) and `entity-labels-repository.test.ts` (5) pass through a local vitest shim and strict `tsc` is clean for the shared module and both test files; SQL tests for 0023 were added but NOT run here (no PGlite), and the web code (page, actions, forms, Supabase adapter, export route), lint, `next build` were NOT type-checked or run (no network, no `node_modules`). Run `npm ci && npm run ci` and apply migration **0023**.
+- Limits: label writes are two requests (history first, then labels), not one transaction; a re-run after a failure repeats history entries. The import sets the source name from the form (a `source` column in a file is ignored). Everything touching Supabase is unverified against a live project.
 
 ## [0.7.4] - 2026-12-02
 

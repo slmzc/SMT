@@ -7,6 +7,10 @@ import {
   WalletNotFoundError,
   normalizeAddress,
   BUILTIN_ENTITIES,
+  mergeLabelEntities,
+  type EntityLabelRecord,
+  type EntityLabelRepository,
+  type LabelHistoryEntry,
   CAVEATS,
   edgeKey,
   finalizeEdge,
@@ -33,6 +37,7 @@ import {
   type WalletStatus,
   type StoredDiscoveryEvent,
 } from "@smia/shared";
+import { fetchLabelHistory, fetchLabels, writeLabelChanges } from "./supabase-entity-labels";
 
 type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -103,7 +108,7 @@ function toRecord(r: Row): WalletRecord {
  * packages/shared/tests/sql-migrations.test.ts; this adapter layer itself has not been run
  * against a live Supabase project yet (no credentials in the build environment).
  */
-export class SupabaseWalletRepository implements WalletRepository {
+export class SupabaseWalletRepository implements WalletRepository, EntityLabelRepository {
   private db: SupabaseClient;
 
   constructor(url: string, serviceKey: string) {
@@ -485,7 +490,27 @@ export class SupabaseWalletRepository implements WalletRepository {
     const m = new Map<string, KnownEntity>();
     for (const e of BUILTIN_ENTITIES) if (e.chain === chain) m.set(e.address, e);
     for (const r of data as Row[]) m.set(r.address, { chain: r.chain, address: r.address, kind: r.kind, label: r.label, source: r.source });
-    return [...m.values()].sort((a, b) => a.kind.localeCompare(b.kind) || a.label.localeCompare(b.label));
+    // M11: confident infrastructure labels for addresses the registry does not know. A missing table (migration 0023 not applied)
+    // or any label error must never break discovery, so it falls back to the registry alone.
+    let merged = [...m.values()];
+    try {
+      merged = mergeLabelEntities(merged, await fetchLabels(this.db, { chain }));
+    } catch {
+      /* labels are optional */
+    }
+    return merged.sort((a, b) => a.kind.localeCompare(b.kind) || a.label.localeCompare(b.label));
+  }
+
+  listEntityLabels(opts: { chain?: Chain; address?: string; includeRetracted?: boolean; limit?: number } = {}): Promise<EntityLabelRecord[]> {
+    return fetchLabels(this.db, opts);
+  }
+
+  applyLabelChanges(changes: { records: readonly EntityLabelRecord[]; history: readonly LabelHistoryEntry[] }): Promise<void> {
+    return writeLabelChanges(this.db, changes);
+  }
+
+  listLabelHistory(opts: { chain?: Chain; address?: string; limit?: number } = {}): Promise<LabelHistoryEntry[]> {
+    return fetchLabelHistory(this.db, opts);
   }
 
   async upsertKnownEntity(entity: KnownEntity, actor = "user"): Promise<void> {

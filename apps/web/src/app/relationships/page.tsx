@@ -87,6 +87,7 @@ export default async function RelationshipsPage({ searchParams }: { searchParams
           <p className="mb-3 mt-0.5 text-xs text-muted">
             Labelled infrastructure is never expanded by the tracer and can never form a relationship on its own. Built-in entries are public protocol programs only;
             add exchange, bridge, treasury and faucet addresses you have verified. Changes are audited.
+            For labels from files or other sources, with provenance and conflict handling, use <Link href="/relationships/labels" className="underline">Entity labels</Link>.
           </p>
           <form action={addKnownEntityAction} className="mb-3 grid gap-2 sm:grid-cols-[1fr_auto_auto]">
             <div className="sm:col-span-3 grid gap-2 sm:grid-cols-[2fr_1fr_1fr_auto]">

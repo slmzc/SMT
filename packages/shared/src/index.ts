@@ -59,3 +59,4 @@ export * from "./memory-extraction-progress";
 export * from "./early-buyer-extraction";
 export * from "./wallet-lifecycle";
 export * from "./backtest";
+export * from "./entity-labels";

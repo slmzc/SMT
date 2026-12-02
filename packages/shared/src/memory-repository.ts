@@ -1,5 +1,6 @@
 import { normalizeAddress } from "./address";
 import type { Trade } from "./analytics";
+import { mergeLabelEntities, type EntityLabelRecord, type EntityLabelRepository, type LabelHistoryEntry, labelKey } from "./entity-labels";
 import { BUILTIN_ENTITIES } from "./known-entities";
 import { edgeKey, finalizeEdge, type KnownEntity, type RelationshipEdge, type RelationshipQuery, type TraceRunRecord, type WalletLookup } from "./relationships";
 import {
@@ -61,12 +62,14 @@ let counter = 0;
 const uid = (p: string) => `${p}_${Date.now().toString(36)}${(counter++).toString(36)}${Math.random().toString(36).slice(2, 7)}`;
 
 /** In-memory implementation: used for demo mode and unit tests. Mirrors the SQL semantics. */
-export class MemoryWalletRepository implements WalletRepository {
+export class MemoryWalletRepository implements WalletRepository, EntityLabelRepository {
   private rows = new Map<string, Row>();
   private index = new Map<string, string>(); // `${chain}:${address}` -> id
   readonly audit: AuditEntry[] = [];
   private edges = new Map<string, RelationshipEdge>();
   private entities = new Map<string, KnownEntity>();
+  private labels = new Map<string, EntityLabelRecord>();
+  private labelHistory: LabelHistoryEntry[] = [];
   private traceRuns: TraceRunRecord[] = [];
   private usage = new Map<string, number>();
 
@@ -368,7 +371,36 @@ export class MemoryWalletRepository implements WalletRepository {
     const m = new Map<string, KnownEntity>();
     for (const e of BUILTIN_ENTITIES) if (e.chain === chain) m.set(e.address, e);
     for (const e of this.entities.values()) if (e.chain === chain) m.set(e.address, e);
-    return [...m.values()].sort((a, b) => a.kind.localeCompare(b.kind) || a.label.localeCompare(b.label));
+    // M11: confident infrastructure labels for addresses the registry does not know (builtin/registry entries always win).
+    const withLabels = mergeLabelEntities([...m.values()], [...this.labels.values()].filter((l) => l.chain === chain));
+    return withLabels.sort((a, b) => a.kind.localeCompare(b.kind) || a.label.localeCompare(b.label));
+  }
+
+  async listEntityLabels(opts: { chain?: Chain; address?: string; includeRetracted?: boolean; limit?: number } = {}): Promise<EntityLabelRecord[]> {
+    return [...this.labels.values()]
+      .filter((l) => (!opts.chain || l.chain === opts.chain) && (!opts.address || l.address === opts.address) && (opts.includeRetracted || l.status === "active"))
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || labelKey(a).localeCompare(labelKey(b)))
+      .slice(0, Math.min(Math.max(opts.limit ?? 5000, 1), 20000))
+      .map((l) => structuredClone(l));
+  }
+
+  async applyLabelChanges(changes: { records: readonly EntityLabelRecord[]; history: readonly LabelHistoryEntry[] }): Promise<void> {
+    // History first, then state (same order as the SQL adapter).
+    for (const h of changes.history) this.labelHistory.push(structuredClone(h));
+    for (const r of changes.records) this.labels.set(labelKey(r), structuredClone(r));
+    if (changes.history.length > 0) {
+      const actor = changes.history[0]!.actor;
+      this.audit.push({ at: this.iso(), actor, action: "entity_label.change", walletId: "", detail: { changes: changes.history.length } });
+    }
+  }
+
+  async listLabelHistory(opts: { chain?: Chain; address?: string; limit?: number } = {}): Promise<LabelHistoryEntry[]> {
+    return this.labelHistory
+      .filter((h) => (!opts.chain || h.chain === opts.chain) && (!opts.address || h.address === opts.address))
+      .slice()
+      .reverse()
+      .slice(0, Math.min(Math.max(opts.limit ?? 100, 1), 1000))
+      .map((h) => structuredClone(h));
   }
 
   async upsertKnownEntity(entity: KnownEntity, actor = "user") {
