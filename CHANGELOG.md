@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.7.25] - 2026-12-02
+
+### Added
+- Ethereum, Base and BNB Smart Chain wallets: add them and refresh trade history through Alchemy (one server-only key per chain).
+- Native-coin (ETH / BNB) results, kept apart from SOL and USD; explorer links per chain.
+- Migration `0031_evm_trades.sql`.
+
+### Limitations
+- Written from provider documentation, not tested against the live Alchemy service. See `docs/evm-chains.md`.
+
 ## [0.7.24] - 2026-12-02
 ### Added
 - Profile page: identity header with follow / watch / refresh / explorer buttons, section menu, win-loss bar, realized result over time, cost per holding, money sources and funded wallets, exchange clue, created tokens, recent trades, tags, notes and how it was found.

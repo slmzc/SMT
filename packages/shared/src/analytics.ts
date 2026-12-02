@@ -15,10 +15,11 @@ export const SOL_MINT = "So11111111111111111111111111111111111111112";
 export const USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
 export const USDT_MINT = "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB";
 
-export type QuoteKind = "SOL" | "USD" | "OTHER";
+/** NATIVE = the coin of an EVM wallet's own chain (ETH or BNB); never summed with SOL. */
+export type QuoteKind = "SOL" | "USD" | "NATIVE" | "OTHER";
 export type PricedKind = Exclude<QuoteKind, "OTHER">;
 
-export function quoteKindOf(mint: string): QuoteKind {
+export function quoteKindOf(mint: string): Exclude<QuoteKind, "NATIVE"> {
   if (mint === SOL_MINT) return "SOL";
   if (mint === USDC_MINT || mint === USDT_MINT) return "USD";
   return "OTHER";
@@ -116,12 +117,12 @@ export function computePortfolio(
         pos: {
           tokenMint: t.tokenMint, status: "open", netQuantity: 0, buys: 0, sells: 0, unpricedTrades: 0,
           firstTradeAt: t.blockTime, lastTradeAt: t.blockTime,
-          openCostBasis: { SOL: 0, USD: 0 }, realized: { SOL: emptyKind(), USD: emptyKind() },
+          openCostBasis: { SOL: 0, USD: 0, NATIVE: 0 }, realized: { SOL: emptyKind(), USD: emptyKind(), NATIVE: emptyKind() },
           unmatchedSellQuantity: 0, balanceInferredFromOutsideHistory: false,
         },
-        lots: { SOL: [], USD: [] },
-        results: { SOL: 0, USD: 0 },
-        hasResult: { SOL: false, USD: false },
+        lots: { SOL: [], USD: [], NATIVE: [] },
+        results: { SOL: 0, USD: 0, NATIVE: 0 },
+        hasResult: { SOL: false, USD: false, NATIVE: false },
       };
       accs.set(t.tokenMint, a);
     }
@@ -187,6 +188,7 @@ export function computePortfolio(
   const realized = {
     SOL: { pnl: 0, costMatched: 0, proceedsMatched: 0, roiPct: null as number | null, results: 0, wins: 0 },
     USD: { pnl: 0, costMatched: 0, proceedsMatched: 0, roiPct: null as number | null, results: 0, wins: 0 },
+    NATIVE: { pnl: 0, costMatched: 0, proceedsMatched: 0, roiPct: null as number | null, results: 0, wins: 0 },
   };
   for (const a of accs.values()) {
     const p = a.pos;
@@ -196,7 +198,7 @@ export function computePortfolio(
     }
     if (p.unmatchedSellQuantity > 0) tokensWithUnmatched++;
     p.status = p.netQuantity > EPS ? "open" : "closed";
-    for (const k of ["SOL", "USD"] as const) {
+    for (const k of ["SOL", "USD", "NATIVE"] as const) {
       p.openCostBasis[k] = p.status === "open" ? a.lots[k].reduce((s, l) => s + l.qty * l.unitCost, 0) : 0;
       realized[k].pnl += p.realized[k].pnl;
       realized[k].costMatched += p.realized[k].cost;
@@ -208,13 +210,13 @@ export function computePortfolio(
     }
     positions.push(p);
   }
-  for (const k of ["SOL", "USD"] as const) {
+  for (const k of ["SOL", "USD", "NATIVE"] as const) {
     realized[k].roiPct = realized[k].costMatched > 0 ? (realized[k].pnl / realized[k].costMatched) * 100 : null;
   }
   positions.sort((a, b) => b.lastTradeAt.localeCompare(a.lastTradeAt) || a.tokenMint.localeCompare(b.tokenMint));
 
-  const results = realized.SOL.results + realized.USD.results;
-  const wins = realized.SOL.wins + realized.USD.wins;
+  const results = realized.SOL.results + realized.USD.results + realized.NATIVE.results;
+  const wins = realized.SOL.wins + realized.USD.wins + realized.NATIVE.wins;
   const sufficient = results >= minSample;
   const totalOpenSol = positions.reduce((s, p) => s + p.openCostBasis.SOL, 0);
   const topOpen = positions.reduce((m, p) => Math.max(m, p.openCostBasis.SOL), 0);

@@ -6,6 +6,7 @@ export * from "./memory-repository";
 export * from "./synthetic";
 export * from "./analytics";
 export * from "./helius-normalize";
+export * from "./evm";
 export * from "./providers";
 export * from "./provider-runtime";
 export * from "./history-service";

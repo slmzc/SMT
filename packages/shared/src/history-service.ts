@@ -40,7 +40,7 @@ export async function refreshWalletHistory(
   opts: { maxPages: number; now?: () => Date },
 ): Promise<RefreshSummary> {
   const now = opts.now ?? (() => new Date());
-  if (wallet.chain !== "solana") throw new RefreshRefusedError(`Trade history is only supported for Solana in this version (wallet is on ${wallet.chain}).`, "unsupported_chain");
+  if (!(provider.chains ?? ["solana"]).includes(wallet.chain)) throw new RefreshRefusedError(`Trade history is not supported by this provider for this wallet (wallet is on ${wallet.chain}).`, "unsupported_chain");
   const last = wallet.metricsSnapshots.find((s) => s.source === provider.id);
   if (last && now().getTime() - Date.parse(last.capturedAt) < REFRESH_COOLDOWN_MS) {
     throw new RefreshRefusedError("This wallet was refreshed less than a minute ago. Wait a moment before refreshing again.", "cooldown");
@@ -48,7 +48,7 @@ export async function refreshWalletHistory(
   const maxPages = Math.min(Math.max(1, Math.floor(opts.maxPages)), 20);
 
   const raw = await provider.fetchSwapHistory(wallet.address, { maxPages });
-  const norm = normalizeHeliusBatch(raw.transactions, wallet.address);
+  const norm = provider.normalize ? provider.normalize(raw.transactions, wallet.address) : normalizeHeliusBatch(raw.transactions, wallet.address);
   const { inserted } = await repo.upsertTrades(wallet.id, norm.trades);
   const all = await repo.listTrades(wallet.id, MAX_STORED_TRADES);
   const { metrics } = computePortfolio(all);

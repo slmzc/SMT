@@ -1,3 +1,5 @@
+import type { NormalizeSummary } from "./helius-normalize";
+
 /** Provider abstraction: UI and services depend on this, never on a specific vendor. */
 export interface RawHistoryPage {
   transactions: unknown[];
@@ -15,6 +17,10 @@ export interface RawHistoryPage {
 
 export interface TradeHistoryProvider {
   readonly id: string;
+  /** Chains this provider can read. Absent = Solana only. */
+  readonly chains?: readonly string[];
+  /** Turns the provider's raw rows into trades. Absent = Helius enhanced transactions. */
+  normalize?(transactions: readonly unknown[], address: string): NormalizeSummary;
   fetchSwapHistory(address: string, opts: { maxPages: number }): Promise<RawHistoryPage>;
 }
 

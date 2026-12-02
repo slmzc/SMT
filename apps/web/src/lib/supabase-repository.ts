@@ -22,6 +22,7 @@ import {
   type TraceRunRecord,
   type WalletLookup,
   type Trade,
+  EVM_SOURCE,
   type DiscoveryEvent,
   type IngestInput,
   type IngestResult,
@@ -359,6 +360,7 @@ export class SupabaseWalletRepository implements WalletRepository, EntityLabelRe
         quote_mint: t.quoteMint,
         quote_amount: t.quoteAmount,
         quote_kind: t.quoteKind,
+        provider: t.source === EVM_SOURCE ? "alchemy" : "helius",
       }));
       const { data, error } = await this.db
         .from("wallet_trades")

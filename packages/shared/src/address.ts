@@ -55,6 +55,10 @@ const EXPLORERS: Record<Chain, (a: string) => string> = {
   bnb: (a) => `https://bscscan.com/address/${a}`,
 };
 
+export function explorerTxUrl(chain: Chain, signature: string): string {
+  return chain === "solana" ? `https://solscan.io/tx/${signature}` : `${EXPLORERS[chain]("x").replace(/\/(address|account)\/x$/, "")}/tx/${signature}`;
+}
+
 export function explorerUrl(chain: Chain, address: string): string {
   return EXPLORERS[chain](address);
 }

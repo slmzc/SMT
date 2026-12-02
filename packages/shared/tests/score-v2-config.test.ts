@@ -5,7 +5,7 @@ import type { PortfolioMetrics } from "../src/analytics";
 const metrics = (results: number, wins = Math.floor(results * 0.7)): PortfolioMetrics => ({
   trades: { total: results * 2, buys: results, sells: results, priced: results * 2, unpriced: 0, tokens: results },
   activity: { firstTradeAt: "2026-01-01T00:00:00Z", lastTradeAt: "2026-02-01T00:00:00Z", activeDays: 20, spanDays: 31 },
-  realized: { SOL: { pnl: 20, costMatched: 40, proceedsMatched: 60, roiPct: 50, results, wins }, USD: { pnl: 0, costMatched: 0, proceedsMatched: 0, roiPct: null, results: 0, wins: 0 } },
+  realized: { SOL: { pnl: 20, costMatched: 40, proceedsMatched: 60, roiPct: 50, results, wins }, USD: { pnl: 0, costMatched: 0, proceedsMatched: 0, roiPct: null, results: 0, wins: 0 }, NATIVE: { pnl: 0, costMatched: 0, proceedsMatched: 0, roiPct: null, results: 0, wins: 0 } },
   winRate: { value: wins / Math.max(1, results), wins, results, reason: null },
   avgHoldingHours: 10,
   realizedDrawdownSol: 2,
@@ -68,7 +68,7 @@ describe("SMR-M7 single-win guard", () => {
 });
 
 describe("SMR-M7 helpers", () => {
-  const pos = (pnl: number) => ({ realized: { SOL: { pnl, cost: 1, proceeds: 1 + pnl }, USD: { pnl: 0, cost: 0, proceeds: 0 } } });
+  const pos = (pnl: number) => ({ realized: { SOL: { pnl, cost: 1, proceeds: 1 + pnl }, USD: { pnl: 0, cost: 0, proceeds: 0 }, NATIVE: { pnl: 0, cost: 0, proceeds: 0 } } });
   it("largestWinShareOf measures concentration of positive realized profit only", () => {
     expect(largestWinShareOf([pos(90), pos(5), pos(5), pos(-40)])).toBeCloseTo(0.9, 6);
     expect(largestWinShareOf([pos(10), pos(10)])).toBeCloseTo(0.5, 6);

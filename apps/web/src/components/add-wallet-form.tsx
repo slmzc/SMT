@@ -13,6 +13,9 @@ export function AddWalletForm() {
         <label className="label" htmlFor="add-chain"><T s={"Chain"} /></label>
         <select id="add-chain" name="chain" className="input" defaultValue="solana">
           <option value="solana">solana</option>
+          <option value="ethereum">ethereum</option>
+          <option value="base">base</option>
+          <option value="bnb">bnb</option>
         </select>
       </div>
       <div>

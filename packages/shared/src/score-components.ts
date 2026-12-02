@@ -189,7 +189,7 @@ export function scoreRealizedExits(input: ScoreInput, config: ScoringConfig = DE
   const { metrics, positions } = input;
   const minSample = metrics.sample.minSample;
   const entered = positions.filter((p) => p.buys > 0);
-  const exited = entered.filter((p) => p.realized.SOL.cost > 0 || p.realized.USD.cost > 0);
+  const exited = entered.filter((p) => p.realized.SOL.cost > 0 || p.realized.USD.cost > 0 || p.realized.NATIVE.cost > 0);
   r.evidence.push(
     { label: "Tokens bought", value: entered.length, basis: "calculated" },
     { label: "Tokens with a realized exit", value: exited.length, basis: "calculated" },
@@ -199,7 +199,7 @@ export function scoreRealizedExits(input: ScoreInput, config: ScoringConfig = DE
     return withheld(r, "insufficient", `Only ${entered.length} token(s) bought in the fetched history; at least ${minSample} are needed.`);
   }
   const exitRate = exited.length / entered.length;
-  const positiveRealized = metrics.realized.SOL.pnl > 0 || metrics.realized.USD.pnl > 0;
+  const positiveRealized = metrics.realized.SOL.pnl > 0 || metrics.realized.USD.pnl > 0 || metrics.realized.NATIVE.pnl > 0;
   r.evidence.push(
     { label: "Exit rate", value: round4(exitRate), basis: "calculated" },
     { label: "Realized PnL positive in a priced currency", value: positiveRealized ? "yes" : "no", basis: "estimated" },

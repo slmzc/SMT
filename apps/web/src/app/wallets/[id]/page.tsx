@@ -11,14 +11,15 @@ import { loadDevs } from "@/lib/dev-intel";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { buildEntityIndex, explorerUrl, matchThroughExchange, shortAddress, utcDay, LIFECYCLE_LABELS, type LifecycleHistoryEntry, type LifecycleState, type WalletLifecycleRecord } from "@smia/shared";
+import {
+  isEvmChain, buildEntityIndex, explorerUrl, matchThroughExchange, shortAddress, utcDay, LIFECYCLE_LABELS, type LifecycleHistoryEntry, type LifecycleState, type WalletLifecycleRecord } from "@smia/shared";
 import { computeWalletUnrealizedPnl } from "@/lib/wallet-unrealized";
 import { computeWalletScoreV2 } from "@/lib/wallet-score-v2";
 import { getDiscoveryRepository, getRepository, getWalletLifecycleRepository } from "@/lib/repository";
 import { getRuntimeConfig } from "@/lib/runtime-settings";
 import { LifecycleOverrideForm } from "@/components/lifecycle-override-form";
 import { toCandidateSummary, toProvenanceView, toStatusHistory } from "@/lib/provenance-view";
-import { getTokenNames } from "@/lib/token-names";
+import { getEvmTokenNames, getTokenNames } from "@/lib/token-names";
 import { WalletSummary } from "@/components/wallet-summary";
 import { TradingPanel } from "@/components/trading-panel";
 import { RelationshipPanel } from "@/components/relationship-panel";
@@ -65,6 +66,7 @@ export default async function WalletProfilePage({ params }: { params: Promise<{ 
   const cfg = await getRuntimeConfig();
   const disabledReason =
     cfg.mode !== "live" ? "Demo mode: no live provider is connected, so history cannot be fetched."
+    : isEvmChain(w.chain) ? (cfg.alchemyKeys[w.chain] ? (w.status === "excluded" ? "Excluded wallets are not scanned. Change its status first." : null) : `Set the Alchemy key for ${w.chain} in the server environment to enable fetching.`)
     : !cfg.heliusKey ? "Set HELIUS_API_KEY in the server environment to enable fetching."
     : w.status === "excluded" ? "Excluded wallets are not scanned. Change its status first."
     : null;
@@ -86,7 +88,9 @@ export default async function WalletProfilePage({ params }: { params: Promise<{ 
     }
   })();
   // Most recent first: these are the tokens the page shows.
-  const tokens = await getTokenNames([...trades.slice(0, 200).flatMap((t) => [t.tokenMint, t.quoteMint]), ...edges.flatMap((e) => e.evidence.map((x) => x.asset))]);
+  const tokens = isEvmChain(w.chain)
+    ? await getEvmTokenNames(w.chain, trades.slice(0, 200).flatMap((t) => [t.tokenMint, t.quoteMint]))
+    : await getTokenNames([...trades.slice(0, 200).flatMap((t) => [t.tokenMint, t.quoteMint]), ...edges.flatMap((e) => e.evidence.map((x) => x.asset))]);
   const created = (await loadDevs()).byAddress.get(w.address) ?? [];
   const createdNames = await getTokenNames(created.map((d) => d.mint));
   const ops = w.chain === "solana" ? await loadOperators([w.address, ...edges.filter((e) => e.directed && e.from === w.address).map((e) => e.to)]) : null;

@@ -81,7 +81,7 @@ export interface TokenSwapEvent {
   tokenAmount: number;
   quoteMint: string;
   quoteAmount: number;
-  quoteKind: QuoteKind;
+  quoteKind: Exclude<QuoteKind, "NATIVE">;
   blockTime: string;
   signature: string;
   source: string;

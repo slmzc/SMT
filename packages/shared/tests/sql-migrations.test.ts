@@ -864,3 +864,12 @@ describe("0030 signal tracking", () => {
     await db.query("insert into app_heartbeats (name, at) values ('monitor', now()) on conflict (name) do update set at = excluded.at");
   });
 });
+
+describe("0031 evm trades", () => {
+  it("accepts native-coin trades and still rejects unknown quote kinds", async () => {
+    const w = (await ingest("src-a", "evm1", "2026-12-01T00:00:00Z", "0x" + "ab".repeat(20), "base")).out_wallet_id;
+    const add = "insert into wallet_trades (wallet_id, signature, block_time, side, token_mint, token_amount, quote_mint, quote_amount, quote_kind, provider) values ($1,$2,now(),'buy','0xt',1,'native',1,$3,'alchemy')";
+    await db.query(add, [w, "s1", "NATIVE"]);
+    await expect(db.query(add, [w, "s2", "ETH"])).rejects.toThrow();
+  });
+});

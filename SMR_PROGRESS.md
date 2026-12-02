@@ -239,3 +239,7 @@ Done: instant address preview, direct add, team detection, wallet record grades,
 
 ## Checkpoint 2026-12-02 — v0.7.18
 - Done: sorting fix in the winner map list, map boxes and funded wallet list. No migration, no new environment variables.
+
+## Checkpoint v0.7.25 (2026-12-02)
+EVM phase 1: wallet trade history for Ethereum, Base, BNB (Alchemy). Migration 0031. Unverified live.
+Next: balances, token early buyers, money trail for EVM; Helius Parsed Events (credit saving) still open.

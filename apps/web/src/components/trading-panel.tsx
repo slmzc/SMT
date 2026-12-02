@@ -1,4 +1,4 @@
-import { computePortfolio, shortAddress, type TokenIdentity, type Trade, type WalletDetail } from "@smia/shared";
+import { NATIVE_SYMBOL, computePortfolio, explorerTxUrl, isEvmChain, shortAddress, type TokenIdentity, type Trade, type WalletDetail } from "@smia/shared";
 import { formatAmount, formatDateTime, formatHours, formatPct, formatSigned } from "@/lib/format";
 import { Badge, EmptyState, EvidenceBadge, Notice } from "./ui";
 import { RefreshHistoryForm } from "./refresh-history-form";
@@ -29,7 +29,10 @@ export function TradingPanel({
   wallet, trades, disabledReason, tokens,
 }: { wallet: WalletDetail; trades: Trade[]; disabledReason: string | null; tokens: ReadonlyMap<string, TokenIdentity> }) {
   const { positions, metrics: m } = computePortfolio(trades);
-  const snap = wallet.metricsSnapshots.find((s) => s.source === "helius");
+  const evm = isEvmChain(wallet.chain) ? wallet.chain : null;
+  const kind = evm ? "NATIVE" : "SOL";
+  const unit = evm ? NATIVE_SYMBOL[evm] : "SOL";
+  const snap = wallet.metricsSnapshots.find((s) => s.source === (evm ? "alchemy" : "helius"));
   const cov = (snap?.coverage ?? {}) as Cov;
   const synthetic = trades.length > 0 && trades.every((t) => t.signature.startsWith("synthetic-"));
   const partial = snap ? cov.historyComplete === false : false;
@@ -45,16 +48,14 @@ export function TradingPanel({
             {snap ? ` Last fetched ${formatDateTime(snap.capturedAt)}.` : ""}
           </p>
         </div>
-        {wallet.chain === "solana" ? <RefreshHistoryForm walletId={wallet.id} disabledReason={disabledReason} /> : null}
+        <RefreshHistoryForm walletId={wallet.id} disabledReason={disabledReason} />
       </div>
 
       {synthetic ? (
         <div className="mb-3"><Notice tone="bad" title={<T s={"These trades are SYNTHETIC demo data"} />}><T s={"Generated for evaluating the interface; they are not real transactions and have no explorer links."} /></Notice></div>
       ) : null}
 
-      {wallet.chain !== "solana" ? (
-        <EmptyState title={<T s={"Trade history is Solana-only for now"} />}><T s={"Other chains arrive in M12 with their own provider adapters."} /></EmptyState>
-      ) : trades.length === 0 ? (
+      {trades.length === 0 ? (
         <EmptyState title={<T s={"No trade history loaded"} />}><T s={"Use “Refresh trade history” to fetch this wallet's swaps. Until then no performance numbers are shown — nothing is estimated from nothing."} /></EmptyState>
       ) : (
         <div className="space-y-4">
@@ -75,8 +76,8 @@ export function TradingPanel({
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Card kind="observed" label="Trades" value={m.trades.total} sub={`${m.trades.buys} buys · ${m.trades.sells} sells · ${m.trades.unpriced} unpriced`} />
             <Card kind="observed" label="Tokens traded" value={m.trades.tokens} sub={`${m.activity.activeDays} active day(s)`} />
-            <Card kind="estimated" label="Realized PnL (SOL)" value={<span className={pnlClass(m.realized.SOL.pnl)}>{m.realized.SOL.results ? `${formatSigned(m.realized.SOL.pnl)} SOL` : "—"}</span>}
-              sub={m.realized.SOL.roiPct !== null ? `ROI ${formatSigned(m.realized.SOL.roiPct, 1)}% on ${formatAmount(m.realized.SOL.costMatched)} SOL matched cost` : "No matched sells"} />
+            <Card kind="estimated" label={`Realized PnL (${unit})`} value={<span className={pnlClass(m.realized[kind].pnl)}>{m.realized[kind].results ? `${formatSigned(m.realized[kind].pnl)} ${unit}` : "—"}</span>}
+              sub={m.realized[kind].roiPct !== null ? `ROI ${formatSigned(m.realized[kind].roiPct!, 1)}% on ${formatAmount(m.realized[kind].costMatched)} ${unit} matched cost` : "No matched sells"} />
             <Card kind="estimated" label="Win rate" value={m.winRate.value !== null ? formatPct(m.winRate.value) : "Not shown"}
               sub={m.winRate.value !== null ? `${m.winRate.wins} of ${m.winRate.results} realized results` : m.winRate.reason} />
             {realizedUsd ? (
@@ -84,8 +85,8 @@ export function TradingPanel({
                 sub={m.realized.USD.roiPct !== null ? `ROI ${formatSigned(m.realized.USD.roiPct, 1)}%` : undefined} />
             ) : null}
             <Card kind="estimated" label="Avg holding time" value={formatHours(m.avgHoldingHours)} sub="Weighted by matched quantity" />
-            <Card kind="estimated" label="Realized drawdown" value={m.realizedDrawdownSol !== null ? `${formatAmount(m.realizedDrawdownSol)} SOL` : "—"} sub="Peak-to-trough of realized PnL only" />
-            <Card kind="calculated" label="Top position share" value={m.topPositionShare !== null ? formatPct(m.topPositionShare) : "—"} sub="Of open SOL cost basis" />
+            {evm ? null : <Card kind="estimated" label="Realized drawdown" value={m.realizedDrawdownSol !== null ? `${formatAmount(m.realizedDrawdownSol)} SOL` : "—"} sub="Peak-to-trough of realized PnL only" />}
+            {evm ? null : <Card kind="calculated" label="Top position share" value={m.topPositionShare !== null ? formatPct(m.topPositionShare) : "—"} sub="Of open SOL cost basis" />}
           </div>
 
           <div>
@@ -95,7 +96,7 @@ export function TradingPanel({
               <table className="w-full min-w-[780px] text-sm">
                 <thead><tr className="border-b border-line">
                   <th className="th"><T s={"Token"} /></th><th className="th"><T s={"Status"} /></th><th className="th text-right"><T s={"Net qty"} /></th>
-                  <th className="th text-right"><T s={"Open cost (SOL)"} /></th><th className="th text-right"><T s={"Realized (SOL)"} /></th><th className="th text-right"><T s={"Buys / sells"} /></th><th className="th"><T s={"Last trade"} /></th>
+                  <th className="th text-right">{evm ? `Open cost (${unit})` : <T s={"Open cost (SOL)"} />}</th><th className="th text-right">{evm ? `Realized (${unit})` : <T s={"Realized (SOL)"} />}</th><th className="th text-right"><T s={"Buys / sells"} /></th><th className="th"><T s={"Last trade"} /></th>
                 </tr></thead>
                 <tbody className="divide-y divide-line">
                   {positions.slice(0, 50).map((p) => (
@@ -106,8 +107,8 @@ export function TradingPanel({
                         {p.balanceInferredFromOutsideHistory ? <span className="ml-1"><Badge tone="warn" title="Sold more than bought in the fetched history"><T s={"partial"} /></Badge></span> : null}
                       </td>
                       <td className="td text-right tabular-nums">{formatAmount(Math.max(0, p.netQuantity))}</td>
-                      <td className="td text-right tabular-nums">{p.status === "open" && p.openCostBasis.SOL > 0 ? formatAmount(p.openCostBasis.SOL) : "—"}</td>
-                      <td className={`td text-right tabular-nums ${pnlClass(p.realized.SOL.pnl)}`}>{p.realized.SOL.cost > 0 ? formatSigned(p.realized.SOL.pnl) : "—"}</td>
+                      <td className="td text-right tabular-nums">{p.status === "open" && p.openCostBasis[kind] > 0 ? formatAmount(p.openCostBasis[kind]) : "—"}</td>
+                      <td className={`td text-right tabular-nums ${pnlClass(p.realized[kind].pnl)}`}>{p.realized[kind].cost > 0 ? formatSigned(p.realized[kind].pnl) : "—"}</td>
                       <td className="td text-right tabular-nums">{p.buys} / {p.sells}</td>
                       <td className="td whitespace-nowrap text-muted">{formatDateTime(p.lastTradeAt)}</td>
                     </tr>
@@ -134,13 +135,13 @@ export function TradingPanel({
                       <td className="td"><TokenLabel mint={t.tokenMint} tokens={tokens} compact /></td>
                       <td className="td text-right tabular-nums">{formatAmount(t.tokenAmount)}</td>
                       <td className="td text-right tabular-nums">
-                        {formatAmount(t.quoteAmount)} {t.quoteKind === "OTHER" || t.quoteKind === "USD" ? <TokenLabel mint={t.quoteMint} tokens={tokens} compact /> : t.quoteKind}
+                        {formatAmount(t.quoteAmount)} {t.quoteKind !== "SOL" ? <TokenLabel mint={t.quoteMint} tokens={tokens} compact /> : t.quoteKind}
                         {t.quoteKind === "OTHER" ? <span className="ml-1"><Badge tone="warn" title="Token-for-token swap: no SOL/USD price"><T s={"unpriced"} /></Badge></span> : null}
                       </td>
                       <td className="td text-xs text-muted">{t.source}</td>
                       <td className="td font-mono text-xs">
                         {t.signature.startsWith("synthetic-") ? <span className="text-muted"><T s={"synthetic"} /></span> : (
-                          <a className="text-accent hover:underline" href={`https://solscan.io/tx/${t.signature}`} target="_blank" rel="noopener noreferrer">{shortAddress(t.signature, 4, 4)} ↗</a>
+                          <a className="text-accent hover:underline" href={explorerTxUrl(wallet.chain, t.signature)} target="_blank" rel="noopener noreferrer">{shortAddress(t.signature, 4, 4)} ↗</a>
                         )}
                       </td>
                     </tr>

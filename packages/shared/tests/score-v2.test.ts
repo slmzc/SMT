@@ -5,7 +5,7 @@ import type { PortfolioMetrics } from "../src/analytics";
 const metrics: PortfolioMetrics = {
   trades: { total: 20, buys: 12, sells: 8, priced: 20, unpriced: 0, tokens: 3 },
   activity: { firstTradeAt: "2026-01-01T00:00:00Z", lastTradeAt: "2026-01-02T00:00:00Z", activeDays: 2, spanDays: 1 },
-  realized: { SOL: { pnl: 5, costMatched: 10, proceedsMatched: 15, roiPct: 50, results: 5, wins: 4 }, USD: { pnl: 0, costMatched: 0, proceedsMatched: 0, roiPct: null, results: 0, wins: 0 } },
+  realized: { SOL: { pnl: 5, costMatched: 10, proceedsMatched: 15, roiPct: 50, results: 5, wins: 4 }, USD: { pnl: 0, costMatched: 0, proceedsMatched: 0, roiPct: null, results: 0, wins: 0 }, NATIVE: { pnl: 0, costMatched: 0, proceedsMatched: 0, roiPct: null, results: 0, wins: 0 } },
   winRate: { value: 0.8, wins: 4, results: 5, reason: null },
   avgHoldingHours: 12,
   realizedDrawdownSol: 10,

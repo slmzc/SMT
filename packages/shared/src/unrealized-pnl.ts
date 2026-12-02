@@ -14,7 +14,7 @@ export interface UnrealizedPosition {
   currentPriceUsd: number | null;
   unrealizedPnlUsd: number | null;
   roiPct: number | null;
-  pricing: "priced" | "missing_token_price" | "missing_sol_price";
+  pricing: "priced" | "missing_token_price" | "missing_sol_price" | "unsupported_cost_currency";
 }
 
 export interface UnrealizedPnlSummary {
@@ -40,6 +40,12 @@ export function computeUnrealizedPnl(positions: readonly Position[], prices: Unr
     if (p.status !== "open" || p.netQuantity <= 0) continue;
     const tokenPrice = prices.tokenUsd?.[p.tokenMint];
     const solPrice = prices.solUsd;
+    // Cost paid in ETH / BNB is not converted here; counting it as zero would show a false profit.
+    if (p.openCostBasis.NATIVE > 0) {
+      out.push({ tokenMint: p.tokenMint, netQuantity: p.netQuantity, costBasisUsd: null, currentPriceUsd: tokenPrice ?? null, unrealizedPnlUsd: null, roiPct: null, pricing: "unsupported_cost_currency" });
+      unpriced += 1;
+      continue;
+    }
     const usdCost = p.openCostBasis.USD;
     const solCost = p.openCostBasis.SOL;
     if (tokenPrice === undefined || tokenPrice === null) {

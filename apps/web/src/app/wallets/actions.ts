@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import {
+  isEvmChain,
   manualAddSchema,
   noteSchema,
   tagSchema,
@@ -26,6 +27,7 @@ import {
   overrideWalletLifecycle,
   clearLifecycleOverride,
 } from "@smia/shared";
+import { refreshEvmWallet } from "@/lib/evm-history";
 import { getConfig, getRepository, getWalletLifecycleRepository } from "@/lib/repository";
 import { getRuntimeConfig } from "@/lib/runtime-settings";
 import { HeliusProvider } from "@/lib/helius";
@@ -172,11 +174,16 @@ export async function refreshHistoryAction(_prev: ActionState | null, formData: 
   if (!id.success) return { ok: false, message: "Invalid wallet." };
   const cfg = await getRuntimeConfig();
   if (cfg.mode !== "live") return { ok: false, message: "Live trade history is unavailable in demo mode (no provider connected)." };
-  if (!cfg.heliusKey) return { ok: false, message: "HELIUS_API_KEY is not set on the server. Add it in your hosting environment variables and redeploy." };
   try {
     const repo = await getRepository();
     const wallet = await repo.getWallet(id.data);
     if (!wallet) return { ok: false, message: "Wallet not found." };
+    if (isEvmChain(wallet.chain)) {
+      const res = await refreshEvmWallet(repo, wallet, wallet.chain, cfg);
+      if (res.ok) refresh(id.data);
+      return res;
+    }
+    if (!cfg.heliusKey) return { ok: false, message: "HELIUS_API_KEY is not set on the server. Add it in your hosting environment variables and redeploy." };
     const day = utcDay(new Date());
     const used = await repo.getProviderUsage("helius", day);
     if (used >= cfg.dailyApiCap) return { ok: false, message: `Daily API budget reached (${used}/${cfg.dailyApiCap} calls today). It resets at 05:30 am; try again then or raise SMIA_DAILY_API_CAP.` };

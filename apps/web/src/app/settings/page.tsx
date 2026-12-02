@@ -52,6 +52,9 @@ export default async function SettingsPage({ searchParams }: { searchParams?: Pr
   const secrets: [string, boolean][] = [
     ["Database URL and service key", Boolean(cfg.supabaseUrl && cfg.supabaseKey)],
     ["HELIUS_API_KEY", Boolean(cfg.heliusKey)],
+    ["ALCHEMY_API_KEY_ETH (Ethereum)", Boolean(cfg.alchemyKeys.ethereum)],
+    ["ALCHEMY_API_KEY_BASE (Base)", Boolean(cfg.alchemyKeys.base)],
+    ["ALCHEMY_API_KEY_BNB (BNB Smart Chain)", Boolean(cfg.alchemyKeys.bnb)],
     ["SMIA_CRON_SECRET (scheduled endpoints)", Boolean(cfg.cronSecret)],
     ["SMIA_ACCESS_PASSWORD", cfg.hasAccessPassword],
     ["Telegram bot token and chat id (alerts)", telegramReady()],

@@ -11,6 +11,11 @@ const schema = z.object({
   SUPABASE_URL: z.string().url().optional(),
   SUPABASE_SERVICE_ROLE_KEY: z.string().min(20).optional(),
   HELIUS_API_KEY: z.string().min(8).optional(),
+  /** One Alchemy key per EVM chain. ALCHEMY_API_KEY is used for a chain that has none of its own. */
+  ALCHEMY_API_KEY: z.string().min(8).optional(),
+  ALCHEMY_API_KEY_ETH: z.string().min(8).optional(),
+  ALCHEMY_API_KEY_BASE: z.string().min(8).optional(),
+  ALCHEMY_API_KEY_BNB: z.string().min(8).optional(),
   HELIUS_MAX_PAGES: z.coerce.number().int().min(1).max(20).default(5),
   SMIA_DAILY_API_CAP: z.coerce.number().int().min(1).max(1_000_000).default(500),
   /** M4.7: history pages fetched per candidate investigation. 1-10, default 2. */
@@ -48,6 +53,7 @@ export interface AppConfig {
   supabaseUrl?: string;
   supabaseKey?: string;
   heliusKey?: string;
+  alchemyKeys: Partial<Record<"ethereum" | "base" | "bnb", string>>;
   heliusMaxPages: number;
   /** Hard daily cap on provider API calls (UTC day). Enforced server-side before every provider request batch. */
   dailyApiCap: number;
@@ -84,6 +90,10 @@ export function loadConfig(source: Record<string, string | undefined> = process.
     SUPABASE_URL: source.SUPABASE_URL || undefined,
     SUPABASE_SERVICE_ROLE_KEY: source.SUPABASE_SERVICE_ROLE_KEY || undefined,
     HELIUS_API_KEY: source.HELIUS_API_KEY || undefined,
+    ALCHEMY_API_KEY: source.ALCHEMY_API_KEY?.trim() || undefined,
+    ALCHEMY_API_KEY_ETH: source.ALCHEMY_API_KEY_ETH?.trim() || undefined,
+    ALCHEMY_API_KEY_BASE: source.ALCHEMY_API_KEY_BASE?.trim() || undefined,
+    ALCHEMY_API_KEY_BNB: source.ALCHEMY_API_KEY_BNB?.trim() || undefined,
     HELIUS_MAX_PAGES: source.HELIUS_MAX_PAGES || undefined,
     SMIA_DAILY_API_CAP: source.SMIA_DAILY_API_CAP || undefined,
     SMIA_CANDIDATE_MAX_PAGES: source.SMIA_CANDIDATE_MAX_PAGES || undefined,
@@ -122,6 +132,11 @@ export function loadConfig(source: Record<string, string | undefined> = process.
     supabaseUrl: e.SUPABASE_URL,
     supabaseKey: e.SUPABASE_SERVICE_ROLE_KEY,
     heliusKey: e.HELIUS_API_KEY,
+    alchemyKeys: {
+      ethereum: e.ALCHEMY_API_KEY_ETH ?? e.ALCHEMY_API_KEY,
+      base: e.ALCHEMY_API_KEY_BASE ?? e.ALCHEMY_API_KEY,
+      bnb: e.ALCHEMY_API_KEY_BNB ?? e.ALCHEMY_API_KEY,
+    },
     heliusMaxPages: e.HELIUS_MAX_PAGES,
     dailyApiCap: e.SMIA_DAILY_API_CAP,
     candidateMaxPages: e.SMIA_CANDIDATE_MAX_PAGES,

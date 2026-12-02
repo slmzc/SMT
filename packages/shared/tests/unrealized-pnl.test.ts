@@ -5,7 +5,7 @@ import type { Position } from "../src/analytics";
 const base: Position = {
   tokenMint: "MINT", status: "open", netQuantity: 100, buys: 1, sells: 0, unpricedTrades: 0,
   firstTradeAt: "2026-01-01T00:00:00Z", lastTradeAt: "2026-01-01T00:00:00Z",
-  openCostBasis: { SOL: 0, USD: 100 }, realized: { SOL: { pnl: 0, cost: 0, proceeds: 0 }, USD: { pnl: 0, cost: 0, proceeds: 0 } },
+  openCostBasis: { SOL: 0, USD: 100, NATIVE: 0 }, realized: { SOL: { pnl: 0, cost: 0, proceeds: 0 }, USD: { pnl: 0, cost: 0, proceeds: 0 }, NATIVE: { pnl: 0, cost: 0, proceeds: 0 } },
   unmatchedSellQuantity: 0, balanceInferredFromOutsideHistory: false,
 };
 
@@ -17,10 +17,14 @@ describe("SMR-M6 unrealized PnL", () => {
     expect(res.totalUnrealizedPnlUsd).toBe(50);
   });
   it("converts SOL cost basis with the supplied SOL price", () => {
-    const pos = { ...base, openCostBasis: { SOL: 2, USD: 0 } };
+    const pos = { ...base, openCostBasis: { SOL: 2, USD: 0, NATIVE: 0 } };
     const res = computeUnrealizedPnl([pos], { tokenUsd: { MINT: 0.05 }, solUsd: 100 });
     expect(res.totalCostBasisUsd).toBe(200);
     expect(res.totalUnrealizedPnlUsd).toBe(-195);
+  });
+  it("does not report a profit on cost paid in ETH or BNB", () => {
+    const res = computeUnrealizedPnl([{ ...base, openCostBasis: { SOL: 0, USD: 0, NATIVE: 1 } }], { tokenUsd: { MINT: 5 } });
+    expect(res).toMatchObject({ pricedPositions: 0, unpricedPositions: 1, totalUnrealizedPnlUsd: null });
   });
   it("never treats a missing price as zero", () => {
     const res = computeUnrealizedPnl([base], {});

@@ -50,11 +50,11 @@ describe("refreshWalletHistory", () => {
     expect(p.calls).toBe(1);
   });
 
-  it("refuses non-Solana wallets without calling the provider", async () => {
+  it("refuses a chain the provider cannot read, without calling it", async () => {
     const repo = new MemoryWalletRepository();
     const { walletId } = await repo.ingestDiscovery({ chain: "base", address: "0x" + "a".repeat(40), source: "s", reason: "r" });
     const p = fake([]);
-    await expect(refreshWalletHistory(repo, p, (await repo.getWallet(walletId))!, { maxPages: 1 })).rejects.toThrow(/only supported for Solana/);
+    await expect(refreshWalletHistory(repo, p, (await repo.getWallet(walletId))!, { maxPages: 1 })).rejects.toThrow(/not supported/);
     expect(p.calls).toBe(0);
   });
 
