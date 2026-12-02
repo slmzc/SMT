@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { shortAddress } from "@smia/shared";
-import { getEarlyBuyerRepository, getTokenRepository, getTokenResearchRepository } from "@/lib/repository";
+import { getEarlyBuyerRepository, getTokenQualificationSettingsRepository, getTokenRepository, getTokenResearchRepository } from "@/lib/repository";
 import { RefreshTokenResearchButton } from "@/components/refresh-token-research";
 import { EvaluateTokenQualificationButton } from "@/components/evaluate-token-qualification";
 import { getTokenQualificationRepository } from "@/lib/repository";
@@ -28,7 +28,8 @@ export default async function TokenDetailPage({ params }: { params: Promise<{ id
     earlyRepo.countForToken(id),
   ]);
   const effective = effectiveQualification(qualification, overrides[0] ?? null);
-  const tier = deriveTokenTier(effective.status, { liquidityUsd: market[0]?.liquidityUsd, volume24hUsd: market[0]?.volume24hUsd });
+  const tokenSettings = await (await getTokenQualificationSettingsRepository()).get();
+  const tier = deriveTokenTier(effective.status, { liquidityUsd: market[0]?.liquidityUsd, volume24hUsd: market[0]?.volume24hUsd }, tokenSettings);
   if (!token) notFound();
   const latestMarket = market[0];
   return (

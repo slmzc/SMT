@@ -104,6 +104,9 @@ export interface MarketLiquiditySnapshot {
   dex?: string;
   /** ISO time the best pair was created (proxy for token age; the token may be older than its best pair). */
   pairCreatedAt?: string;
+  /** 24h buy / sell TRANSACTION counts of the best pair (not unique wallets). Used by the sellability proxy. */
+  buys24h?: number;
+  sells24h?: number;
   source: string;
   fetchedAt: string;
 }
@@ -151,7 +154,7 @@ export interface LabelProvider {
 }
 
 /** M1: provider identifiers that may be selected in configuration. */
-export const PROVIDER_IDS = ["auto", "helius", "dexscreener", "none"] as const;
+export const PROVIDER_IDS = ["auto", "helius", "dexscreener", "builtin", "none"] as const;
 export type ProviderId = (typeof PROVIDER_IDS)[number];
 
 export function isProviderId(value: unknown): value is ProviderId {

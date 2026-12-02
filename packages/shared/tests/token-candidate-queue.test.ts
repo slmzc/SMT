@@ -27,4 +27,20 @@ describe("SMR-M5a qualified-token queue", () => {
     const again = await enqueueQualifiedToken(queue, { tokenId: "t1", chain: "solana", address: MINT, qualificationStatus: "pass" });
     expect(again.queued).toBe(true);
   });
+  it("claims higher-priority tokens first, then oldest first within a priority", async () => {
+    const queue = new MemoryTokenCandidateQueueRepository();
+    await enqueueQualifiedToken(queue, { tokenId: "low-old", chain: "solana", address: MINT, qualificationStatus: "pass", priority: 1 });
+    await enqueueQualifiedToken(queue, { tokenId: "high", chain: "solana", address: MINT, qualificationStatus: "pass", priority: 2 });
+    await enqueueQualifiedToken(queue, { tokenId: "low-new", chain: "solana", address: MINT, qualificationStatus: "pass", priority: 1 });
+    expect((await queue.claimNext())?.tokenId).toBe("high");
+    expect((await queue.claimNext())?.tokenId).toBe("low-old");
+    expect((await queue.claimNext())?.tokenId).toBe("low-new");
+  });
+  it("re-enqueue never lowers priority and never duplicates a queued token", async () => {
+    const queue = new MemoryTokenCandidateQueueRepository();
+    await enqueueQualifiedToken(queue, { tokenId: "t", chain: "solana", address: MINT, qualificationStatus: "pass", priority: 2 });
+    expect((await enqueueQualifiedToken(queue, { tokenId: "t", chain: "solana", address: MINT, qualificationStatus: "pass", priority: 0 })).queued).toBe(false);
+    expect((await queue.list())[0]?.priority).toBe(2);
+    expect((await queue.list())).toHaveLength(1);
+  });
 });

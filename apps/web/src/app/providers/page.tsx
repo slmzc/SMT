@@ -1,0 +1,38 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { getConfig, getRepository } from "@/lib/repository";
+import { providerHealthReport, todayUtc } from "@/lib/provider-registry";
+import { ProviderHealthPanel } from "@/components/provider-health-panel";
+import { Badge, Notice, PageHeader } from "@/components/ui";
+
+export const metadata: Metadata = { title: "Providers & usage" };
+export const dynamic = "force-dynamic";
+
+/** SMR-M1: provider health, request accounting and daily budget. Read-only; secrets are never rendered. */
+export default async function ProvidersPage() {
+  const cfg = getConfig();
+  let usedToday: number | null = null;
+  if (cfg.mode === "live") {
+    try {
+      usedToday = await (await getRepository()).getProviderUsage("helius", todayUtc());
+    } catch {
+      usedToday = null;
+    }
+  }
+  const report = providerHealthReport(cfg, usedToday);
+  return (
+    <>
+      <PageHeader
+        title="Providers & usage"
+        subtitle="Which data providers are wired, whether they are answering, and how much of the daily budget is used."
+        actions={<><Link href="/radar/settings" className="btn">Radar settings →</Link>{cfg.mode !== "live" ? <Badge tone="warn">Demo: no external calls</Badge> : null}</>}
+      />
+      <div className="mb-4">
+        <Notice tone="info" title="Provider failures never stop the app">
+          A failing provider is recorded here and the affected feature reports the error; the rest of the app keeps working. Provider choice, cache, timeout and request limits are server environment settings (see <code>.env.example</code>).
+        </Notice>
+      </div>
+      <ProviderHealthPanel report={report} />
+    </>
+  );
+}

@@ -9,7 +9,7 @@ function fail(error: { message: string } | null, what: string): asserts error is
 }
 
 function toItem(r: Row): TokenQueueItem {
-  return { id: r.id, tokenId: r.token_id, chain: r.chain, address: r.address, status: r.status, attempts: Number(r.attempts ?? 0), lastError: r.last_error ?? null, queuedAt: r.queued_at, processedAt: r.processed_at ?? null };
+  return { id: r.id, tokenId: r.token_id, chain: r.chain, address: r.address, status: r.status, attempts: Number(r.attempts ?? 0), priority: Number(r.priority ?? 1), lastError: r.last_error ?? null, queuedAt: r.queued_at, processedAt: r.processed_at ?? null };
 }
 
 /** Supabase qualified-token queue. Server-side service-role access only. */
@@ -20,13 +20,13 @@ export class SupabaseTokenCandidateQueueRepository implements TokenQueueReposito
   }
   async enqueueQualifiedToken(input: EnqueueQualifiedTokenInput): Promise<{ queued: boolean }> {
     const { data, error } = await this.db.rpc("enqueue_qualified_token", {
-      p_token_id: input.tokenId, p_chain: input.chain, p_address: input.address,
+      p_token_id: input.tokenId, p_chain: input.chain, p_address: input.address, p_priority: Math.max(0, Math.min(10, Math.floor(input.priority ?? 1))),
     });
     if (error && (error as { code?: string }).code !== "42883") fail(error, "enqueue qualified token");
     if (!error) return { queued: Boolean((data as Row[] | null)?.[0]?.queued ?? true) };
     // Fallback if the SQL function is unavailable: idempotent insert.
     const { error: insertError } = await this.db.from("token_candidate_queue").upsert(
-      { token_id: input.tokenId, status: "queued" },
+      { token_id: input.tokenId, status: "queued", priority: Math.max(0, Math.min(10, Math.floor(input.priority ?? 1))) },
       { onConflict: "token_id", ignoreDuplicates: true },
     );
     fail(insertError, "enqueue qualified token fallback");
@@ -47,7 +47,7 @@ export class SupabaseTokenCandidateQueueRepository implements TokenQueueReposito
     fail(error, "fail token queue item");
   }
   async list(limit = 50): Promise<TokenQueueItem[]> {
-    const { data, error } = await this.db.from("token_candidate_queue").select("*").order("queued_at", { ascending: false }).limit(limit);
+    const { data, error } = await this.db.from("token_candidate_queue").select("*").order("priority", { ascending: false }).order("queued_at", { ascending: false }).limit(limit);
     fail(error, "list token queue");
     return ((data ?? []) as Row[]).map(toItem);
   }

@@ -87,14 +87,16 @@ describe("automation settings (M4.8)", () => {
 });
 
 describe("SMR-M1 provider and cache settings", () => {
-  it("defaults providers to auto/none and cache limits to safe values", () => {
+  it("defaults providers to auto and cache/request limits to safe values", () => {
     const cfg = loadConfig({});
     expect(cfg.tokenMetadataProvider).toBe("auto");
     expect(cfg.marketProvider).toBe("auto");
     expect(cfg.walletBalanceProvider).toBe("auto");
-    expect(cfg.labelProvider).toBe("none");
+    expect(cfg.labelProvider).toBe("auto");
     expect(cfg.cacheTtlSeconds).toBe(900);
     expect(cfg.cacheMaxEntries).toBe(5000);
+    expect(cfg.providerTimeoutMs).toBe(10000);
+    expect(cfg.providerMaxRequestsPerMinute).toBe(120);
   });
   it("accepts configured provider selections and cache bounds", () => {
     const cfg = loadConfig({
@@ -114,6 +116,9 @@ describe("SMR-M1 provider and cache settings", () => {
     expect(() => loadConfig({ SMR_TOKEN_METADATA_PROVIDER: "unknown" })).toThrow(/SMR_TOKEN_METADATA_PROVIDER/);
     expect(() => loadConfig({ SMR_CACHE_TTL_SECONDS: "10" })).toThrow(/SMR_CACHE_TTL_SECONDS/);
     expect(() => loadConfig({ SMR_CACHE_MAX_ENTRIES: "10" })).toThrow(/SMR_CACHE_MAX_ENTRIES/);
+    expect(() => loadConfig({ SMR_PROVIDER_TIMEOUT_MS: "5" })).toThrow(/SMR_PROVIDER_TIMEOUT_MS/);
+    expect(() => loadConfig({ SMR_PROVIDER_MAX_RPM: "0" })).toThrow(/SMR_PROVIDER_MAX_RPM/);
+    expect(loadConfig({ SMR_LABEL_PROVIDER: "builtin" }).labelProvider).toBe("builtin");
   });
 });
 

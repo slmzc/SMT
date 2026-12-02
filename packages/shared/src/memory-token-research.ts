@@ -39,7 +39,11 @@ export class MemoryTokenResearchRepository implements TokenResearchRepository {
       fdvUsd: snapshot.fdvUsd ?? null,
       pairAddress: snapshot.pairAddress ?? null,
       dex: snapshot.dex ?? null,
-      metadata: snapshot.pairCreatedAt ? { pairCreatedAt: snapshot.pairCreatedAt } : {},
+      metadata: {
+        ...(snapshot.pairCreatedAt ? { pairCreatedAt: snapshot.pairCreatedAt } : {}),
+        ...(typeof snapshot.buys24h === "number" ? { buys24h: snapshot.buys24h } : {}),
+        ...(typeof snapshot.sells24h === "number" ? { sells24h: snapshot.sells24h } : {}),
+      },
       fetchedAt: snapshot.fetchedAt,
     };
     this.market.set(row.id, row);

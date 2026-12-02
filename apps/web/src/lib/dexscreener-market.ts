@@ -9,6 +9,7 @@ interface DexPair {
   priceUsd?: string;
   liquidity?: { usd?: number };
   volume?: { h24?: number };
+  txns?: { h24?: { buys?: number; sells?: number } };
   marketCap?: number;
   fdv?: number;
   baseToken?: { address?: string; name?: string; symbol?: string };
@@ -52,6 +53,8 @@ export class DexScreenerMarketProvider implements MarketLiquidityProvider {
       fdvUsd: pair.fdv,
       pairAddress: pair.pairAddress,
       dex: pair.dexId,
+      buys24h: typeof pair.txns?.h24?.buys === "number" ? pair.txns.h24.buys : undefined,
+      sells24h: typeof pair.txns?.h24?.sells === "number" ? pair.txns.h24.sells : undefined,
       pairCreatedAt: typeof pair.pairCreatedAt === "number" && pair.pairCreatedAt > 0 ? new Date(pair.pairCreatedAt).toISOString() : undefined,
       source: this.id,
       fetchedAt: new Date().toISOString(),

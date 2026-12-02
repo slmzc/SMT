@@ -9,7 +9,9 @@ export class MemoryTokenCandidateQueueRepository implements TokenQueueRepository
 
   async enqueueQualifiedToken(input: EnqueueQualifiedTokenInput): Promise<{ queued: boolean }> {
     const existing = [...this.rows.values()].find((r) => r.tokenId === input.tokenId);
+    const priority = Math.max(0, Math.min(10, Math.floor(input.priority ?? 1)));
     if (existing) {
+      if (priority > existing.priority) existing.priority = priority;
       if (existing.status === "failed" || existing.status === "done") {
         existing.status = "queued";
         existing.lastError = null;
@@ -26,6 +28,7 @@ export class MemoryTokenCandidateQueueRepository implements TokenQueueRepository
       address: input.address,
       status: "queued",
       attempts: 0,
+      priority,
       lastError: null,
       queuedAt: new Date().toISOString(),
       processedAt: null,
@@ -37,7 +40,7 @@ export class MemoryTokenCandidateQueueRepository implements TokenQueueRepository
   async claimNext(): Promise<TokenQueueItem | null> {
     const row = [...this.rows.values()]
       .filter((r) => r.status === "queued")
-      .sort((a, b) => a.queuedAt.localeCompare(b.queuedAt))[0];
+      .sort((a, b) => b.priority - a.priority || a.queuedAt.localeCompare(b.queuedAt))[0];
     if (!row) return null;
     row.status = "processing";
     row.attempts += 1;

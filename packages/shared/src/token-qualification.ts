@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const TOKEN_QUALIFICATION_VERSION = "token-qual-3";
+export const TOKEN_QUALIFICATION_VERSION = "token-qual-4";
 export const TOKEN_QUALIFICATION_STATUSES = ["pass", "fail", "unknown"] as const;
 export type TokenQualificationStatus = (typeof TOKEN_QUALIFICATION_STATUSES)[number];
 
@@ -20,6 +20,13 @@ export interface TokenQualificationInput {
   marketCapUsd?: number | null;
   /** ISO creation time of the best pair (proxy for token age). Same undefined/null semantics as marketCapUsd. */
   pairCreatedAt?: string | null;
+  /**
+   * 24h buy/sell transaction COUNTS from the market provider (sellability proxy). `undefined` = rule not applied (legacy);
+   * `null` = attempted but unavailable -> unknown. These are transaction counts, not unique wallets.
+   */
+  trades24h?: { buys: number; sells: number } | null;
+  /** Distinct buyer wallets observed for this token (from stored early-buyer observations). `null` = not extracted yet -> unknown when the rule is enabled. */
+  uniqueBuyers?: number | null;
   /** Clock for age checks (tests). */
   now?: Date;
 }
@@ -71,6 +78,16 @@ export const tokenQualificationDefaults = {
   /** Tier thresholds: a PASS token is "priority" at or above both. */
   priorityLiquidityUsd: 50000,
   priorityVolume24hUsd: 25000,
+  /**
+   * Sellability PROXY (not a simulation): with at least this many 24h buy transactions, zero sells = FAIL (classic honeypot signature),
+   * and a sell/buy ratio below `minSellToBuyRatio` = needs review. Fewer buys than this = too little activity to judge (unknown).
+   */
+  sellCheckMinBuys: 20,
+  minSellToBuyRatio: 0.05,
+  /** Minimum distinct buyer wallets. 0 disables the rule (buyers are only known after extraction, so it is opt-in). */
+  minUniqueBuyers: 0,
+  /** Volume quality: 24h volume / liquidity above this = needs review (thin or churned liquidity). 0 disables the rule. */
+  maxVolumeToLiquidityRatio: 0,
 } as const;
 
 const settingsSchema = z.object({
@@ -88,6 +105,10 @@ const settingsSchema = z.object({
   maxPairAgeDays: z.coerce.number().min(0),
   priorityLiquidityUsd: z.coerce.number().min(0),
   priorityVolume24hUsd: z.coerce.number().min(0),
+  sellCheckMinBuys: z.coerce.number().int().min(1),
+  minSellToBuyRatio: z.coerce.number().min(0).max(10),
+  minUniqueBuyers: z.coerce.number().int().min(0),
+  maxVolumeToLiquidityRatio: z.coerce.number().min(0),
 });
 
 /**
@@ -146,6 +167,9 @@ export function evaluateTokenQualification(
   if (input.risk) addRiskChecks(input.risk, s, checks, reasons);
   if (input.marketCapUsd !== undefined) addMarketCapCheck(input.marketCapUsd, s, checks, reasons);
   if (input.pairCreatedAt !== undefined) addAgeCheck(input.pairCreatedAt, input.now ?? new Date(), s, checks, reasons);
+  if (input.trades24h !== undefined) addSellabilityCheck(input.trades24h, s, checks, reasons);
+  if (s.minUniqueBuyers > 0 && input.uniqueBuyers !== undefined) addUniqueBuyersCheck(input.uniqueBuyers, s, checks, reasons);
+  if (s.maxVolumeToLiquidityRatio > 0 && liquidity !== null && volume !== null && liquidity > 0) addVolumeQualityCheck(volume / liquidity, s, checks, reasons);
 
   const status: TokenQualificationStatus = checks.some((c) => c.status === "fail")
     ? "fail"
@@ -227,6 +251,80 @@ function addAgeCheck(created: string | null, now: Date, s: Settings, checks: Tok
   }
 }
 
+function addSellabilityCheck(t: { buys: number; sells: number } | null, s: Settings, checks: TokenQualificationCheck[], reasons: string[]) {
+  const id = "sellability";
+  const label = "Sellability proxy (observed sells, not a simulation)";
+  const threshold = `>= ${s.sellCheckMinBuys} buys needed to judge; sells/buys >= ${s.minSellToBuyRatio}`;
+  if (t === null || !Number.isFinite(t.buys) || !Number.isFinite(t.sells)) {
+    checks.push({ id, label, status: "unknown", observed: "not available", threshold });
+    reasons.push("Buy/sell counts are missing; sellability could not be judged");
+    return;
+  }
+  const observed = `${t.buys} buys / ${t.sells} sells (24h transaction counts)`;
+  if (t.buys < s.sellCheckMinBuys) {
+    checks.push({ id, label, status: "unknown", observed, threshold });
+    reasons.push(`Only ${t.buys} buys in 24h; too little activity to judge sellability`);
+  } else if (t.sells === 0) {
+    checks.push({ id, label, status: "fail", observed, threshold });
+    reasons.push(`${t.buys} buys but no sells in 24h: possible honeypot or sell restriction`);
+  } else if (t.sells / t.buys < s.minSellToBuyRatio) {
+    checks.push({ id, label, status: "unknown", observed, threshold });
+    reasons.push(`Very few sells relative to buys (${t.sells}/${t.buys}); needs review`);
+  } else {
+    checks.push({ id, label, status: "pass", observed, threshold });
+  }
+}
+
+function addUniqueBuyersCheck(n: number | null, s: Settings, checks: TokenQualificationCheck[], reasons: string[]) {
+  const id = "unique_buyers";
+  const label = "Unique buyers";
+  const threshold = `>= ${s.minUniqueBuyers} distinct wallets`;
+  if (n === null) {
+    checks.push({ id, label, status: "unknown", observed: "not extracted yet", threshold });
+    reasons.push("Unique buyers are unknown until early buyers are extracted");
+  } else if (n < s.minUniqueBuyers) {
+    checks.push({ id, label, status: "unknown", observed: `${n} wallets`, threshold });
+    reasons.push(`Only ${n} distinct buyers observed`);
+  } else {
+    checks.push({ id, label, status: "pass", observed: `${n} wallets`, threshold });
+  }
+}
+
+function addVolumeQualityCheck(ratio: number, s: Settings, checks: TokenQualificationCheck[], reasons: string[]) {
+  const r = Math.round(ratio * 10) / 10;
+  const threshold = `24h volume / liquidity <= ${s.maxVolumeToLiquidityRatio}`;
+  if (ratio > s.maxVolumeToLiquidityRatio) {
+    checks.push({ id: "volume_quality", label: "Volume quality", status: "unknown", observed: `${r}x liquidity`, threshold });
+    reasons.push(`24h volume is ${r}x liquidity; possible churn or thin liquidity`);
+  } else {
+    checks.push({ id: "volume_quality", label: "Volume quality", status: "pass", observed: `${r}x liquidity`, threshold });
+  }
+}
+
+// ---- Settings validation (UI + storage) --------------------------------------------------------------
+
+export type TokenQualificationSettings = { [K in keyof typeof tokenQualificationDefaults]: (typeof tokenQualificationDefaults)[K] extends boolean ? boolean : number };
+export type TokenQualificationSettingsPatch = Partial<TokenQualificationSettings>;
+
+/** Rejects contradictory combinations so a saved setting can never make the screen meaningless. Returns per-field messages. */
+export function validateTokenQualificationSettings(raw: Record<string, unknown>): { ok: true; values: TokenQualificationSettings } | { ok: false; errors: Partial<Record<keyof TokenQualificationSettings, string>> } {
+  const parsed = settingsSchema.safeParse({ ...tokenQualificationDefaults, ...raw });
+  if (!parsed.success) {
+    const errors: Partial<Record<keyof TokenQualificationSettings, string>> = {};
+    for (const i of parsed.error.issues) errors[i.path[0] as keyof TokenQualificationSettings] ??= i.message;
+    return { ok: false, errors };
+  }
+  const v = parsed.data;
+  const errors: Partial<Record<keyof TokenQualificationSettings, string>> = {};
+  if (v.failLiquidityUsd > v.minLiquidityUsd) errors.failLiquidityUsd = "Must not exceed the minimum liquidity.";
+  if (v.warnTop1HolderPct > 100 || v.warnTop10HolderPct > v.failTop10HolderPct) errors.warnTop10HolderPct = "Must not exceed the top-10 fail share.";
+  if (v.maxMarketCapUsd > 0 && v.maxMarketCapUsd < v.minMarketCapUsd) errors.maxMarketCapUsd = "Must be 0 (no max) or at least the minimum.";
+  if (v.priorityLiquidityUsd < v.minLiquidityUsd) errors.priorityLiquidityUsd = "Priority liquidity must be at least the minimum liquidity.";
+  if (v.priorityVolume24hUsd < v.minVolume24hUsd) errors.priorityVolume24hUsd = "Priority volume must be at least the minimum volume.";
+  if (Object.keys(errors).length) return { ok: false, errors };
+  return { ok: true, values: v as unknown as TokenQualificationSettings };
+}
+
 // ---- Tiers ---------------------------------------------------------------------------------------
 
 export const TOKEN_TIERS = ["reject", "review", "investigate", "priority"] as const;
@@ -286,4 +384,9 @@ export function effectiveQualification(
   const active = override && !override.revokedAt ? override : null;
   if (active) return { status: active.status, source: "override", computedStatus: computed?.status ?? null, override: active };
   return { status: computed?.status ?? "unknown", source: "computed", computedStatus: computed?.status ?? null, override: null };
+}
+
+/** Queue processing order from a tier (higher = claimed first). Ordering only; never a quality score. */
+export function queuePriorityForTier(tier: TokenTier): number {
+  return tier === "priority" ? 2 : tier === "investigate" ? 1 : 0;
 }

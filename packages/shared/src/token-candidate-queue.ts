@@ -12,6 +12,8 @@ export interface TokenQueueItem {
   address: string;
   status: TokenQueueStatus;
   attempts: number;
+  /** Processing order only (higher is claimed first): 2 priority tier, 1 investigate, 0 other. Not a quality score. */
+  priority: number;
   lastError: string | null;
   queuedAt: string;
   processedAt: string | null;
@@ -22,6 +24,8 @@ export interface EnqueueQualifiedTokenInput {
   chain: Chain;
   address: string;
   qualificationStatus: TokenQualificationStatus;
+  /** Queue ordering (see queuePriorityForTier). Defaults to 1. A re-enqueue never lowers an existing priority. */
+  priority?: number;
 }
 
 export interface TokenQueueRepository {

@@ -542,3 +542,40 @@ describe("0020 wallet lifecycle", () => {
     expect(r.rows[0]!.n).toBe(0);
   });
 });
+
+
+describe("0021 token queue priority and qualification settings", () => {
+  const mk = async (addr: string) => (await db.query<{ id: string }>("insert into tokens (chain, address, source) values ('solana',$1,'test') returning id", [addr])).rows[0]!.id;
+
+  it("claims the highest priority first, oldest first within a priority", async () => {
+    await db.query("delete from token_candidate_queue");
+    const a = await mk("PrioProbeMintA11111111111111111111111111111");
+    const b = await mk("PrioProbeMintB11111111111111111111111111111");
+    const c = await mk("PrioProbeMintC11111111111111111111111111111");
+    await db.query("select * from enqueue_qualified_token($1,'solana','a',1::smallint)", [a]);
+    await db.query("select * from enqueue_qualified_token($1,'solana','b',2::smallint)", [b]);
+    await db.query("select * from enqueue_qualified_token($1,'solana','c',1::smallint)", [c]);
+    const order: string[] = [];
+    for (let i = 0; i < 3; i++) order.push((await db.query<{ token_id: string }>("select * from claim_next_token_queue_item()")).rows[0]!.token_id);
+    expect(order).toEqual([b, a, c]);
+  });
+
+  it("re-enqueue keeps the greater priority and never duplicates", async () => {
+    await db.query("delete from token_candidate_queue");
+    const t = await mk("PrioProbeMintD11111111111111111111111111111");
+    await db.query("select * from enqueue_qualified_token($1,'solana','d',2::smallint)", [t]);
+    await db.query("select * from enqueue_qualified_token($1,'solana','d',0::smallint)", [t]);
+    const r = await db.query<{ priority: number; n: number }>("select max(priority)::int priority, count(*)::int n from token_candidate_queue where token_id=$1", [t]);
+    expect(r.rows[0]).toEqual({ priority: 2, n: 1 });
+    await expect(db.query("update token_candidate_queue set priority=11 where token_id=$1", [t])).rejects.toThrow();
+  });
+
+  it("settings keep a single row and the audit history is append-only", async () => {
+    await db.query("insert into token_qualification_settings (id, overrides, updated_by) values (1,'{\"minLiquidityUsd\":8000}','user:radar')");
+    await expect(db.query("insert into token_qualification_settings (id) values (2)")).rejects.toThrow();
+    await db.query("insert into token_qualification_settings_history (overrides, actor) values ('{}','user:radar')");
+    await expect(db.query("insert into token_qualification_settings_history (overrides, actor) values ('{}','  ')")).rejects.toThrow();
+    await expect(db.query("update token_qualification_settings_history set actor='x'")).rejects.toThrow();
+    await expect(db.query("delete from token_qualification_settings_history")).rejects.toThrow();
+  });
+});

@@ -12,6 +12,8 @@ import { SupabaseTokenCandidateQueueRepository } from "./supabase-token-candidat
 import { SupabaseTokenObservationRepository } from "./supabase-token-observations";
 import { SupabaseReverseCampaignRepository } from "./supabase-reverse-campaign";
 import { SupabaseClusterRepository } from "./supabase-clusters";
+import { SupabaseTokenQualificationSettingsRepository } from "./supabase-token-qualification-settings";
+import { MemoryTokenQualificationSettingsRepository, type TokenQualificationSettingsRepository } from "@smia/shared";
 import { SupabaseWalletLifecycleRepository } from "./supabase-wallet-lifecycle";
 import { MemoryWalletLifecycleRepository, type WalletLifecycleRepository } from "@smia/shared";
 import { MemoryTokenRepository, MemoryTokenResearchRepository, MemoryTokenQualificationRepository, type TokenIntakeRepository, type TokenResearchRepository } from "@smia/shared";
@@ -25,7 +27,7 @@ export class ConfigError extends Error {
   }
 }
 
-const g = globalThis as unknown as { __smiaRepo?: Promise<WalletRepository>; __smiaDiscovery?: Promise<DiscoveryRepository>; __smiaToken?: Promise<TokenIntakeRepository>; __smiaResearch?: Promise<TokenResearchRepository>; __smiaQualification?: Promise<QualificationStore>; __smiaQueue?: Promise<TokenQueueRepository>; __smiaObservations?: Promise<TokenObservationRepository>; __smiaEarlyBuyers?: Promise<EarlyBuyerRepository>; __smiaCampaigns?: Promise<ReverseCampaignRepository>; __smiaClusters?: Promise<ClusterRepository>; __smiaLifecycle?: Promise<WalletLifecycleRepository>; __smiaConfig?: AppConfig };
+const g = globalThis as unknown as { __smiaRepo?: Promise<WalletRepository>; __smiaDiscovery?: Promise<DiscoveryRepository>; __smiaToken?: Promise<TokenIntakeRepository>; __smiaResearch?: Promise<TokenResearchRepository>; __smiaQualification?: Promise<QualificationStore>; __smiaQueue?: Promise<TokenQueueRepository>; __smiaObservations?: Promise<TokenObservationRepository>; __smiaEarlyBuyers?: Promise<EarlyBuyerRepository>; __smiaCampaigns?: Promise<ReverseCampaignRepository>; __smiaClusters?: Promise<ClusterRepository>; __smiaLifecycle?: Promise<WalletLifecycleRepository>; __smiaTokenSettings?: Promise<TokenQualificationSettingsRepository>; __smiaConfig?: AppConfig };
 
 export function getConfig(): AppConfig {
   return (g.__smiaConfig ??= loadConfig());
@@ -124,6 +126,22 @@ export function getTokenQualificationRepository(): Promise<QualificationStore> {
     });
   }
   return g.__smiaQualification;
+}
+
+/** Token-qualification threshold overrides for the current mode. */
+export function getTokenQualificationSettingsRepository(): Promise<TokenQualificationSettingsRepository> {
+  if (!g.__smiaTokenSettings) {
+    const cfg = getConfig();
+    g.__smiaTokenSettings = (async () => {
+      if (cfg.mode === "live") return new SupabaseTokenQualificationSettingsRepository(cfg.supabaseUrl!, cfg.supabaseKey!);
+      if (cfg.mode === "demo") return new MemoryTokenQualificationSettingsRepository();
+      throw new ConfigError("SMIA is not configured. Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY (live), or SMIA_DEMO_MODE=true (synthetic demo).");
+    })();
+    g.__smiaTokenSettings.catch(() => {
+      g.__smiaTokenSettings = undefined;
+    });
+  }
+  return g.__smiaTokenSettings;
 }
 
 /** Qualified-token candidate queue for the current mode. */

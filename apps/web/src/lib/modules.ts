@@ -60,12 +60,7 @@ export const MODULES: ModuleDef[] = [
     planned: ["Job queue with leases, retries, idempotency and dead-letter handling", "Global pause / resume / emergency stop", "Per-run and daily provider budget enforced server-side"],
     guardrails: ["Every investigation step is auditable", "Repeated jobs cause no duplicate side effects"],
   },
-  {
-    slug: "providers", title: "Providers & Usage", group: "Operations", milestone: "M9/M13", status: "planned",
-    purpose: "Provider health, quotas, errors and budget.",
-    planned: ["Helius (Solana) adapter health and latency", "Quota and cost tracking against the daily budget", "Circuit breakers and outage fallback"],
-    guardrails: ["API keys stay server-side", "Partial data is disclosed, never hidden"],
-  },
+  { slug: "providers", title: "Providers & Usage", group: "Operations", milestone: "M1", status: "live", purpose: "Provider health, quotas, errors and budget.", planned: [], guardrails: [] },
   { slug: "settings", title: "Settings", group: "System", milestone: "M0+", status: "planned", purpose: "Chains, thresholds, exclusions, scan controls and Telegram.", planned: ["Per-chain enable/disable", "Scan limits (hop depth, candidate cap, daily budget)", "Alert thresholds and Telegram chat setup", "Audit log of sensitive configuration changes"], guardrails: ["Changes to thresholds, exclusions and keys are audited"] },
 ];
 

@@ -1,6 +1,9 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { TokenSettingsError } from "@smia/shared";
+import { parseTokenSettingsForm } from "@/lib/token-settings-form";
+import { getTokenQualificationSettingsRepository } from "@/lib/repository";
 import { z } from "zod";
 import {
   CHAINS,
@@ -531,6 +534,30 @@ export async function saveQualificationAction(_prev: QualificationState | null, 
   } catch (e) {
     if (e instanceof QualificationRulesError) return { ok: false, message: e.message, errors: { form: e.message } };
     logger.error("save qualification failed", { error: e instanceof Error ? e.message : String(e) });
+    return { ok: false, message: "Could not save. Try again." };
+  }
+}
+
+export interface TokenQualificationFormState {
+  ok: boolean;
+  message: string;
+  errors?: Record<string, string>;
+}
+
+/** Saves token-qualification thresholds (SMR-M4). Pure parser + the repository's own cross-field validation; every save is audited. */
+export async function saveTokenQualificationAction(_prev: TokenQualificationFormState | null, formData: FormData): Promise<TokenQualificationFormState> {
+  try {
+    const repo = await getTokenQualificationSettingsRepository();
+    const parsed = parseTokenSettingsForm(formData, await repo.get());
+    if (!parsed.ok) return { ok: false, message: parsed.message, errors: parsed.errors as Record<string, string> };
+    if (!parsed.changed) return { ok: true, message: "No changes." };
+    await repo.save(parsed.values, "user:radar");
+    revalidatePath("/radar/settings");
+    revalidatePath("/tokens");
+    return { ok: true, message: "Saved. Applies to tokens evaluated from now on; earlier results are not re-evaluated." };
+  } catch (e) {
+    if (e instanceof TokenSettingsError) return { ok: false, message: e.message, errors: e.errors };
+    logger.error("save token qualification settings failed", { error: e instanceof Error ? e.message : String(e) });
     return { ok: false, message: "Could not save. Try again." };
   }
 }

@@ -23,12 +23,15 @@ const schema = z.object({
   SMR_TOKEN_METADATA_PROVIDER: z.enum(["auto", "helius", "none"]).default("auto"),
   SMR_MARKET_PROVIDER: z.enum(["auto", "dexscreener", "none"]).default("auto"),
   SMR_WALLET_BALANCE_PROVIDER: z.enum(["auto", "helius", "none"]).default("auto"),
-  SMR_LABEL_PROVIDER: z.enum(["auto", "none"]).default("none"),
+  SMR_LABEL_PROVIDER: z.enum(["auto", "builtin", "none"]).default("auto"),
   SMR_TOKEN_DISCOVERY_PROVIDER: z.enum(["auto", "dexscreener", "none"]).default("auto"),
   SMR_TOKEN_DISCOVERY_LIMIT: z.coerce.number().int().min(1).max(50).default(20),
   /** SMR-M1: cache settings. TTL is seconds; max entries bounds memory use. */
   SMR_CACHE_TTL_SECONDS: z.coerce.number().int().min(60).max(86_400).default(900),
   SMR_CACHE_MAX_ENTRIES: z.coerce.number().int().min(100).max(100_000).default(5_000),
+  /** SMR-M1: per-call provider timeout (ms) and per-provider request limit per rolling minute. Enforced in ProviderRuntime. */
+  SMR_PROVIDER_TIMEOUT_MS: z.coerce.number().int().min(1_000).max(60_000).default(10_000),
+  SMR_PROVIDER_MAX_RPM: z.coerce.number().int().min(1).max(6_000).default(120),
 });
 
 export type DataMode = "live" | "demo" | "unconfigured";
@@ -53,11 +56,13 @@ export interface AppConfig {
   tokenMetadataProvider: "auto" | "helius" | "none";
   marketProvider: "auto" | "dexscreener" | "none";
   walletBalanceProvider: "auto" | "helius" | "none";
-  labelProvider: "auto" | "none";
+  labelProvider: "auto" | "builtin" | "none";
   tokenDiscoveryProvider: "auto" | "dexscreener" | "none";
   tokenDiscoveryLimit: number;
   cacheTtlSeconds: number;
   cacheMaxEntries: number;
+  providerTimeoutMs: number;
+  providerMaxRequestsPerMinute: number;
 }
 
 export function loadConfig(source: Record<string, string | undefined> = process.env): AppConfig {
@@ -81,6 +86,8 @@ export function loadConfig(source: Record<string, string | undefined> = process.
     SMR_TOKEN_DISCOVERY_LIMIT: source.SMR_TOKEN_DISCOVERY_LIMIT || undefined,
     SMR_CACHE_TTL_SECONDS: source.SMR_CACHE_TTL_SECONDS || undefined,
     SMR_CACHE_MAX_ENTRIES: source.SMR_CACHE_MAX_ENTRIES || undefined,
+    SMR_PROVIDER_TIMEOUT_MS: source.SMR_PROVIDER_TIMEOUT_MS || undefined,
+    SMR_PROVIDER_MAX_RPM: source.SMR_PROVIDER_MAX_RPM || undefined,
   });
   if (!parsed.success) {
     // Messages name the variable only — never echo values.
@@ -113,5 +120,7 @@ export function loadConfig(source: Record<string, string | undefined> = process.
     tokenDiscoveryLimit: e.SMR_TOKEN_DISCOVERY_LIMIT,
     cacheTtlSeconds: e.SMR_CACHE_TTL_SECONDS,
     cacheMaxEntries: e.SMR_CACHE_MAX_ENTRIES,
+    providerTimeoutMs: e.SMR_PROVIDER_TIMEOUT_MS,
+    providerMaxRequestsPerMinute: e.SMR_PROVIDER_MAX_RPM,
   };
 }

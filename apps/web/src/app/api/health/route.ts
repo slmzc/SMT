@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getConfig, getRepository } from "@/lib/repository";
 import { SupabaseWalletRepository } from "@/lib/supabase-repository";
 import { PRODUCT, getVersion } from "@/lib/version";
+import { providerHealthReport, todayUtc } from "@/lib/provider-registry";
 import { logger } from "@/lib/logger";
 
 export const dynamic = "force-dynamic";
@@ -31,13 +32,18 @@ export async function GET() {
     }
     database.latencyMs = Date.now() - t0;
   }
-  const providers = {
-    tokenMetadata: { selected: cfg.tokenMetadataProvider, available: cfg.mode === "live" && Boolean(cfg.heliusKey) },
-    marketLiquidity: { selected: cfg.marketProvider, available: cfg.marketProvider !== "none" },
-    walletBalance: { selected: cfg.walletBalanceProvider, available: cfg.mode === "live" && Boolean(cfg.heliusKey) },
-    labels: { selected: cfg.labelProvider, available: false },
-    cache: { ttlSeconds: cfg.cacheTtlSeconds, maxEntries: cfg.cacheMaxEntries },
-  };
+  // Provider health is informational: a failing provider is reported, but never makes liveness fail or throws.
+  let usedToday: number | null = null;
+  if (cfg.mode === "live") {
+    try {
+      usedToday = await (await getRepository()).getProviderUsage("helius", todayUtc());
+    } catch {
+      usedToday = null;
+    }
+  }
+  // Public endpoint: keep counts and status, drop free-text error messages.
+  const full = providerHealthReport(cfg, usedToday);
+  const providers = { ...full, capabilities: full.capabilities.map((c) => ({ ...c, stats: c.stats.map((s) => ({ ...s, lastError: null })) })) };
   const healthy = database.status !== "error" && cfg.mode !== "unconfigured";
   const v = getVersion();
   return NextResponse.json(

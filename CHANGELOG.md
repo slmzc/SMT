@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.7.3] - 2026-12-02
+
+### SMR-M4 completed: sellability proxy, unique buyers, thresholds UI, priority-first queue
+
+- **`token-qual-4`:** new checks, all PASS/FAIL/UNKNOWN with evidence and never "safe by default". *Sellability proxy* from DexScreener 24h buy/sell **transaction counts** (zero sells with enough buys = FAIL; too few buys or missing counts = unknown; very low sell/buy ratio = needs review). *Unique buyers* (opt-in, `minUniqueBuyers`; unknown until early buyers are extracted). *Volume quality* (opt-in, `maxVolumeToLiquidityRatio`). Legacy callers that do not pass the new inputs get no new checks.
+- **Thresholds UI:** "Token qualification rules" form on `/radar/settings`. Blank = default; only differing values are stored; cross-field validation (e.g. fail liquidity <= minimum, top-10 warn <= fail); every save is audited (`token_qualification_settings_history`, append-only). Evaluation, tiers and queueing read the stored settings.
+- **Priority-first queue:** `token_candidate_queue.priority` (priority tier = 2, investigate = 1). `claim_next_token_queue_item` orders by priority then age; re-enqueue never lowers priority and never duplicates. Ordering only, not a quality score. Qualification gate is unchanged: only effective PASS (computed or audit-noted override) is queued.
+- **Migration `0021_token_queue_priority_and_settings.sql`** (apply on live databases; it replaces `enqueue_qualified_token` and `claim_next_token_queue_item`). Next free migration: 0022.
+- Tests: new checks, settings validation/storage, queue ordering (memory), form parsing, DexScreener txns mapping, SQL for 0021. Verified here: shared/web-form tests through a vitest shim, and the whole migration chain 0001-0021 plus the 0021 queue/settings behaviour on a real PostgreSQL 16. Not run: full `npm run ci` (no network), PGlite suite, Next build. Run `npm ci && npm run ci` before deploying.
+- Limits: sellability is a proxy, not a sell simulation; DexScreener fields are fixture-tested only; the sellability check can make previously "pass" tokens "unknown" until their research is refreshed (old snapshots lack buy/sell counts).
+
+## [0.7.2] - 2026-12-02
+
+### SMR-M1 completed: provider runtime, balances, labels, health panel
+
+- **Provider runtime** (`packages/shared/src/provider-runtime.ts`, pure and tested): TTL cache (`SMR_CACHE_TTL_SECONDS`, `SMR_CACHE_MAX_ENTRIES` are now actually enforced), per-provider rolling-minute request limit (`SMR_PROVIDER_MAX_RPM`, default 120), per-call timeout (`SMR_PROVIDER_TIMEOUT_MS`, default 10000), request accounting (calls, errors, rate limits, cache hits, latency, last error) and secret redaction of every recorded error. Failures surface as `ProviderError` and never crash callers.
+- **Adapters:** `HeliusBalanceProvider` (SOL via `getBalance`, SPL tokens via `getTokenAccountsByOwner`) and `KnownEntityLabelProvider` (label provider is no longer a stub; built-in program constants = confidence 1, user entries 0.6). `SMR_LABEL_PROVIDER` now accepts `auto|builtin|none` (default `auto`).
+- **Registry** (`apps/web/src/lib/provider-registry.ts`): the single place that maps settings to guarded adapters; token research now uses it, so a vendor can be swapped without touching scoring/discovery.
+- **Health panel:** new `/providers` page and a panel at the top of `/radar/settings` (status per capability, calls/errors, cache hits, daily budget, limits). `/api/health` returns the same report without free-text errors. "Not yet called" is shown as unknown, never as healthy.
+- Tests: `provider-runtime.test.ts`, `helius-balance.test.ts`, `provider-registry.test.ts`, extended `env.test.ts`. No database migration. Not run here: full `npm run ci` (no network, no `node_modules`); shared runtime and balance tests were executed through a small vitest shim with strict `tsc`. Run `npm ci && npm run ci` before deploying.
+
 ## [0.7.1] - 2026-12-01
 
 ### SMR-M17 / SMR-M18 partial progress (docs + pure harness; milestones remain "partial")

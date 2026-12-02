@@ -52,3 +52,20 @@ describe("CompositeMetadataProvider", () => {
     await expect(new CompositeMetadataProvider([mk("a", new Error("x")), mk("b", new Error("y"))]).fetchTokenMetadata("solana", MINT)).rejects.toThrow();
   });
 });
+
+describe("DexScreener 24h buy/sell counts (sellability proxy input)", () => {
+  it("copies txns.h24 buys/sells into the market snapshot and leaves them undefined when absent", async () => {
+    const { DexScreenerMarketProvider } = await import("../src/lib/dexscreener-market");
+    const mk = (txns: unknown) => async () => new Response(JSON.stringify({ pairs: [{ chainId: "solana", pairAddress: "P", baseToken: { address: "MINT" }, liquidity: { usd: 10000 }, txns }] }), { status: 200 });
+    const orig = globalThis.fetch;
+    try {
+      globalThis.fetch = mk({ h24: { buys: 120, sells: 45 } }) as unknown as typeof fetch;
+      expect(await new DexScreenerMarketProvider().fetchMarketLiquidity("solana", "MINT")).toMatchObject({ buys24h: 120, sells24h: 45 });
+      globalThis.fetch = mk(undefined) as unknown as typeof fetch;
+      const none = await new DexScreenerMarketProvider().fetchMarketLiquidity("solana", "MINT");
+      expect(none?.buys24h).toBeUndefined();
+    } finally {
+      globalThis.fetch = orig;
+    }
+  });
+});

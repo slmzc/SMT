@@ -54,3 +54,13 @@ Paste the observed summary (without keys/secrets) below once verified on a live 
 Until then the verified/unverified split is: **verified** = behaviour covered by mock-provider and PGlite tests;
 **unverified** = every assumption in the table above (wallet SWAP / TRANSFER shapes, token-mint SWAP query and ordering,
 `sort-order=asc`, DAS `getTokenAccounts`) plus the Supabase adapter's real behaviour.
+
+
+## SMR-M1 provider runtime and health
+
+- Capabilities (`providers.ts`): token metadata, market/liquidity, wallet balances, labels, plus trade/transfer/token-activity/holders.
+- `apps/web/src/lib/provider-registry.ts` is the only place that turns `SMR_*_PROVIDER` settings into adapters. Services receive interfaces only.
+- Every adapter call goes through `ProviderRuntime`: cache (TTL + max entries), per-minute request limit, timeout, accounting. Errors are redacted (no keys/URLs).
+- Health: `/providers` page, panel on `/radar/settings`, `/api/health` (`checks.providers`). Statuses: ok, degraded, down, idle (never called = unknown), disabled, unavailable.
+- Settings (server env only): `SMR_TOKEN_METADATA_PROVIDER`, `SMR_MARKET_PROVIDER`, `SMR_WALLET_BALANCE_PROVIDER`, `SMR_LABEL_PROVIDER`, `SMR_CACHE_TTL_SECONDS`, `SMR_CACHE_MAX_ENTRIES`, `SMR_PROVIDER_TIMEOUT_MS`, `SMR_PROVIDER_MAX_RPM`, `SMIA_DAILY_API_CAP`.
+- To add a vendor: implement the capability interface, add it in `buildProviders`, extend the setting enum in `env.ts`. No scoring/discovery change.

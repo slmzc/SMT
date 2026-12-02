@@ -7,6 +7,17 @@ Repo baseline: **SMIA v0.4.2** + unreleased M5a/M5b (SMIA numbering). Stack: Nex
 > `ROADMAP.md`, `CHANGELOG.md`, code comments, `docs/*` use **SMIA v1.0** numbers (M0–M14).
 > This file uses **SMR 2.0** numbers (M0–M18), written `SMR-Mx`.
 
+## Status after v0.7.3 (SMR-M4 completed, 2026-12-02)
+- M4 is now **done**: sellability proxy, unique-buyer and volume-quality rules, thresholds UI with audit history, priority-first queue. See CHANGELOG 0.7.3. Apply migration **0021** on live databases. Next free migration: 0022.
+- After upgrading, refresh token research (so snapshots carry buy/sell counts) and re-evaluate tokens; until then the sellability check is "unknown".
+- Remaining partial: M5, M9, M10, M11, M14, M15, M17, M18. Next suggested: M5 (cursor resume, per-buy price) or M11 (label tables).
+
+## Status after v0.7.2 (SMR-M1 completed, 2026-12-02)
+- M1 is now **done**: provider runtime (cache, request limit, timeout, accounting, redaction), Helius balance adapter, known-entity label provider, provider registry, `/providers` health panel + `/api/health`. See CHANGELOG 0.7.2. No migration (next free: 0021).
+- Remaining M1 caveats: adapters fixture-tested only; health is per-process and passive (no active probe, no circuit breaker); the daily budget row still tracks Helius only.
+- **Run `npm ci && npm run ci` first** (this session had no network).
+- Remaining partial: M4, M5, M9, M10, M11, M14, M15, M17, M18.
+
 ## Status after v0.7.1 (M17/M18 partial, 2026-12-01)
 - Added `backtest.ts` harness + tests (look-ahead-safe) and `docs/runbook.md`, `docs/backup-restore.md`. M17 and M18 stay **partial** (see tracker gaps).
 - Verification limits of that session: no network, so `npm ci` was impossible; the new files were checked with strict tsc and an esbuild/assert shim only. **Run `npm ci && npm run ci` first.**

@@ -2,7 +2,7 @@ import "server-only";
 import { evaluateTokenQualification, effectiveQualification, tokenOverrideSchema, type EffectiveQualification, type TokenQualificationResult, type TokenRiskEvidence } from "@smia/shared";
 import { loadConfig } from "./env";
 import { logger } from "./logger";
-import { getTokenQualificationRepository, getTokenRepository, getTokenResearchRepository } from "./repository";
+import { getEarlyBuyerRepository, getTokenQualificationRepository, getTokenQualificationSettingsRepository, getTokenRepository, getTokenResearchRepository } from "./repository";
 import { SolanaTokenRiskProvider } from "./token-risk";
 
 /** Fetches on-chain risk evidence. A provider failure is logged and surfaces as `unknown` checks, never as a pass. */
@@ -26,11 +26,17 @@ export async function evaluateTokenQualificationById(tokenId: string): Promise<T
   ]);
   const token = await tokens.getToken(tokenId);
   if (!token) throw new Error("Token not found");
-  const [meta, market, riskRes] = await Promise.all([
+  const [meta, market, riskRes, settings, buyerCounts] = await Promise.all([
     research.listMetadataSnapshots(tokenId, 1),
     research.listMarketSnapshots(tokenId, 1),
     loadRisk(token.chain, token.address),
+    getTokenQualificationSettingsRepository().then((r) => r.get()),
+    getEarlyBuyerRepository().then((r) => r.countForToken(tokenId)),
   ]);
+  const md = market[0]?.metadata ?? {};
+  const buys = md.buys24h;
+  const sells = md.sells24h;
+  const observedBuyers = buyerCounts.ranked + buyerCounts.excluded;
   const result = evaluateTokenQualification({
     liquidityUsd: market[0]?.liquidityUsd ?? null,
     volume24hUsd: market[0]?.volume24hUsd ?? null,
@@ -41,7 +47,10 @@ export async function evaluateTokenQualificationById(tokenId: string): Promise<T
     risk: riskRes.risk,
     marketCapUsd: market[0] ? (market[0].marketCapUsd ?? null) : undefined,
     pairCreatedAt: market[0] ? ((market[0].metadata?.pairCreatedAt as string | undefined) ?? null) : undefined,
-  });
+    trades24h: market[0] ? (typeof buys === "number" && typeof sells === "number" ? { buys, sells } : null) : undefined,
+    // Distinct, non-excluded buyer wallets; null until early buyers have been extracted for this token.
+    uniqueBuyers: observedBuyers > 0 ? buyerCounts.ranked : null,
+  }, settings);
   if (riskRes.error) result.reasons.push(`Risk provider error: ${riskRes.error}`);
   await qualifications.record(tokenId, result, new Date().toISOString());
   return result;

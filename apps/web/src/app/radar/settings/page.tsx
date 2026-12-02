@@ -9,7 +9,11 @@ import {
   sourceKindFromId,
   type DiscoverySourceKind,
 } from "@smia/shared";
-import { getConfig, getDiscoveryRepository } from "@/lib/repository";
+import { getConfig, getDiscoveryRepository, getRepository, getTokenQualificationSettingsRepository } from "@/lib/repository";
+import { TOKEN_QUALIFICATION_VERSION, type TokenQualificationSettingsPatch } from "@smia/shared";
+import { TokenQualificationForm } from "@/components/token-qualification-form";
+import { providerHealthReport, todayUtc } from "@/lib/provider-registry";
+import { ProviderHealthPanel } from "@/components/provider-health-panel";
 import { EDITABLE_FIELDS, UNAVAILABLE_NOTE, fieldLimits, isSourceConfigurable, type EditableField } from "@/lib/source-settings";
 import { RadarNav } from "@/components/radar-nav";
 import { Badge, Notice, PageHeader } from "@/components/ui";
@@ -26,10 +30,10 @@ const DEFS = [...INTERNAL_SOURCE_DEFS, ...TOKEN_SOURCE_DEFS, LARGE_HOLDER_SOURCE
 export default async function RadarSettingsPage() {
   const cfg = getConfig();
   const live = cfg.mode === "live";
-  let load: { forms: SourceConfigFormProps[]; qualification: Record<string, number>; targets: Awaited<ReturnType<Awaited<ReturnType<typeof getDiscoveryRepository>>["listTargets"]>> } | { error: string };
+  let load: { forms: SourceConfigFormProps[]; qualification: Record<string, number>; tokenSettings: TokenQualificationSettingsPatch; targets: Awaited<ReturnType<Awaited<ReturnType<typeof getDiscoveryRepository>>["listTargets"]>> } | { error: string };
   try {
     const discovery = await getDiscoveryRepository();
-    const [rows, targets, settings] = await Promise.all([discovery.listSources(), discovery.listTargets({ chain: "solana" }), discovery.getSettings()]);
+    const [rows, targets, settings, tokenSettings] = await Promise.all([discovery.listSources(), discovery.listTargets({ chain: "solana" }), discovery.getSettings(), getTokenQualificationSettingsRepository().then((r) => r.get())]);
     const byId = new Map(rows.map((r) => [r.id, r]));
     const forms: SourceConfigFormProps[] = DEFS.map((d) => {
       const row = byId.get(d.id);
@@ -46,11 +50,19 @@ export default async function RadarSettingsPage() {
         registered: Boolean(row),
       };
     });
-    load = { forms, targets, qualification: settings.qualification };
+    load = { forms, targets, qualification: settings.qualification, tokenSettings };
   } catch (e) {
     console.error("radar settings failed", e instanceof Error ? e.message : "unknown");
     load = { error: "Settings could not be loaded. Check the server configuration and try again." };
   }
+
+  let usedToday: number | null = null;
+  try {
+    usedToday = await (await getRepository()).getProviderUsage("helius", todayUtc());
+  } catch {
+    usedToday = null; // shown as "unavailable"; never blocks the page
+  }
+  const health = providerHealthReport(cfg, usedToday);
 
   return (
     <>
@@ -69,6 +81,7 @@ export default async function RadarSettingsPage() {
         <Notice tone="bad" title="Could not load settings">{load.error}</Notice>
       ) : (
         <div className="space-y-4">
+          <ProviderHealthPanel report={health} />
           <section aria-labelledby="src-h" className="space-y-3">
             <h2 id="src-h" className="text-sm font-semibold">Sources</h2>
             {load.forms.map((f) => <SourceConfigForm key={f.id} {...f} />)}
@@ -76,6 +89,10 @@ export default async function RadarSettingsPage() {
           <section aria-labelledby="qual-h" className="space-y-3">
             <h2 id="qual-h" className="text-sm font-semibold">Qualification rules</h2>
             <QualificationForm values={load.qualification} version={QUALIFICATION_VERSION} />
+          </section>
+          <section aria-labelledby="tokqual-h" className="space-y-3">
+            <h2 id="tokqual-h" className="text-sm font-semibold">Token qualification rules</h2>
+            <TokenQualificationForm values={load.tokenSettings} version={TOKEN_QUALIFICATION_VERSION} />
           </section>
           <TokenTargetsPanel targets={load.targets} liveMode={live} hasProvider={Boolean(cfg.heliusKey)} />
           <SeedListForm liveImport={live} />
