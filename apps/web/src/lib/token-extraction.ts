@@ -61,7 +61,6 @@ export async function extractNextQueuedToken(): Promise<QueuedTokenExtractionRes
     getTokenQueueRepository(), getDiscoveryRepository(), getRepository(), getTokenObservationRepository(), getEarlyBuyerRepository(), getExtractionProgressRepository(),
   ]);
 
-  let item: TokenQueueItem | null = await queue.claimNext();
   const item: TokenQueueItem | null = await queue.claimNext();
   let target: { tokenId: string; chain: TokenQueueItem["chain"]; mint: string } | null = item ? { tokenId: item.tokenId, chain: item.chain, mint: item.address } : null;
   if (!target) {
