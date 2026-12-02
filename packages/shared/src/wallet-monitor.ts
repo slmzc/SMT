@@ -211,14 +211,18 @@ export function isWalletPollDue(state: MonitorState | null, tier: MonitorTier, c
 
 export interface MonitorCandidate {
   walletId: string;
-  lifecycle: LifecycleState;
+  /** null = followed by a person without any lifecycle state. */
+  lifecycle: LifecycleState | null;
+  /** Followed by a person: monitored whatever its lifecycle state is, at least at the standard interval. */
+  followed?: boolean;
 }
 
 /** Due wallets, priority tier first, then the longest-unpolled; never more than `maxWalletsPerRun`. */
 export function selectDueWallets(candidates: readonly MonitorCandidate[], states: ReadonlyMap<string, MonitorState>, cfg: MonitorConfig, now: Date): Array<MonitorCandidate & { tier: MonitorTier }> {
   const due: Array<MonitorCandidate & { tier: MonitorTier }> = [];
   for (const c of candidates) {
-    const tier = monitorTierFor(c.lifecycle);
+    let tier = c.lifecycle ? monitorTierFor(c.lifecycle) : null;
+    if (c.followed && tier !== "priority") tier = "standard";
     if (!tier) continue;
     if (tier === "low" && !cfg.lowTierEnabled) continue;
     if (isWalletPollDue(states.get(c.walletId) ?? null, tier, cfg, now)) due.push({ ...c, tier });
@@ -319,6 +323,8 @@ export interface MonitorDeps {
   lifecycle: Pick<WalletLifecycleRepository, "listByStates">;
   wallets: Pick<WalletRepository, "getWallet">;
   provider: TradeHistoryProvider;
+  /** Ids of wallets a person chose to follow. */
+  followed?: () => Promise<readonly string[]>;
   /** Reserve provider calls from the daily budget; returns how many were granted (0..n). */
   reserveCalls: (calls: number) => Promise<number>;
   /** Hand back reserved calls that were not used. */
@@ -360,13 +366,18 @@ export async function runMonitor(deps: MonitorDeps, opts: { trigger: "tick" | "m
 
   const startedAt = now();
   const records = await deps.lifecycle.listByStates(lifecycleStatesFor(cfg), 500);
-  const candidates: MonitorCandidate[] = records.map((r) => ({ walletId: r.walletId, lifecycle: r.state }));
+  const followed = new Set(deps.followed ? await deps.followed() : []);
+  const known = new Set(records.map((r) => r.walletId));
+  const candidates: MonitorCandidate[] = [
+    ...records.map((r) => ({ walletId: r.walletId, lifecycle: r.state as LifecycleState | null, followed: followed.has(r.walletId) })),
+    ...[...followed].filter((id) => !known.has(id)).map((walletId) => ({ walletId, lifecycle: null, followed: true })),
+  ];
   const states = new Map((await deps.monitor.getStates(candidates.map((c) => c.walletId))).map((s) => [s.walletId, s] as const));
   const due = selectDueWallets(candidates, states, cfg, startedAt);
 
   const result: MonitorRunResult = { ...emptyResult("ok", true), walletsCandidates: candidates.length, walletsDue: due.length };
   if (due.length === 0) {
-    return { ...result, status: "idle", stoppedReason: candidates.length === 0 ? "No Qualified or Elite wallets to monitor." : "No wallet is due." };
+    return { ...result, status: "idle", stoppedReason: candidates.length === 0 ? "No Qualified or Elite wallets to monitor, and none followed." : "No wallet is due." };
   }
   const runId = await deps.monitor.startRun({ trigger: opts.trigger, startedAt: startedAt.toISOString() });
   result.runId = runId;
@@ -557,4 +568,26 @@ export class MemoryWalletMonitorRepository implements WalletMonitorRepository {
   async listRuns(limit = 20) {
     return [...this.runs].sort((a, b) => b.startedAt.localeCompare(a.startedAt) || b.id.localeCompare(a.id, undefined, { numeric: true })).slice(0, limit).map((r) => ({ ...r }));
   }
+}
+
+/**
+ * Activity events from transactions the provider PUSHED to us (a webhook), for followed wallets that paid the fee.
+ * Same rules as polling, so a later poll of the same swap is a duplicate and stored once.
+ */
+export function pushedActivity(
+  transactions: readonly unknown[],
+  followed: ReadonlyMap<string, { walletId: string }>,
+  now: Date,
+): NewActivityEvent[] {
+  const detectedAt = now.toISOString();
+  return transactions.flatMap((tx) => {
+    const payer = typeof tx === "object" && tx !== null ? String((tx as { feePayer?: unknown }).feePayer ?? "") : "";
+    const w = followed.get(payer);
+    if (!w) return [];
+    return normalizeHeliusBatch([tx], payer).trades.map((t): NewActivityEvent => ({
+      walletId: w.walletId, chain: "solana", walletAddress: payer, signature: t.signature, tokenMint: t.tokenMint, side: t.side,
+      blockTime: t.blockTime, tokenAmount: t.tokenAmount, quoteMint: t.quoteMint, quoteAmount: t.quoteAmount, quoteKind: t.quoteKind,
+      source: t.source, tier: "standard", detectedAt,
+    }));
+  });
 }

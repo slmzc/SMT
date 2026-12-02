@@ -6,6 +6,7 @@ import {
 import { rebuildClusters } from "./clusters";
 import { HeliusProvider } from "./helius";
 import { logger } from "./logger";
+import { detectWalletName } from "./sns";
 import { getEarlyBuyerRepository, getRepository, getTokenRepository, getWalletLifecycleRepository } from "./repository";
 import { getRuntimeConfig, getSettingValues } from "./runtime-settings";
 import { reevaluateWallet } from "./wallet-lifecycle";
@@ -69,6 +70,7 @@ export async function analyzeTokenStep(tokenId: string, find: boolean, skip: rea
     for (const address of pending.slice(0, PER_STEP)) {
       try {
         await analyzeBuyer(deps, input, address);
+        await detectWalletName(address);
         processed.push(address);
       } catch (e) {
         if (e instanceof TokenAnalysisRefusedError) return { ...fail(e.message), processed, failed };

@@ -73,3 +73,5 @@ export * from "./token-analysis";
 export * from "./network-graph";
 export * from "./synthetic-token";
 export * from "./network-intel";
+export * from "./name-service";
+export * from "./buy-radar";

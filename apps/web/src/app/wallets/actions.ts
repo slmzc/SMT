@@ -7,6 +7,10 @@ import {
   noteSchema,
   tagSchema,
   type WalletStatus,
+  parseDomain,
+  parseImportLines,
+  saveWalletName,
+  isValidAddress,
   normalizeAddress,
   RefreshRefusedError,
   refreshWalletHistory,
@@ -22,10 +26,11 @@ import {
   overrideWalletLifecycle,
   clearLifecycleOverride,
 } from "@smia/shared";
-import { getRepository, getWalletLifecycleRepository } from "@/lib/repository";
+import { getConfig, getRepository, getWalletLifecycleRepository } from "@/lib/repository";
 import { getRuntimeConfig } from "@/lib/runtime-settings";
 import { HeliusProvider } from "@/lib/helius";
 import { logger } from "@/lib/logger";
+import { detectWalletName, domainNotice, lookupDomain } from "@/lib/sns";
 
 export interface ActionState {
   ok: boolean;
@@ -51,7 +56,22 @@ export async function addWalletAction(_prev: ActionState | null, formData: FormD
     tag: (formData.get("tag") as string) || undefined,
   });
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Invalid input" };
-  const { chain, address, reason, tag } = parsed.data;
+  const { chain, reason, tag } = parsed.data;
+  let { address } = parsed.data;
+
+  // A domain name instead of an address: look the owner up here, on the server.
+  const domain = parseDomain(address);
+  let named: string | null = null;
+  if (domain) {
+    if (chain !== "solana") return { ok: false, message: ".sol / .sns names are Solana wallets: choose chain solana." };
+    const found = await lookupDomain(domain);
+    if (!found.ok) return { ok: false, message: found.message };
+    // A preview sends the address it showed, so what is saved is what the person saw.
+    const shown = formData.get("expected");
+    if (shown && shown !== found.address) return { ok: false, message: "The owner of this name changed since it was shown. Search it again." };
+    address = found.address;
+    named = found.domain;
+  }
   // Validate up front so a bad address is a normal form error, not an exception.
   let normalized: string;
   try {
@@ -70,6 +90,8 @@ export async function addWalletAction(_prev: ActionState | null, formData: FormD
       dedupeKey: `manual|${reason ?? ""}`,
     });
     if (tag) await repo.addTag(res.walletId, tag);
+    if (named) await saveWalletName(repo, normalized, named);
+    else if (chain === "solana") await detectWalletName(normalized);
     refresh(res.walletId);
     const note =
       res.status !== "active"
@@ -78,7 +100,7 @@ export async function addWalletAction(_prev: ActionState | null, formData: FormD
     return {
       ok: true,
       walletId: res.walletId,
-      message: res.walletCreated ? "Wallet added." : `Already in the database — provenance ${res.eventAdded ? "merged" : "unchanged"}.${note}`,
+      message: res.walletCreated ? (named ? `Wallet added for ${named}. ${domainNotice(domain!)}`.trim() : "Wallet added.") : `Already in the database — provenance ${res.eventAdded ? "merged" : "unchanged"}.${note}`,
     };
   } catch (e) {
     logger.error("addWalletAction failed", { error: e instanceof Error ? e.message : String(e) });
@@ -348,4 +370,55 @@ export async function clearLifecycleOverrideAction(_prev: ActionState | null, fo
     logger.error("clearLifecycleOverrideAction failed", { error: e instanceof Error ? e.message : String(e) });
     return { ok: false, message: "Could not clear the override." };
   }
+}
+
+export interface ImportState { message: string; results: { line: string; ok: boolean; note: string; walletId?: string }[] }
+
+/** Many wallets at once: addresses or domain names, one per line. Each goes through the same path as a single add. */
+export async function importWalletsAction(_prev: ImportState | null, formData: FormData): Promise<ImportState> {
+  const { lines, dropped } = parseImportLines(String(formData.get("lines") ?? "").slice(0, 20_000));
+  const follow = formData.get("follow") === "on";
+  if (!lines.length) return { message: "Nothing to import.", results: [] };
+  const repo = await getRepository();
+  const results: ImportState["results"] = [];
+  const started = Date.now();
+  for (const line of lines) {
+    // Leave time to answer before the serverless limit; the rest can be pasted again (adding twice is harmless).
+    if (Date.now() - started > 45_000) { results.push({ line: line.raw, ok: false, note: "not processed (time limit): import it again" }); continue; }
+    if (!parseDomain(line.value) && !isValidAddress("solana", line.value)) { results.push({ line: line.raw, ok: false, note: "not a Solana address or .sol / .sns name" }); continue; }
+    const fd = new FormData();
+    fd.set("chain", "solana");
+    fd.set("address", line.value);
+    fd.set("reason", "Imported from a list");
+    const res = await addWalletAction(null, fd);
+    if (!res.ok || !res.walletId) { results.push({ line: line.raw, ok: false, note: res.message }); continue; }
+    try {
+      if (line.label) await repo.setLabel(res.walletId, line.label);
+      if (follow && (await repo.getWallet(res.walletId))?.status === "active") await repo.setFlags(res.walletId, { isMonitored: true, isWatchlisted: true });
+      results.push({ line: line.raw, ok: true, note: res.message, walletId: res.walletId });
+    } catch (e) {
+      logger.error("import follow-up failed", { error: e instanceof Error ? e.message : String(e) });
+      results.push({ line: line.raw, ok: false, note: "saved, but the label or follow setting failed", walletId: res.walletId });
+    }
+  }
+  refresh();
+  const done = results.filter((r) => r.ok).length;
+  return { message: `${done} of ${lines.length} imported.${dropped ? ` ${dropped} lines over the limit of 50 were ignored.` : ""}`, results };
+}
+
+/** Looks up names for saved wallets that have none yet (bounded). */
+export async function findWalletNamesAction(): Promise<void> {
+  try {
+    const repo = await getRepository();
+    const page = await repo.listWallets({ chain: "solana", status: "active", pageSize: 100, sort: "last_seen" });
+    // Invented demo wallets have invented names; never send them to the real service.
+    const wanted = page.items.filter((w) => !w.displayLabel && w.isSynthetic === (getConfig().mode === "demo"));
+    const started = Date.now();
+    for (let i = 0; i < wanted.length && Date.now() - started < 45_000; i += 5) {
+      await Promise.all(wanted.slice(i, i + 5).map((w) => detectWalletName(w.address)));
+    }
+  } catch (e) {
+    logger.error("findWalletNamesAction failed", { error: e instanceof Error ? e.message : String(e) });
+  }
+  refresh();
 }

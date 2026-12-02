@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.7.14] - 2026-12-02
+
+### Solana names and the buy radar
+
+- `.sns` and typed `.sol` names work in search, "add wallet" and a new bulk import (50 lines). A wallet's own name is detected and saved. Old `.sol` names are looked up as `.sns`, and the app says so.
+- Front page "buy radar": tokens that followed wallets are buying in the last 1h / 6h / 24h, alone or together, with money-linked wallets counted once and later sells shown.
+- Fixed: "Add and follow" (introduced in 0.7.13) did not start monitoring; only automatically Qualified/Elite wallets were checked. Followed wallets are now checked too.
+- Optional `POST /api/webhooks/helius` for pushed trades (`SMIA_WEBHOOK_SECRET`). Optional `SNS_PROXY_URL`. No database migration.
+- NOT verified against the live name service or Helius webhook.
+
 ## [0.7.13] - 2026-12-02
 
 - Search looks an address up as soon as it is pasted, and shows live details for addresses not saved yet (token market figures; wallet balance, holdings and recent swaps).

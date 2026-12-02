@@ -15,6 +15,8 @@ export async function quickAddAction(_prev: QuickAddState | null, formData: Form
   fd.set("chain", String(formData.get("chain")));
   fd.set("address", String(formData.get("address")));
   fd.set("reason", "Added from search");
+  const expected = formData.get("expected");
+  if (expected) fd.set("expected", String(expected));
 
   let target: string;
   if (mode === "token" || mode === "token-analyze") {

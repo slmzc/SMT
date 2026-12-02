@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 
-const ADDRESS = /^(?:[1-9A-HJ-NP-Za-km-z]{32,44}|0x[0-9a-fA-F]{40})$/;
+const ADDRESS = /^(?:[1-9A-HJ-NP-Za-km-z]{32,44}|0x[0-9a-fA-F]{40}|[^\s./\\?#]{1,63}\.(?:sol|sns))$/i;
 
 /**
  * Looks an address up as soon as it is pasted (or typed and left alone). Names still need the button or Enter.
@@ -30,7 +30,7 @@ export function SearchBox({ initial = "", id = "q" }: { initial?: string; id?: s
       <form action="/search" method="get" role="search" className="flex w-full gap-2">
         <label className="sr-only" htmlFor={id}>Search wallet or token</label>
         <input id={id} name="q" value={value} onChange={(e) => setValue(e.target.value)} onPaste={() => { pasted.current = true; }}
-          maxLength={100} required autoComplete="off" spellCheck={false} className="input" placeholder="Paste a wallet or token address, or type a name" />
+          maxLength={100} required autoComplete="off" spellCheck={false} className="input" placeholder="Address, paul.sol, or a token name" />
         <button type="submit" className="btn btn-primary">Search</button>
       </form>
       <p aria-live="polite" className="text-xs text-muted">{pending ? "Looking it up…" : ""}</p>

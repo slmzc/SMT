@@ -1,0 +1,111 @@
+import Link from "next/link";
+import { FRESH_MINUTES, RADAR_WINDOWS, type RadarLevel, type RadarWindow } from "@smia/shared";
+import { followWinnersAction } from "@/app/radar-actions";
+import type { loadBuyRadar } from "@/lib/buy-radar";
+import { formatAmount, timeAgo } from "@/lib/format";
+import { CopyButton } from "./copy-button";
+import { RadarLive } from "./radar-live";
+import { TokenLabel } from "./token-label";
+import { Badge } from "./ui";
+
+const LEVEL: Record<RadarLevel, { text: string; tone: "good" | "info" | "neutral"; border: string }> = {
+  crowd: { text: "several buying", tone: "good", border: "border-good" },
+  pair: { text: "two buying", tone: "info", border: "border-accent" },
+  single: { text: "one buying", tone: "neutral", border: "border-line" },
+};
+
+export function BuyRadarPanel({ data, window }: { data: Awaited<ReturnType<typeof loadBuyRadar>>; window: RadarWindow }) {
+  const most = Math.max(1, ...data.tokens.map((t) => t.holders));
+  return (
+    <section className="card card-pad mb-4 space-y-3" aria-labelledby="radar-h">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 id="radar-h" className="font-semibold">What your followed wallets are buying now</h2>
+          <p className="text-xs text-muted">
+            {data.followed.length} wallet(s) followed · last check {data.lastCheck ? timeAgo(data.lastCheck) : "never"} · redraws by itself
+          </p>
+        </div>
+        <nav aria-label="Time window" className="flex gap-1">
+          {(Object.keys(RADAR_WINDOWS) as RadarWindow[]).map((w) => (
+            <Link key={w} href={`/?w=${w}`} scroll={false} aria-current={w === window ? "true" : undefined} className={`btn ${w === window ? "btn-primary" : ""}`}>{w}</Link>
+          ))}
+        </nav>
+      </div>
+
+      {data.synthetic ? <p className="text-xs font-medium text-bad">Demo: these buys are invented.</p> : null}
+      <RadarLive canCheck={data.live} />
+      {data.live && data.paused ? (
+        <p className="text-sm text-warn">Scheduled checking is paused, so nothing is checked while this page is closed. <Link className="underline" href="/activity">Start monitoring</Link></p>
+      ) : null}
+      {data.unfollowedWinners > 0 ? (
+        <form action={followWinnersAction} className="flex flex-wrap items-center gap-2 text-sm">
+          <button type="submit" className="btn btn-primary">Follow all winning wallets</button>
+          <span className="text-muted">{data.unfollowedWinners} winning wallet(s) are not followed yet.</span>
+        </form>
+      ) : null}
+
+      {data.tokens.length === 0 ? (
+        <p className="text-sm text-muted">
+          No buys by followed wallets in the last {window}. {data.followed.length === 0 ? "Follow some wallets first: import them on the Wallet Database page, or follow your winning wallets." : "Trades are only seen from the moment a wallet is first checked."}
+        </p>
+      ) : (
+        <ul className="grid gap-3 lg:grid-cols-2">
+          {data.tokens.map((t) => (
+            <li key={t.mint} className={`rounded-lg border-2 p-3 ${LEVEL[t.level].border}`}>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <TokenLabel mint={t.mint} tokens={data.names} />
+                <span className="flex gap-1">
+                  <Badge tone={LEVEL[t.level].tone}>{LEVEL[t.level].text}</Badge>
+                  {t.fresh > 0 ? <Badge tone="warn">{t.fresh} new in {FRESH_MINUTES}m</Badge> : null}
+                </span>
+              </div>
+              <div className="mt-2 h-2 overflow-hidden rounded-full bg-raised" aria-hidden><div className="h-full bg-good" style={{ width: `${(t.holders / most) * 100}%` }} /></div>
+              <p className="mt-1 text-sm">
+                <b>{t.holders}</b> wallet(s){t.independent < t.holders ? ` (${t.independent} independent)` : ""}
+                {t.boughtSol > 0 ? ` · ${formatAmount(t.boughtSol, 2)} SOL` : ""}{t.boughtUsd > 0 ? ` · ${formatAmount(t.boughtUsd, 0)} USD` : ""}
+                {t.exited > 0 ? <span className="text-warn"> · {t.exited} already sold</span> : null}
+              </p>
+              <p className="text-xs text-muted">first buy {timeAgo(t.firstBuyAt)} · latest {timeAgo(t.lastBuyAt)}</p>
+              <ul className="mt-2 flex flex-wrap gap-1.5">
+                {t.buyers.slice(0, 12).map((b) => {
+                  const id = data.walletIdOf(b.address);
+                  const chip = (
+                    <>
+                      {data.winners.has(b.address) ? <span title="has a recorded winning trade" aria-label="winner">★ </span> : null}
+                      {data.nameOf(b.address)}{b.clusterKey ? " ⛓" : ""}{b.exited ? " (sold)" : ""}
+                    </>
+                  );
+                  return (
+                    <li key={b.address} className={`rounded-full border border-line px-2 py-0.5 text-xs ${b.exited ? "text-muted line-through" : ""}`}>
+                      {id ? <Link href={`/wallets/${id}`} className="hover:underline">{chip}</Link> : chip}
+                    </li>
+                  );
+                })}
+                {t.buyers.length > 12 ? <li className="text-xs text-muted">+{t.buyers.length - 12}</li> : null}
+              </ul>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <p className="text-xs text-muted">
+        ★ has a winning trade · ⛓ in a money-linked cluster (counted once). Several wallets buying can come before a price rise, and can also be one team setting a trap. Check the token yourself; this is not advice.
+        {data.truncated ? " Only the newest 500 trades were read." : ""}
+      </p>
+
+      <details className="text-sm">
+        <summary className="cursor-pointer font-medium">How to make alerts arrive faster</summary>
+        <div className="mt-2 space-y-2">
+          <p>Checking asks for each wallet about every 15 minutes (set on the Settings page). For alerts within seconds, let Helius push the trades:</p>
+          <ol className="list-decimal space-y-1 pl-5">
+            <li>On the server set <code className="font-mono">SMIA_WEBHOOK_SECRET</code> (a random value of 24+ characters), then redeploy. {data.webhookReady ? <Badge tone="good">set</Badge> : <Badge>not set</Badge>}</li>
+            <li>In the Helius dashboard create a webhook: type <b>enhanced</b>, transaction type <b>SWAP</b>, URL <code className="font-mono">https://your-site/api/webhooks/helius</code>, and put the same value in its authentication header.</li>
+            <li>Paste the followed addresses into it. Update the list when you follow more wallets.</li>
+          </ol>
+          {data.followed.length ? <p className="flex items-center gap-2">Followed addresses ({data.followed.length}) <CopyButton value={data.followed.join("\n")} label="Copy all followed addresses" /></p> : null}
+          <p className="text-xs text-muted">Helius charges credits for each pushed transaction; the app’s daily call cap does not cover those.</p>
+        </div>
+      </details>
+    </section>
+  );
+}

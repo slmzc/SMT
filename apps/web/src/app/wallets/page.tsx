@@ -3,12 +3,14 @@ import Link from "next/link";
 import { CANDIDATE_STATUSES, CHAINS, WALLET_SORT_KEYS, WALLET_STATUSES, parseWalletQuery } from "@smia/shared";
 import { getRepository } from "@/lib/repository";
 import { AddWalletForm } from "@/components/add-wallet-form";
-import { bulkWalletStatusAction } from "./actions";
+import { ImportWallets } from "@/components/import-wallets";
+import { bulkWalletStatusAction, findWalletNamesAction } from "./actions";
 import { WalletTable } from "@/components/wallet-table";
 import { PageHeader } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Wallet Database" };
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 const SORT_LABEL: Record<(typeof WALLET_SORT_KEYS)[number], string> = {
   last_seen: "Last seen", first_seen: "First seen", score: "Score", confidence: "Confidence", risk: "Risk", address: "Address", discoveries: "Sources",
@@ -27,9 +29,11 @@ export default async function WalletsPage({ searchParams }: { searchParams: Prom
       />
       <div className="space-y-4">
         <AddWalletForm />
+        <ImportWallets />
 
         <div className="flex flex-wrap gap-2">
           <a className="btn" href="/api/wallets/export" download>Export CSV</a>
+          <form action={findWalletNamesAction}><button className="btn" type="submit">Find .sns names for saved wallets</button></form>
         </div>
 
         <form method="get" className="card card-pad grid gap-3 sm:grid-cols-2 lg:grid-cols-[1.4fr_repeat(4,1fr)_1.5fr_auto] lg:items-end" role="search" aria-label="Filter wallets">

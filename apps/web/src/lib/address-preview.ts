@@ -54,17 +54,18 @@ async function walletFromTrades(trades: Trade[]) {
   return { trades: trades.slice(0, 15), record: trades.length ? judgeTrader(trades) : null, tradedTokens: computePortfolio(trades).positions.length };
 }
 
-async function demoPreview(address: string): Promise<AddressPreview> {
+async function demoPreview(address: string, knownWallet: boolean): Promise<AddressPreview> {
   const isBuyer = Array.from({ length: 12 }, (_, i) => syntheticAddress(`buyer-${i}`)).includes(address);
+  if (!isBuyer && knownWallet) return { kind: "wallet", demo: true, sol: 0, holdings: [], holdingCount: 0, notes: ["Demo name: an invented wallet with no trades."], ...(await walletFromTrades([])) };
   if (!isBuyer) return { ...emptyToken(true), name: "Synthetic demo token", priceUsd: 0.00042, marketCapUsd: 420_000, liquidityUsd: 61_000, volume24hUsd: 188_000, buys24h: 912, sells24h: 640, dex: "synthetic" };
   const page = await new SyntheticTokenProvider(syntheticAddress("demo-token-0")).fetchSwapHistory(address);
   const { trades } = normalizeHeliusBatch(page.transactions, address);
   return { kind: "wallet", demo: true, sol: 12.5, holdings: [], holdingCount: 0, notes: [], ...(await walletFromTrades(trades)) };
 }
 
-async function livePreview(address: string, heliusKey: string | null, dailyCap: number): Promise<AddressPreview> {
+async function livePreview(address: string, heliusKey: string | null, dailyCap: number, knownWallet: boolean): Promise<AddressPreview> {
   const notes: string[] = [];
-  const pair = await new DexScreenerMarketProvider().fetchPair("solana", address).catch((e) => {
+  const pair = knownWallet ? null : await new DexScreenerMarketProvider().fetchPair("solana", address).catch((e) => {
     logger.warn("preview: market lookup failed", { error: e instanceof Error ? e.message : String(e) });
     notes.push("The market data service did not answer.");
     return null;
@@ -87,12 +88,12 @@ async function livePreview(address: string, heliusKey: string | null, dailyCap: 
   const wallets = await getRepository();
   const day = utcDay(new Date());
   // 2 mint checks + 2 balance calls + 1 history page.
-  const lease = await leaseBudget(wallets, { provider: HELIUS, day, calls: 5, dailyCap });
+  const lease = await leaseBudget(wallets, { provider: HELIUS, day, calls: knownWallet ? 3 : 5, dailyCap });
   try {
-    if (lease.granted < 5) return { kind: "unknown", demo: false, notes: [...notes, "Today's provider budget is used up, so no live look-up was made."] };
+    if (lease.granted < (knownWallet ? 3 : 5)) return { kind: "unknown", demo: false, notes: [...notes, "Today's provider budget is used up, so no live look-up was made."] };
     const count = (n: number) => lease.wallets(wallets).addProviderUsage(HELIUS, day, n);
-    await count(2);
-    const mint = await new SolanaOnChainMetadataProvider(heliusKey).fetchTokenMetadata("solana", address).catch(() => null);
+    if (!knownWallet) await count(2);
+    const mint = knownWallet ? null : await new SolanaOnChainMetadataProvider(heliusKey).fetchTokenMetadata("solana", address).catch(() => null);
     if (mint && mint.decimals !== undefined) return { ...emptyToken(false), symbol: mint.symbol ?? null, name: mint.name ?? null, decimals: mint.decimals };
     await count(3);
     const [balance, page] = await Promise.all([
@@ -112,18 +113,20 @@ async function livePreview(address: string, heliusKey: string | null, dailyCap: 
   }
 }
 
-export async function previewAddress(address: string): Promise<AddressPreview> {
+/** `knownWallet`: the address is a name's owner, so don't ask whether it is a token. */
+export async function previewAddress(address: string, knownWallet = false): Promise<AddressPreview> {
   const cfg = await getRuntimeConfig();
-  const hit = cache.get(address);
+  const key = `${knownWallet ? "w:" : ""}${address}`;
+  const hit = cache.get(key);
   if (hit && Date.now() - hit.at < TTL_MS) return hit.value;
   try {
-    const value = cfg.mode === "demo" ? await demoPreview(address)
-      : cfg.mode === "live" ? await livePreview(address, cfg.heliusKey ?? null, cfg.dailyApiCap)
+    const value = cfg.mode === "demo" ? await demoPreview(address, knownWallet)
+      : cfg.mode === "live" ? await livePreview(address, cfg.heliusKey ?? null, cfg.dailyApiCap, knownWallet)
       : { kind: "unknown" as const, demo: false, notes: ["The app is not configured yet."] };
     // Failures are not cached, so a reload tries again.
     if (value.kind !== "unknown") {
       if (cache.size > 200) cache.clear();
-      cache.set(address, { at: Date.now(), value });
+      cache.set(key, { at: Date.now(), value });
     }
     return value;
   } catch (e) {

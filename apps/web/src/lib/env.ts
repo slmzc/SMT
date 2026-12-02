@@ -19,6 +19,8 @@ const schema = z.object({
   SMIA_AUTOMATION_SHARE: z.coerce.number().int().min(10).max(100).default(70),
   /** M4.8: shared secret for POST /api/discovery/tick (>= 24 chars). Unset => the endpoint answers 404. */
   SMIA_CRON_SECRET: z.string().min(24, "SMIA_CRON_SECRET must be at least 24 characters").optional(),
+  SMIA_WEBHOOK_SECRET: z.string().min(24, "SMIA_WEBHOOK_SECRET must be at least 24 characters").optional(),
+  SNS_PROXY_URL: z.union([z.literal("none"), z.string().url().startsWith("https://")]).default("https://sdk-proxy-v2.sns.id"),
   /** SMR-M1: provider selection. `auto` lets the app choose an available adapter; `none` disables the capability. */
   SMR_TOKEN_METADATA_PROVIDER: z.enum(["auto", "helius", "none"]).default("auto"),
   SMR_MARKET_PROVIDER: z.enum(["auto", "dexscreener", "none"]).default("auto"),
@@ -52,6 +54,10 @@ export interface AppConfig {
   automationShare: number;
   /** Server-only secret for the tick endpoint (M4.8). Never logged or returned. */
   cronSecret?: string;
+  /** Value Helius sends in the Authorization header of pushed transactions. Server only. */
+  webhookSecret?: string;
+  /** Base URL of the SNS name proxy, or "none". */
+  snsProxyUrl: string;
   /** SMR-M1 provider selection and cache limits. */
   tokenMetadataProvider: "auto" | "helius" | "none";
   marketProvider: "auto" | "dexscreener" | "none";
@@ -78,6 +84,8 @@ export function loadConfig(source: Record<string, string | undefined> = process.
     SMIA_CANDIDATE_MAX_PAGES: source.SMIA_CANDIDATE_MAX_PAGES || undefined,
     SMIA_AUTOMATION_SHARE: source.SMIA_AUTOMATION_SHARE || undefined,
     SMIA_CRON_SECRET: source.SMIA_CRON_SECRET || undefined,
+    SMIA_WEBHOOK_SECRET: source.SMIA_WEBHOOK_SECRET || undefined,
+    SNS_PROXY_URL: source.SNS_PROXY_URL || undefined,
     SMR_TOKEN_METADATA_PROVIDER: source.SMR_TOKEN_METADATA_PROVIDER || undefined,
     SMR_MARKET_PROVIDER: source.SMR_MARKET_PROVIDER || undefined,
     SMR_WALLET_BALANCE_PROVIDER: source.SMR_WALLET_BALANCE_PROVIDER || undefined,
@@ -112,6 +120,8 @@ export function loadConfig(source: Record<string, string | undefined> = process.
     candidateMaxPages: e.SMIA_CANDIDATE_MAX_PAGES,
     automationShare: e.SMIA_AUTOMATION_SHARE,
     cronSecret: e.SMIA_CRON_SECRET,
+    webhookSecret: e.SMIA_WEBHOOK_SECRET,
+    snsProxyUrl: e.SNS_PROXY_URL,
     tokenMetadataProvider: e.SMR_TOKEN_METADATA_PROVIDER,
     marketProvider: e.SMR_MARKET_PROVIDER,
     walletBalanceProvider: e.SMR_WALLET_BALANCE_PROVIDER,

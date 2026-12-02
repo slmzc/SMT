@@ -4,7 +4,8 @@ import { PreviewCard } from "@/components/address-preview";
 import { QuickAdd } from "@/components/quick-add";
 import { previewAddress } from "@/lib/address-preview";
 import { redirect } from "next/navigation";
-import { explorerUrl, isValidAddress, normalizeAddress, shortAddress, type TokenIdentity } from "@smia/shared";
+import { explorerUrl, isValidAddress, normalizeAddress, parseDomain, saveWalletName, shortAddress, type ParsedDomain, type TokenIdentity } from "@smia/shared";
+import { domainNotice, lookupDomain } from "@/lib/sns";
 import { TokenLabel } from "@/components/token-label";
 import { SearchBox } from "@/components/search-box";
 import { Badge, EmptyState, PageHeader } from "@/components/ui";
@@ -25,6 +26,50 @@ async function safe<T>(run: () => Promise<T>, fallback: T): Promise<T> {
   }
 }
 
+/** `paul.sol` → who holds it, then that wallet. The name is recorded when the wallet is saved. */
+async function DomainResult({ q, domain }: { q: string; domain: ParsedDomain }) {
+  const found = await lookupDomain(domain);
+  const notice = domainNotice(domain);
+  if (!found.ok) {
+    return (
+      <>
+        <PageHeader title={domain.input} />
+        <SearchBox initial={q} />
+        <div className="mt-2"><EmptyState title="Name not found">{found.message} {notice}</EmptyState></div>
+      </>
+    );
+  }
+  const { address } = found;
+  const wallet = await (await getRepository()).findWallet("solana", address);
+  const preview = wallet ? null : await previewAddress(address, true);
+  const names = preview?.kind === "wallet" ? await getTokenNames([...preview.holdings.map((h) => h.mint), ...preview.trades.map((t) => t.tokenMint)]) : new Map<string, TokenIdentity>();
+  if (wallet) await safe(async () => saveWalletName(await getRepository(), address, found.domain), false);
+  return (
+    <>
+      <PageHeader title={found.domain} subtitle={<span className="break-all font-mono">{address}</span>} />
+      <SearchBox initial={q} />
+      {notice ? <p className="mt-2 text-sm text-warn">{notice}</p> : null}
+      <div className="mt-2 card card-pad space-y-4">
+        {wallet ? (
+          <>
+            <p className="text-sm">This wallet is already saved{wallet.displayLabel ? ` as “${wallet.displayLabel}”` : ""}.</p>
+            <Link className="btn btn-primary" href={`/wallets/${wallet.id}`}>Open the wallet</Link>
+          </>
+        ) : (
+          <>
+            <div className="flex flex-wrap items-start gap-2">
+              <QuickAdd chain="solana" address={q} expected={address} mode="wallet" label="Add this wallet" primary />
+              <QuickAdd chain="solana" address={q} expected={address} mode="wallet-follow" label="Add and follow" />
+              <a className="btn" href={explorerUrl("solana", address)} target="_blank" rel="noopener noreferrer">Open in explorer ↗</a>
+            </div>
+            <PreviewCard preview={preview!} tokens={names} />
+          </>
+        )}
+      </div>
+    </>
+  );
+}
+
 export default async function SearchPage({ searchParams }: { searchParams?: Promise<{ q?: string | string[] }> }) {
   const raw = (await searchParams)?.q;
   const q = (Array.isArray(raw) ? raw[0] : raw)?.trim().slice(0, 100) ?? "";
@@ -36,6 +81,9 @@ export default async function SearchPage({ searchParams }: { searchParams?: Prom
       </>
     );
   }
+
+  const domain = parseDomain(q);
+  if (domain) return <DomainResult q={q} domain={domain} />;
 
   const solana = isValidAddress("solana", q);
   const chain = solana ? "solana" : isValidAddress("ethereum", q) ? "ethereum" : null;

@@ -1,5 +1,7 @@
 import Link from "next/link";
-import { CANDIDATE_STATUSES } from "@smia/shared";
+import { CANDIDATE_STATUSES, RADAR_WINDOWS, type RadarWindow } from "@smia/shared";
+import { BuyRadarPanel } from "@/components/buy-radar-panel";
+import { loadBuyRadar } from "@/lib/buy-radar";
 import {
   getClusterRepository,
   getConfig,
@@ -42,7 +44,12 @@ const TASKS = [
   { href: "/activity", icon: "📡", title: "Follow live trades", text: "Watch what your chosen wallets buy and sell." },
 ];
 
-export default async function OverviewPage() {
+export const maxDuration = 60;
+
+export default async function OverviewPage({ searchParams }: { searchParams?: Promise<{ w?: string | string[] }> }) {
+  const w = (await searchParams)?.w;
+  const radarWindow: RadarWindow = typeof w === "string" && w in RADAR_WINDOWS ? (w as RadarWindow) : "6h";
+  const radar = await safe("Buy radar", () => loadBuyRadar(radarWindow));
   const cfg = getConfig();
   const v = getVersion();
 
@@ -97,6 +104,8 @@ export default async function OverviewPage() {
         <SearchBox id="home-search" />
         <p className="mt-2 text-xs text-muted">Paste a wallet or token address, or type a name the app already knows.</p>
       </section>
+
+      {radar.ok ? <BuyRadarPanel data={radar.value} window={radarWindow} /> : <div className="mb-4"><Notice tone="warn" title="The buy radar is unavailable">{radar.error}</Notice></div>}
 
       <section aria-label="What do you want to do?" className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {TASKS.map((t) => (

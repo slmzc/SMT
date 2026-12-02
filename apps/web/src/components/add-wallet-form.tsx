@@ -16,8 +16,8 @@ export function AddWalletForm() {
         </select>
       </div>
       <div>
-        <label className="label" htmlFor="add-address">Wallet address</label>
-        <input id="add-address" name="address" required autoComplete="off" spellCheck={false} placeholder="Paste address" className="input font-mono" />
+        <label className="label" htmlFor="add-address">Wallet address or .sol / .sns name</label>
+        <input id="add-address" name="address" required autoComplete="off" spellCheck={false} placeholder="Address, or paul.sol" className="input font-mono" />
       </div>
       <div>
         <label className="label" htmlFor="add-reason">Reason (optional)</label>

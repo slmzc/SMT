@@ -1,5 +1,10 @@
 # SMR_PROGRESS.md — SMR 2.0 checkpoint (resume file)
 
+## Status after v0.7.14 (names + buy radar, 2026-12-02)
+- `name-service.ts`, `buy-radar.ts`, `lib/sns.ts`, `lib/buy-radar.ts`, `/api/webhooks/helius`. No migration; next free: 0030.
+- Verify live first: SNS proxy v2 (experimental; the new `.sol` is expected Q4 2026 to Q1 2027, re-check `name-service.ts` then), Helius enhanced webhook payload and auth header (Helius names "Parsed Streams" as successor).
+- The Helius webhook address list is maintained by hand. Notifications (M16) are still not built.
+
 ## Status after v0.7.12 (token analysis, 2026-12-02)
 - `token-analysis.ts`, `network-graph.ts`, `swap-balance.ts`, `/winners`, bubble maps. No new migration; next free: 0030 (0029 still required).
 - Verify live first: Helius `/v0/addresses/{mint}/transactions?sort-order=asc` and the balance-change parser. Helius documents "Parsed Events" as the successor of the Enhanced Transactions API: plan a migration.
