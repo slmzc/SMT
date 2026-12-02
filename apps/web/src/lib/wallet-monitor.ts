@@ -1,4 +1,5 @@
 import "server-only";
+import { runEvmMonitor } from "./evm-monitor";
 import { checkMainWallets, reserveBudget, runMonitor, type MainWatchResult, utcDay, type MonitorRunResult, type WalletRecord } from "@smia/shared";
 export { monitorConfigFromEnv } from "./monitor-env";
 import { getMonitorSettings, getRuntimeConfig } from "./runtime-settings";
@@ -31,6 +32,8 @@ export async function runWalletMonitor(trigger: "tick" | "manual", opts: { unatt
   // Repeated checks from an open page nobody may be watching stay inside the automation share, like the scheduled tick.
   const limited = trigger === "tick" || opts.unattended === true;
   const cfg = await getRuntimeConfig();
+  // EVM wallets are checked apart from Solana, so a missing or used-up Helius budget does not stop them.
+  if (cfg.mode === "live" && (trigger === "manual" || !(await (await getWalletMonitorRepository()).getControl()).paused)) await runEvmMonitor(limited);
   if (cfg.mode !== "live" || !cfg.heliusKey) return { ran: false, status: "unavailable", reason: "Live monitoring needs a configured database and HELIUS_API_KEY." };
   const [wallets, lifecycle, monitor] = await Promise.all([getRepository(), getWalletLifecycleRepository(), getWalletMonitorRepository()]);
   const provider = new HeliusProvider(cfg.heliusKey);

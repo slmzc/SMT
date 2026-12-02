@@ -79,6 +79,15 @@ export class MemoryWalletRepository implements WalletRepository, EntityLabelRepo
     return this.now().toISOString();
   }
 
+  async removeWallet(id: string, actor = "user"): Promise<boolean> {
+    const row = this.rows.get(id);
+    if (!row) return false;
+    this.rows.delete(id);
+    this.index.delete(`${row.chain}:${row.address}`);
+    this.audit.push({ at: this.iso(), actor, action: "wallet.remove", walletId: id, detail: { chain: row.chain, address: row.address } });
+    return true;
+  }
+
   async listDiscoveryEvents(opts: { sources: readonly string[]; limit?: number }): Promise<StoredDiscoveryEvent[]> {
     const out: StoredDiscoveryEvent[] = [];
     for (const r of this.rows.values()) {

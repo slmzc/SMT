@@ -10,7 +10,7 @@ import { EvaluateTokenQualificationButton } from "@/components/evaluate-token-qu
 import { getTokenQualificationRepository } from "@/lib/repository";
 import { TokenOverrideForm } from "@/components/token-override-form";
 import { deriveTokenTier, effectiveQualification } from "@smia/shared";
-import { Badge, EmptyState, PageHeader, Notice } from "@/components/ui";
+import { Badge, EmptyState, PageHeader } from "@/components/ui";
 import { AnalyzeToken } from "@/components/analyze-token";
 import { BuyerSummary, VERDICT, pct } from "@/components/buyer-results";
 import { BuyerTable } from "@/components/buyer-table";
@@ -29,15 +29,17 @@ import { getT } from "@/lib/lang-server";
 import { getQuotes } from "@/lib/market";
 import { getTokenSupplies } from "@/lib/token-supply";
 import { getEvmSupply } from "@/lib/evm-read";
+import { EvmLaunchPanel, EvmRiskCard } from "@/components/evm-intel";
 import { loadActivity } from "@/lib/activity";
 import { T } from "@/components/t";
+import { ManageEntry } from "@/components/manage-entry";
 
 export const metadata: Metadata = { title: "Token research" };
 export const dynamic = "force-dynamic";
 /** The analyze action runs in steps; each may take a while. */
 export const maxDuration = 60;
 
-export default async function TokenDetailPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ analyze?: string }> }) {
+export default async function TokenDetailPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ analyze?: string; buyers?: string }> }) {
   const { id } = await params;
   const repo = await getTokenRepository();
   const research = await getTokenResearchRepository();
@@ -58,7 +60,9 @@ export default async function TokenDetailPage({ params, searchParams }: { params
   const tier = deriveTokenTier(effective.status, { liquidityUsd: market[0]?.liquidityUsd, volume24hUsd: market[0]?.volume24hUsd }, tokenSettings);
   if (!token) notFound();
   const latestMarket = market[0];
-  const autoStart = (await searchParams).analyze === "1" && buyers.length === 0;
+  const sp = await searchParams;
+  const autoStart = sp.analyze === "1" && buyers.length === 0;
+  const showBuyers = sp.buyers === "1";
   const topN = (await getSettingValues()).earlyBuyerTopN ?? 20;
   const { views, edges } = await loadTokenBuyers(token, buyers);
   const { view: dev, edges: devEdges } = await loadDevView(token, views.map((v) => v.buyer.walletAddress));
@@ -116,7 +120,7 @@ export default async function TokenDetailPage({ params, searchParams }: { params
       <div className="space-y-4">
         {!shownName || !shownSymbol || shownDecimals === null ? (
           <div className="rounded-lg border border-warn/40 bg-warn/10 px-3 py-2 text-sm text-warn">
-            Token details are not fully resolved yet ({[!shownName && "name", !shownSymbol && "symbol", shownDecimals === null && "decimals"].filter(Boolean).join(", ")} missing). Use <b><T s={"Refresh research"} /></b> to retry; unresolved fields are never guessed.
+            <T s={"Some token details could not be read"} /> ({[!shownName && "name", !shownSymbol && "symbol", shownDecimals === null && "decimals"].filter(Boolean).join(", ")}). <T s={"Press Refresh research. If it stays like this, the address may not be a token on this chain:"} /> <a className="underline" href="#manage"><T s={"Edit or remove"} /></a>
           </div>
         ) : null}
         <section aria-label="Token details" className="card card-pad grid grid-cols-2 gap-3 sm:grid-cols-5">
@@ -136,9 +140,12 @@ export default async function TokenDetailPage({ params, searchParams }: { params
           <div><div className="label"><T s={"Market cap"} /></div><div className="font-medium">{latestMarket?.marketCapUsd != null ? `$${Math.round(latestMarket.marketCapUsd).toLocaleString("en-US")}` : "—"}</div></div>
           <div><div className="label">DEX</div><div className="font-medium">{latestMarket?.dex ?? "—"}</div></div>
         </section>
-        {isEvmChain(token.chain)
-          ? <Notice tone="neutral" title={<T s={"Early buyers are not available for this chain yet"} />}><T s={"Token details and market data are shown. Buyer analysis currently reads Solana only."} /></Notice>
-          : <AnalyzeToken tokenId={token.id} autoStart={autoStart} hasBuyers={views.length > 0} topN={topN} />}
+        {isEvmChain(token.chain) ? (
+          <>
+            <EvmRiskCard chain={token.chain} token={token.address} />
+            <EvmLaunchPanel chain={token.chain} tokenId={token.id} token={token.address} show={showBuyers} />
+          </>
+        ) : <AnalyzeToken tokenId={token.id} autoStart={autoStart} hasBuyers={views.length > 0} topN={topN} />}
         {extractionProgress?.lastError ? <p className="text-xs text-warn">Last queue extraction error: {extractionProgress.lastError}</p> : null}
         {dev ? <DevCard dev={dev} tokens={tokenNames} /> : views.length ? <p className="text-xs text-muted"><T s={"The creator (dev) has not been identified. Press “Update / continue analysis”; it needs the token's very first transaction."} /></p> : null}
         {views.length ? (
@@ -240,6 +247,7 @@ export default async function TokenDetailPage({ params, searchParams }: { params
           <div className="mt-2"><Badge tone={token.status === "active" ? "good" : "neutral"}>{token.status}</Badge></div>
         </div>
       </div>
+      <div className="mt-4"><ManageEntry key={token.id} kind="token" id={token.id} chain={token.chain} address={token.address} /></div>
     </>
   );
 }

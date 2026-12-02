@@ -12,6 +12,7 @@ import { formatDateTime, timeAgo } from "@/lib/format";
 import { Badge, EmptyState, Notice, PageHeader, Stat } from "@/components/ui";
 import { muteWalletAction, retryWalletAction, runMonitorNowAction, setMonitoringPausedAction } from "./actions";
 import { T } from "@/components/t";
+import { EvmActivity } from "@/components/evm-activity";
 
 export const metadata: Metadata = { title: "Live activity" };
 export const dynamic = "force-dynamic";
@@ -52,7 +53,7 @@ export default async function ActivityPage({ searchParams }: { searchParams?: Pr
               <button type="submit" className={`btn ${control.paused ? "btn-primary" : ""}`}>{control.paused ? <T s={"Start monitoring"} /> : <T s={"Pause monitoring"} />}</button>
             </form>
             <form action={runMonitorNowAction}>
-              <button type="submit" className="btn" disabled={!live}><T s={"Run now"} /></button>
+              <button type="submit" className="btn" disabled={!live && !(cfg.mode === "live" && Object.values(cfg.alchemyKeys).some(Boolean))}><T s={"Run now"} /></button>
             </form>
           </>
         }
@@ -179,6 +180,7 @@ export default async function ActivityPage({ searchParams }: { searchParams?: Pr
           )}
         </section>
       </div>
+      <EvmActivity />
     </>
   );
 }

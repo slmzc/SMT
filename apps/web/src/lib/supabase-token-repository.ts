@@ -150,6 +150,14 @@ export class SupabaseTokenRepository implements TokenIntakeRepository {
     return data ? toToken(data as Row) : null;
   }
 
+  async removeToken(id: string): Promise<"removed" | "in_use" | "not_found"> {
+    const { data, error } = await this.db.from("tokens").delete().eq("id", id).select("id");
+    // 23503 = a foreign key without cascade (campaign evidence).
+    if (error?.code === "23503") return "in_use";
+    fail(error, "remove token");
+    return data?.length ? "removed" : "not_found";
+  }
+
   async listTokens(query: TokenQuery = {}): Promise<TokenPage> {
     const pageSize = Math.min(Math.max(1, query.pageSize ?? 25), 100);
     const page = Math.max(1, query.page ?? 1);

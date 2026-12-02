@@ -44,7 +44,7 @@ export async function readSupply(rpc: AlchemyProvider["rpc"], address: string): 
 }
 
 /** Runs one read within the chain's daily cap, cached for 5 minutes. A failure only leaves the figure out. */
-async function budgeted<T>(chain: EvmChain, name: string, calls: number, run: (rpc: AlchemyProvider["rpc"]) => Promise<T | null>): Promise<T | null> {
+export async function budgeted<T>(chain: EvmChain, name: string, calls: number, run: (rpc: AlchemyProvider["rpc"]) => Promise<T | null>): Promise<T | null> {
   const cfg = await getRuntimeConfig();
   const key = cfg.alchemyKeys[chain];
   if (cfg.mode !== "live" || !key) return null;
@@ -76,4 +76,23 @@ async function budgeted<T>(chain: EvmChain, name: string, calls: number, run: (r
 }
 
 export const getEvmBalances = (chain: EvmChain, address: string) => budgeted(chain, `bal:${address}`, 3 + MAX_TOKENS, (rpc) => readBalances(rpc, address));
-export const getEvmSupply = (chain: EvmChain, address: string) => budgeted(chain, `supply:${address}`, 2, (rpc) => readSupply(rpc, address));
+/** Keyless public endpoints, used only for the two token constants when Alchemy cannot answer. */
+const PUBLIC_RPC: Record<EvmChain, string> = { ethereum: "https://ethereum-rpc.publicnode.com", base: "https://mainnet.base.org", bnb: "https://bsc-dataseed.bnbchain.org" };
+
+export const publicRpc = (chain: EvmChain): AlchemyProvider["rpc"] => async (method, params) => {
+  const res = await fetch(PUBLIC_RPC[chain], {
+    method: "POST", headers: { "content-type": "application/json" }, cache: "no-store", signal: AbortSignal.timeout(5_000),
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+  });
+  if (!res.ok) throw new Error(`RPC ${res.status}`);
+  const body = (await res.json()) as { result?: unknown; error?: unknown };
+  if (body.error) throw new Error("RPC error");
+  return body.result;
+};
+
+export async function getEvmSupply(chain: EvmChain, address: string): Promise<EvmSupply | null> {
+  const first = await budgeted(chain, `supply:${address}`, 2, (rpc) => readSupply(rpc, address));
+  if (first) return first;
+  if ((await getRuntimeConfig()).mode !== "live") return null;
+  return readSupply(publicRpc(chain), address).catch(() => null);
+}

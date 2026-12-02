@@ -873,3 +873,18 @@ describe("0031 evm trades", () => {
     await expect(db.query(add, [w, "s2", "ETH"])).rejects.toThrow();
   });
 });
+
+describe("removing a saved wallet or token", () => {
+  it("cascades from the wallet and token tables, keeping append-only history rules out of the way", async () => {
+    const address = "0x" + "d".repeat(40);
+    const id = (await ingest("manual", "rm", "2026-12-01T00:00:00Z", address, "base")).out_wallet_id;
+    await db.query("insert into user_notes (wallet_id, body) values ($1, 'n')", [id]);
+    await db.query("insert into wallet_lifecycle_history (wallet_id, to_state, reason_code, actor) values ($1,'investigating','first_evaluation','system')", [id]);
+    await db.query("delete from wallets where id=$1", [id]);
+    const left = await db.query<{ n: number }>("select (select count(*) from user_notes where wallet_id=$1)::int + (select count(*) from discovery_events where wallet_id=$1)::int n", [id]);
+    expect(left.rows[0]!.n).toBe(0);
+    const t = await db.query<{ id: string }>("insert into tokens (chain, address, source) values ('base', $1, 'manual') returning id", [address]);
+    await db.query("delete from tokens where id=$1", [t.rows[0]!.id]);
+    expect((await db.query<{ n: number }>("select count(*)::int n from tokens where id=$1", [t.rows[0]!.id])).rows[0]!.n).toBe(0);
+  });
+});

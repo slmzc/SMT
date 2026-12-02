@@ -112,6 +112,8 @@ export interface TokenIntakeRepository {
   /** Fill-only update of missing identity fields; never overwrites existing values and never adds an intake event. */
   applyResolvedIdentity(tokenId: string, identity: ResolvedTokenIdentity): Promise<TokenRecord | null>;
   getToken(id: string): Promise<TokenRecord | null>;
+  /** Explicit user action. "in_use" = a reverse-trace campaign holds it as evidence, so it is kept. */
+  removeToken(id: string): Promise<"removed" | "in_use" | "not_found">;
   listTokens(query?: TokenQuery): Promise<TokenPage>;
   listIntakeEvents(tokenId: string, limit?: number): Promise<TokenIntakeEvent[]>;
 }

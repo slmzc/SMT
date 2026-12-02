@@ -246,3 +246,8 @@ Next: balances, token early buyers, money trail for EVM; Helius Parsed Events (c
 
 ## Checkpoint v0.7.26 (2026-12-02)
 EVM gaps audited (table in docs/evm-chains.md). Still Solana only: early buyers, money trail, clusters, profile, monitoring/alerts, risk.
+
+## Checkpoint v0.7.27 (2026-12-02)
+- Basic EVM versions: `evm-intel.ts` (shared + web lib), `evm-monitor.ts`, `components/evm-intel.tsx`, `evm-activity.tsx`, `app/tokens/evm-actions.ts`. No migration; next free: 0032.
+- Still Solana only: radar, signal results, entity profile/graph, automatic discovery. Not verified against live Alchemy / Telegram.
+- Also in 0.7.27: `app/manage-actions.ts`, `components/manage-entry.tsx`, `removeWallet`/`removeToken`, public-RPC decimals fallback. 845 shared + 192 web tests pass; demo-mode browser check only.

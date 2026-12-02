@@ -270,6 +270,16 @@ export class SupabaseWalletRepository implements WalletRepository, EntityLabelRe
     fail(error, "audit");
   }
 
+  async removeWallet(id: string, actor = "user"): Promise<boolean> {
+    const { data, error } = await this.db.from("wallets").delete().eq("id", id).select("chain,address");
+    fail(error, "remove wallet");
+    const row = (data as Row[] | null)?.[0];
+    if (!row) return false;
+    const a = await this.db.from("audit_log").insert({ actor, action: "wallet.remove", entity_type: "wallet", entity_id: id, detail: { chain: row.chain, address: row.address } });
+    fail(a.error, "audit");
+    return true;
+  }
+
   async setStatus(id: string, status: WalletStatus, reason?: string, actor = "user") {
     const { data: before, error: e0 } = await this.db.from("wallets").select("status").eq("id", id).maybeSingle();
     fail(e0, "read status");

@@ -26,7 +26,7 @@ export function parseSupplies(values: unknown, mints: readonly string[]): Map<st
  * Total supply read from the mint accounts: one request per 100 mints, kept for 10 minutes. A failure only leaves the
  * figure out; it is never guessed.
  */
-export async function getTokenSupplies(mints: readonly string[]): Promise<Map<string, TokenSupply>> {
+export async function getTokenSupplies(mints: readonly string[], opts: { fresh?: boolean } = {}): Promise<Map<string, TokenSupply>> {
   const cfg = await getRuntimeConfig();
   const wanted = [...new Set(mints)].filter((m) => isValidAddress("solana", m));
   const out = new Map<string, TokenSupply>();
@@ -36,29 +36,35 @@ export async function getTokenSupplies(mints: readonly string[]): Promise<Map<st
   }
   const missing: string[] = [];
   for (const m of wanted) {
-    const hit = cache.get(m);
+    const hit = opts.fresh ? undefined : cache.get(m);
     if (hit && Date.now() - hit.at < TTL_MS) {
       if (hit.value) out.set(m, hit.value);
     } else missing.push(m);
   }
-  const url = cfg.heliusKey ? `https://mainnet.helius-rpc.com/?api-key=${encodeURIComponent(cfg.heliusKey)}` : "https://api.mainnet-beta.solana.com";
+  // Without a Helius key, or once the budget is used up or Helius fails, the public RPC is asked instead.
+  const publicUrl = "https://api.mainnet-beta.solana.com";
   for (let i = 0; i < Math.min(missing.length, 300); i += 100) {
     const batch = missing.slice(i, i + 100);
     try {
+      let url = publicUrl;
       if (cfg.heliusKey) {
         const lease = await leaseHelius(1, "tick");
         try {
-          if (lease.granted < 1) break;
-          await lease.wallets(await getRepository()).addProviderUsage("helius", new Date().toISOString().slice(0, 10), 1);
+          if (lease.granted >= 1) {
+            await lease.wallets(await getRepository()).addProviderUsage("helius", new Date().toISOString().slice(0, 10), 1);
+            url = `https://mainnet.helius-rpc.com/?api-key=${encodeURIComponent(cfg.heliusKey)}`;
+          }
         } finally {
           await lease.release();
         }
       }
-      const res = await fetch(url, {
+      const ask = (to: string) => fetch(to, {
         method: "POST", headers: { "content-type": "application/json" }, cache: "no-store", signal: AbortSignal.timeout(5_000),
         body: JSON.stringify({ jsonrpc: "2.0", id: "smr-supply", method: "getMultipleAccounts", params: [batch, { encoding: "jsonParsed" }] }),
       });
-      if (!res.ok) throw new Error(`RPC ${res.status}`);
+      let res = await ask(url).catch((e) => { if (url === publicUrl) throw e; return null; });
+      if (url !== publicUrl && !res?.ok) res = await ask(publicUrl);
+      if (!res?.ok) throw new Error(`RPC ${res?.status}`);
       const body = (await res.json()) as { result?: { value?: unknown } };
       if (!body.result) throw new Error("RPC error");
       const found = parseSupplies(body.result.value, batch);

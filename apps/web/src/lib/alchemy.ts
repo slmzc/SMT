@@ -130,7 +130,7 @@ export class AlchemyProvider implements TradeHistoryProvider {
   }
 }
 
-function toTransfer(row: Rec): EvmTransfer | null {
+export function toTransfer(row: Record<string, unknown>): EvmTransfer | null {
   const raw = (row.rawContract ?? {}) as { value?: string | null; address?: string | null; decimal?: string | null };
   const native = row.category === "external" || row.category === "internal";
   const decimals = Number(raw.decimal ?? (native ? 18 : NaN));

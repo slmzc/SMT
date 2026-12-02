@@ -90,6 +90,14 @@ export class MemoryTokenRepository implements TokenIntakeRepository {
     return [...this.tokens.values()].find((t) => t.id === id) ?? null;
   }
 
+  async removeToken(id: string): Promise<"removed" | "in_use" | "not_found"> {
+    const found = [...this.tokens.entries()].find(([, t]) => t.id === id);
+    if (!found) return "not_found";
+    this.tokens.delete(found[0]);
+    for (const [key, e] of this.events) if (e.tokenId === id) this.events.delete(key);
+    return "removed";
+  }
+
   async listTokens(query: TokenQuery = {}): Promise<TokenPage> {
     const pageSize = Math.min(Math.max(1, query.pageSize ?? 25), 100);
     const page = Math.max(1, query.page ?? 1);

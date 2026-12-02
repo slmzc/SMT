@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.7.27] - 2026-12-02
+
+### Added (Ethereum, Base, BNB: basic versions)
+- Contract checks on the token page: owner, proxy slot, mint and pause selectors. Observed facts, not a honeypot test or safety verdict.
+- Early buyers on demand (first transfers, up to 20), first mint receiver, shared first funder of early buyers, and a result check for the first five buyers.
+- Money trail on the wallet page: first funding and native-coin counterparties.
+- Monitoring of followed wallets (three per scheduled run), shown on Live Activity, with Telegram messages only while alerts are ON.
+
+### Added (corrections)
+- "Edit or remove" on wallet and token pages: save the correct address/chain, or delete the entry after confirming.
+
+### Fixed
+- Token decimals: EVM decimals are now stored by Refresh research; when the key or daily budget is unavailable, supply and decimals are read from a public RPC. The unresolved-details notice explains what to do.
+
+### Limitations
+- Radar signals, entity graph and automatic discovery remain Solana only. No database migration in this release.
+
 ## [0.7.26] - 2026-12-02
 
 ### Added

@@ -22,6 +22,8 @@ import { toCandidateSummary, toProvenanceView, toStatusHistory } from "@/lib/pro
 import { getEvmTokenNames, getTokenNames } from "@/lib/token-names";
 import { getEvmBalances } from "@/lib/evm-read";
 import { EvmBalanceList } from "@/components/evm-panels";
+import { EvmMoneyPanel } from "@/components/evm-intel";
+import { ManageEntry } from "@/components/manage-entry";
 import { WalletSummary } from "@/components/wallet-summary";
 import { TradingPanel } from "@/components/trading-panel";
 import { RelationshipPanel } from "@/components/relationship-panel";
@@ -47,8 +49,9 @@ const LIFECYCLE_TONE: Record<LifecycleState, "neutral" | "info" | "good" | "warn
   discovered: "neutral", investigating: "info", emerging: "info", qualified: "good", elite: "good", watch: "warn", rejected: "bad", excluded: "bad",
 };
 
-export default async function WalletProfilePage({ params }: { params: Promise<{ id: string }> }) {
+export default async function WalletProfilePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams?: Promise<{ money?: string }> }) {
   const { id } = await params;
+  const showMoney = (await searchParams)?.money === "1";
   const repo = await getRepository();
   const w = await repo.getWallet(id);
   if (!w) notFound();
@@ -230,7 +233,7 @@ export default async function WalletProfilePage({ params }: { params: Promise<{ 
         {/* Controls */}
         <section className="card card-pad space-y-3" aria-labelledby="ctl-h">
           <h2 id="ctl-h" className="text-sm font-semibold"><T s={"Controls"} /></h2>
-          {isEvmChain(w.chain) ? <p className="text-xs text-warn"><T s={"Live monitoring and alerts read Solana only; following an EVM wallet only marks it."} /></p> : null}
+          {isEvmChain(w.chain) ? <p className="text-xs text-warn"><T s={"EVM: press Monitor to have this wallet checked by the scheduled run. Radar signals stay Solana only."} /></p> : null}
           <div className="flex flex-wrap gap-2">
             <FlagButton id={w.id} flag="watchlist" on={w.isWatchlisted} labelOn="Remove from watchlist" labelOff="Add to watchlist" />
             <FlagButton id={w.id} flag="monitor" on={w.isMonitored} labelOn="Stop monitoring" labelOff="Monitor" />
@@ -304,6 +307,8 @@ export default async function WalletProfilePage({ params }: { params: Promise<{ 
             <EvmBalanceList chain={w.chain} value={evmBalances} />
           </section>
         ) : null}
+
+        {isEvmChain(w.chain) && !w.isSynthetic ? <EvmMoneyPanel chain={w.chain} walletId={w.id} address={w.address} show={showMoney} /> : null}
 
         <TradingPanel wallet={w} trades={trades} disabledReason={disabledReason} tokens={tokens} />
 
@@ -500,6 +505,10 @@ export default async function WalletProfilePage({ params }: { params: Promise<{ 
       </div>
         </div>
       </details>
+
+      <div className="mt-4">
+        <ManageEntry key={w.id} kind="wallet" id={w.id} chain={w.chain} address={w.address} />
+      </div>
 
       <div className="mt-4">
         <Notice tone="neutral" title={<T s={"Keep in mind"} />}><T s={"Scores and risk notes cover only what has been loaded. A wallet address does not necessarily represent a single person or entity."} /></Notice>

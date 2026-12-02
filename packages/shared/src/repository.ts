@@ -31,6 +31,8 @@ export interface WalletRepository {
   findWallet(chain: Chain, address: string): Promise<WalletDetail | null>;
   /** Explicit user action. The only way an archived/excluded wallet becomes active again. */
   setStatus(id: string, status: WalletStatus, reason?: string, actor?: string): Promise<void>;
+  /** Explicit user action: deletes the wallet and everything stored under it. false when it did not exist. */
+  removeWallet(id: string, actor?: string): Promise<boolean>;
   setFlags(id: string, flags: { isWatchlisted?: boolean; isMonitored?: boolean }, actor?: string): Promise<void>;
   setLabel(id: string, label: string | null): Promise<void>;
   /** `origin` defaults to "user". Engines (M4.7 candidate:qualified, src:*) pass "auto". */
