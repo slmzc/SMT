@@ -20,6 +20,9 @@ const schema = z.object({
   /** M4.8: shared secret for POST /api/discovery/tick (>= 24 chars). Unset => the endpoint answers 404. */
   SMIA_CRON_SECRET: z.string().min(24, "SMIA_CRON_SECRET must be at least 24 characters").optional(),
   SMIA_WEBHOOK_SECRET: z.string().min(24, "SMIA_WEBHOOK_SECRET must be at least 24 characters").optional(),
+  /** Telegram alerts. Both are needed; alerts also have to be switched ON in the app. A wrong value only disables alerts. */
+  TELEGRAM_BOT_TOKEN: z.string().optional(),
+  TELEGRAM_CHAT_ID: z.string().optional(),
   SNS_PROXY_URL: z.union([z.literal("none"), z.string().url().startsWith("https://")]).default("https://sdk-proxy-v2.sns.id"),
   /** SMR-M1: provider selection. `auto` lets the app choose an available adapter; `none` disables the capability. */
   SMR_TOKEN_METADATA_PROVIDER: z.enum(["auto", "helius", "none"]).default("auto"),
@@ -56,6 +59,8 @@ export interface AppConfig {
   cronSecret?: string;
   /** Value Helius sends in the Authorization header of pushed transactions. Server only. */
   webhookSecret?: string;
+  telegramBotToken?: string;
+  telegramChatId?: string;
   /** Base URL of the SNS name proxy, or "none". */
   snsProxyUrl: string;
   /** SMR-M1 provider selection and cache limits. */
@@ -85,6 +90,8 @@ export function loadConfig(source: Record<string, string | undefined> = process.
     SMIA_AUTOMATION_SHARE: source.SMIA_AUTOMATION_SHARE || undefined,
     SMIA_CRON_SECRET: source.SMIA_CRON_SECRET || undefined,
     SMIA_WEBHOOK_SECRET: source.SMIA_WEBHOOK_SECRET || undefined,
+    TELEGRAM_BOT_TOKEN: source.TELEGRAM_BOT_TOKEN?.trim() || undefined,
+    TELEGRAM_CHAT_ID: source.TELEGRAM_CHAT_ID?.trim() || undefined,
     SNS_PROXY_URL: source.SNS_PROXY_URL || undefined,
     SMR_TOKEN_METADATA_PROVIDER: source.SMR_TOKEN_METADATA_PROVIDER || undefined,
     SMR_MARKET_PROVIDER: source.SMR_MARKET_PROVIDER || undefined,
@@ -121,6 +128,8 @@ export function loadConfig(source: Record<string, string | undefined> = process.
     automationShare: e.SMIA_AUTOMATION_SHARE,
     cronSecret: e.SMIA_CRON_SECRET,
     webhookSecret: e.SMIA_WEBHOOK_SECRET,
+    telegramBotToken: e.TELEGRAM_BOT_TOKEN,
+    telegramChatId: e.TELEGRAM_CHAT_ID,
     snsProxyUrl: e.SNS_PROXY_URL,
     tokenMetadataProvider: e.SMR_TOKEN_METADATA_PROVIDER,
     marketProvider: e.SMR_MARKET_PROVIDER,

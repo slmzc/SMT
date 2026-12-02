@@ -1,5 +1,10 @@
 # SMR_PROGRESS.md — SMR 2.0 checkpoint (resume file)
 
+## Status after v0.7.19 (alerts and signal results, 2026-12-02)
+- Built: M16 Telegram alerts (default OFF), signal log with 1h/24h/7d outcomes, sell/move panel, status card, entry market cap, radar risk warnings, bot filter, weak exchange matching. See `docs/alerts.md`.
+- Migration 0030 added. Next free migration: 0031.
+- Not verified live. Backtesting is still partial (no fees/slippage, no stored-history replay).
+
 ## Status after v0.7.15 (LK time, dev, visuals, 2026-12-02)
 - `lk-time.ts` (display only; add new dates through `lib/format.ts`), `token-dev.ts` (stored as discovery source `token-dev`), `components/viz/*`, `dev-card.tsx`. No migration; next free: 0030.
 - Verify live: that the first transaction returned for a mint is its creation (long-lived tokens beyond the paging limit give no dev by design).

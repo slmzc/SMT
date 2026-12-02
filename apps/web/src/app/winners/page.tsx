@@ -25,13 +25,14 @@ const TONE: Record<TraderGrade, "good" | "info" | "neutral" | "bad"> = { consist
 const SORTS = { sol: "Most SOL gained", wins: "Most tokens won", roi: "Biggest % gain" } as const;
 type Sort = keyof typeof SORTS;
 
-export default async function WinnersPage({ searchParams }: { searchParams: Promise<{ sort?: string }> }) {
-  const asked = (await searchParams).sort;
+export default async function WinnersPage({ searchParams }: { searchParams: Promise<{ sort?: string; bots?: string }> }) {
+  const { sort: asked, bots } = await searchParams;
+  const hideBots = bots === "hide";
   const sort: Sort = asked && Object.hasOwn(SORTS, asked) ? (asked as Sort) : "sol";
   const { winnerEvents: events, lookup, names: tokens, records, teams, teamOf, next, nameOf, hubCount, checked } = await loadWinnerIntel();
   const links: WinnerLink[] = events.flatMap((e) => {
     const mint = String(e.event.metadata?.mint ?? "");
-    if (!mint || lookup.get(e.address)?.status === "excluded") return [];
+    if (!mint || lookup.get(e.address)?.status === "excluded" || (hideBots && records.get(e.address)?.grade === "fast-bot")) return [];
     const roi = Number(e.event.metadata?.roiPct);
     return [{ wallet: e.address, walletId: e.walletId, walletLabel: lookup.get(e.address)?.displayLabel ?? shortAddress(e.address, 5, 5), mint, tokenLabel: tokens.get(mint)?.symbol ?? shortAddress(mint, 4, 4), roi: Number.isFinite(roi) ? roi : null }];
   });
@@ -159,7 +160,8 @@ export default async function WinnersPage({ searchParams }: { searchParams: Prom
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-sm font-semibold">{ranked.length} wallets · largest first</h2>
               <nav aria-label="Sort wallets" className="flex flex-wrap gap-1">
-                {(Object.keys(SORTS) as Sort[]).map((k) => <Link key={k} scroll={false} aria-current={k === sort ? "true" : undefined} className={`btn ${k === sort ? "btn-primary" : ""}`} href={`/winners?sort=${k}`}>{SORTS[k]}</Link>)}
+                {(Object.keys(SORTS) as Sort[]).map((k) => <Link key={k} scroll={false} aria-current={k === sort ? "true" : undefined} className={`btn ${k === sort ? "btn-primary" : ""}`} href={`/winners?sort=${k}${hideBots ? "&bots=hide" : ""}`}>{SORTS[k]}</Link>)}
+                <Link scroll={false} aria-pressed={hideBots} className={`btn ${hideBots ? "btn-primary" : ""}`} href={`/winners?sort=${sort}${hideBots ? "" : "&bots=hide"}`} title="Wallets that usually sell within a minute of buying">Hide fast bots</Link>
               </nav>
             </div>
             <ul className="divide-y divide-line">

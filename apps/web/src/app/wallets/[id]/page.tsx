@@ -11,7 +11,7 @@ import { loadDevs } from "@/lib/dev-intel";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { buildEntityIndex, explorerUrl, shortAddress, utcDay, LIFECYCLE_LABELS, type LifecycleHistoryEntry, type LifecycleState, type WalletLifecycleRecord } from "@smia/shared";
+import { buildEntityIndex, explorerUrl, matchThroughExchange, shortAddress, utcDay, LIFECYCLE_LABELS, type LifecycleHistoryEntry, type LifecycleState, type WalletLifecycleRecord } from "@smia/shared";
 import { computeWalletUnrealizedPnl } from "@/lib/wallet-unrealized";
 import { computeWalletScoreV2 } from "@/lib/wallet-score-v2";
 import { getDiscoveryRepository, getRepository, getWalletLifecycleRepository } from "@/lib/repository";
@@ -97,6 +97,11 @@ export default async function WalletProfilePage({ params }: { params: Promise<{ 
   const provenance = w.provenance.map((p) => toProvenanceView(p, { synthetic: w.isSynthetic, chain: w.chain }));
   const entities = buildEntityIndex(entityList);
   const relLookup = await repo.lookupWallets(w.chain, [...new Set(edges.flatMap((e) => [e.from, e.to]))]);
+  // Exchanges that paid this wallet, and what had been sent into them (stored transfers only).
+  const isExchange = (a: string) => entities.get(w.chain, a)?.kind === "exchange";
+  const payingExchanges = [...new Set(edges.filter((e) => e.directed && e.to === w.address && isExchange(e.from)).map((e) => e.from))].slice(0, 3);
+  const exchangeEdges = (await Promise.all(payingExchanges.map((address) => repo.listRelationships({ chain: w.chain, address, limit: 500 })))).flat();
+  const exchangeMatches = payingExchanges.length ? matchThroughExchange(w.address, exchangeEdges, isExchange).slice(0, 5) : [];
   const traceDisabled =
     cfg.mode !== "live" ? "Demo mode: no live provider is connected, so tracing is disabled (synthetic relationships may still be shown)."
     : !cfg.heliusKey ? "Set HELIUS_API_KEY in the server environment to enable tracing."
@@ -165,6 +170,20 @@ export default async function WalletProfilePage({ params }: { params: Promise<{ 
           ) : <p className="text-sm text-muted">No main wallet found behind this one in the loaded transfers.</p>}
           {asMain.length ? <OperatorList operators={asMain} watched={ops.watched} /> : null}
           <p className="text-xs text-muted">Watching it as a main wallet follows each new wallet it sends 0.3 SOL or more.</p>
+        </section>
+      ) : null}
+
+      {exchangeMatches.length ? (
+        <section className="card card-pad mb-4 space-y-2 border-2 border-line" aria-labelledby="ex-h">
+          <h2 id="ex-h" className="text-sm font-semibold">Possible link through an exchange <Badge tone="warn">weak clue</Badge></h2>
+          <ul className="space-y-1 text-sm">
+            {exchangeMatches.map((m) => (
+              <li key={`${m.from}${m.receivedAt}`}>
+                <Link className="font-mono underline" href={`/search?q=${m.from}`}>{shortAddress(m.from, 5, 5)}</Link> sent {m.sentSol.toFixed(2)} SOL to {entities.get(w.chain, m.exchange)?.label ?? "an exchange"} on {formatDateTime(m.sentAt)}; this wallet received {m.receivedSol.toFixed(2)} SOL from it on {formatDateTime(m.receivedAt)}.
+              </li>
+            ))}
+          </ul>
+          <p className="text-xs text-muted">Guessed only from a similar amount and a short wait. Exchanges serve very many people, so this can easily be coincidence. It is never used to group wallets.</p>
         </section>
       ) : null}
 

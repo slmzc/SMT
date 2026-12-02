@@ -1,4 +1,5 @@
 import { getConfig } from "@/lib/repository";
+import { beat } from "@/lib/alerts";
 import { runWalletMonitor } from "@/lib/wallet-monitor";
 import { TICK_SECRET_HEADER, secretsMatch } from "@/lib/tick";
 import { logger } from "@/lib/logger";
@@ -24,6 +25,7 @@ export async function POST(req: Request) {
   const supplied = req.headers.get(TICK_SECRET_HEADER) ?? "";
   if (!supplied || !secretsMatch(supplied, cfg.cronSecret)) return json({ ok: false }, 401);
   try {
+    await beat("cron");
     const r = await runWalletMonitor("tick");
     if (!r.ran && r.status === "unavailable") return json({ ok: true, ran: false, status: r.status }, 200);
     const out = r as Exclude<typeof r, { status: "unavailable" }>;

@@ -852,3 +852,15 @@ describe("0029 token identities", () => {
     await expect(db.query(add, ["M3", "A".repeat(17), null])).rejects.toThrow();
   });
 });
+
+describe("0030 signal tracking", () => {
+  it("stores one signal per key and rejects bad rows", async () => {
+    const add = "insert into radar_signals (dedupe_key, kind, mint, created_at, independent, price_usd) values ($1, $2, 'M', now(), $3, $4)";
+    await db.query(add, ["k1", "buy", 2, 0.5]);
+    await expect(db.query(add, ["k1", "buy", 2, 0.5])).rejects.toThrow();
+    await expect(db.query(add, ["k2", "hold", 2, 0.5])).rejects.toThrow();
+    await expect(db.query(add, ["k3", "buy", 0, 0.5])).rejects.toThrow();
+    await expect(db.query(add, ["k4", "buy", 2, 0])).rejects.toThrow();
+    await db.query("insert into app_heartbeats (name, at) values ('monitor', now()) on conflict (name) do update set at = excluded.at");
+  });
+});

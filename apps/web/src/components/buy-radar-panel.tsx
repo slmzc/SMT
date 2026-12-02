@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { FRESH_MINUTES, PROOF_TEXT, RADAR_WINDOWS, type RadarLevel, type RadarWindow } from "@smia/shared";
 import { followWinnersAction } from "@/app/radar-actions";
-import type { loadBuyRadar } from "@/lib/buy-radar";
+import type { loadBuyRadar, loadRadarExtras } from "@/lib/buy-radar";
 import { formatAmount, formatDateTime, timeAgo } from "@/lib/format";
 import { CopyButton } from "./copy-button";
 import { RadarLive } from "./radar-live";
@@ -15,7 +15,9 @@ const LEVEL: Record<RadarLevel, { text: string; tone: "good" | "info" | "neutral
   single: { text: "one buying", tone: "neutral", border: "border-line" },
 };
 
-export function BuyRadarPanel({ data, window }: { data: Awaited<ReturnType<typeof loadBuyRadar>>; window: RadarWindow }) {
+const money = (n: number) => `$${new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(n)}`;
+
+export function BuyRadarPanel({ data, window, extras, hideBots }: { data: Awaited<ReturnType<typeof loadBuyRadar>>; window: RadarWindow; extras: Awaited<ReturnType<typeof loadRadarExtras>> | null; hideBots: boolean }) {
   const most = Math.max(1, ...data.tokens.map((t) => t.holders));
   return (
     <section className="card card-pad mb-4 space-y-3" aria-labelledby="radar-h">
@@ -26,10 +28,11 @@ export function BuyRadarPanel({ data, window }: { data: Awaited<ReturnType<typeo
             {data.followed.length} wallet(s) followed · {data.mains} main wallet(s) watched · last check {data.lastCheck ? `${formatDateTime(data.lastCheck)} (${timeAgo(data.lastCheck)})` : "never"} · redraws by itself
           </p>
         </div>
-        <nav aria-label="Time window" className="flex gap-1">
+        <nav aria-label="Time window" className="flex flex-wrap gap-1">
           {(Object.keys(RADAR_WINDOWS) as RadarWindow[]).map((w) => (
-            <Link key={w} href={`/?w=${w}`} scroll={false} aria-current={w === window ? "true" : undefined} className={`btn ${w === window ? "btn-primary" : ""}`}>{w}</Link>
+            <Link key={w} href={`/?w=${w}${hideBots ? "&bots=hide" : ""}`} scroll={false} aria-current={w === window ? "true" : undefined} className={`btn ${w === window ? "btn-primary" : ""}`}>{w}</Link>
           ))}
+          <Link href={`/?w=${window}${hideBots ? "" : "&bots=hide"}`} scroll={false} aria-pressed={hideBots} className={`btn ${hideBots ? "btn-primary" : ""}`} title="Wallets that usually sell within a minute of buying">Hide bots{data.bots.size ? ` (${data.bots.size})` : ""}</Link>
         </nav>
       </div>
 
@@ -66,6 +69,24 @@ export function BuyRadarPanel({ data, window }: { data: Awaited<ReturnType<typeo
                 {t.boughtSol > 0 ? ` · ${formatAmount(t.boughtSol, 2)} SOL` : ""}{t.boughtUsd > 0 ? ` · ${formatAmount(t.boughtUsd, 0)} USD` : ""}
                 {t.exited > 0 ? <span className="text-warn"> · {t.exited} already sold</span> : null}
               </p>
+              {(() => {
+                const then = extras?.entryCap.get(t.mint);
+                const now = extras?.quotes.get(t.mint)?.marketCapUsd;
+                const risk = extras?.risks.get(t.mint);
+                const oneGroup = t.holders > 1 && t.independent === 1;
+                return (
+                  <>
+                    {then || now ? (
+                      <p className="text-sm" title="Estimated from the price paid and total supply; SOL is converted at today’s price">
+                        Market cap: {then ? <>first buy about <b>{money(then)}</b></> : "at first buy unknown"}{now ? <> · now <b>{money(now)}</b></> : ""}
+                      </p>
+                    ) : null}
+                    {oneGroup ? <p className="text-xs text-warn">⚠ All these buyers belong to one linked group.</p> : null}
+                    {risk?.warnings.map((w) => <p key={w} className="text-xs text-bad">⚠ {w}</p>)}
+                    {extras && !risk?.checked ? <p className="text-xs text-muted">Token risks not checked.</p> : null}
+                  </>
+                );
+              })()}
               <p className="text-xs text-muted">first buy {formatDateTime(t.firstBuyAt)} ({timeAgo(t.firstBuyAt)}) · latest {formatDateTime(t.lastBuyAt)}</p>
               <BuySteps from={data.from.toISOString()} to={data.now.toISOString()} joins={t.buyers.map((b) => ({ at: b.firstBuyAt, name: data.nameOf(b.address) }))} />
               {(() => {
@@ -84,6 +105,7 @@ export function BuyRadarPanel({ data, window }: { data: Awaited<ReturnType<typeo
                   const chip = (
                     <>
                       {data.devs.has(b.address) ? <b className="text-warn" title="created a token that was analyzed">DEV </b> : null}
+                      {data.bots.has(b.address) ? <b className="text-bad" title="usually sells within a minute of buying">BOT </b> : null}
                       {(() => {
                         const op = data.ops.operatorOf.get(b.address);
                         if (op && (op.proof === "proven" || op.proof === "repeated")) return <span title={`${PROOF_TEXT[op.proof].label}: ${op.tokensWon.length} tokens won`} aria-label="won repeatedly">★ </span>;

@@ -23,6 +23,8 @@ import { buildNetworkView } from "@/lib/network-view";
 import { getTokenNames } from "@/lib/token-names";
 import { getSettingValues } from "@/lib/runtime-settings";
 import { formatDateTime, formatInt, formatSupply } from "@/lib/format";
+import { SOL_MINT, impliedMarketCap } from "@smia/shared";
+import { getQuotes } from "@/lib/market";
 import { getTokenSupplies } from "@/lib/token-supply";
 import { loadActivity } from "@/lib/activity";
 
@@ -78,6 +80,14 @@ export default async function TokenDetailPage({ params, searchParams }: { params
     : null;
   const ops = await loadOperators(views.map((v) => v.buyer.walletAddress), new Map(views.map((v) => [v.buyer.walletAddress, v.buyer.firstBuyAt])));
   const supply = token.chain === "solana" ? (await getTokenSupplies([token.address])).get(token.address) : undefined;
+  // Market cap implied by each buyer's first buy; SOL is converted at today's price, so it is an estimate.
+  const solUsd = (await getQuotes([SOL_MINT])).get(SOL_MINT)?.priceUsd ?? null;
+  const entryCaps: Record<string, number> = {};
+  for (const { buyer } of views) {
+    const usd = buyer.quoteAmount == null ? null : buyer.quoteKind === "USD" ? buyer.quoteAmount : buyer.quoteKind === "SOL" && solUsd ? buyer.quoteAmount * solUsd : null;
+    const cap = usd !== null && buyer.tokenAmount && supply ? impliedMarketCap(usd, buyer.tokenAmount, supply.supply) : null;
+    if (cap !== null) entryCaps[buyer.id] = cap;
+  }
   const activity = Object.fromEntries(await loadActivity(views.flatMap((v) => (v.walletId ? [{ address: v.buyer.walletAddress, walletId: v.walletId }] : []))));
   const tokenNames = await getTokenNames([token.address, ...views.flatMap((v) => v.otherWins.slice(0, 3).map((r) => r.mint)), ...(dev?.otherTokens.map((t) => t.mint) ?? [])]);
   // Stored research first; otherwise what the name look-up and the mint account say.
@@ -111,6 +121,7 @@ export default async function TokenDetailPage({ params, searchParams }: { params
           <div><div className="label">Price</div><div className="font-medium">{latestMarket?.priceUsd != null ? `$${latestMarket.priceUsd}` : "—"}</div></div>
           <div><div className="label">Liquidity</div><div className="font-medium">{latestMarket?.liquidityUsd != null ? `$${Math.round(latestMarket.liquidityUsd).toLocaleString("en-US")}` : "—"}</div></div>
           <div><div className="label">24h volume</div><div className="font-medium">{latestMarket?.volume24hUsd != null ? `$${Math.round(latestMarket.volume24hUsd).toLocaleString("en-US")}` : "—"}</div></div>
+          <div><div className="label">Market cap</div><div className="font-medium">{latestMarket?.marketCapUsd != null ? `$${Math.round(latestMarket.marketCapUsd).toLocaleString("en-US")}` : "—"}</div></div>
           <div><div className="label">DEX</div><div className="font-medium">{latestMarket?.dex ?? "—"}</div></div>
         </section>
         <AnalyzeToken tokenId={token.id} autoStart={autoStart} hasBuyers={views.length > 0} topN={topN} />
@@ -122,7 +133,7 @@ export default async function TokenDetailPage({ params, searchParams }: { params
               <h2 id="eb-h" className="text-sm font-semibold">Early buyers <span className="font-normal text-muted">({buyerCounts.ranked} ranked, {buyerCounts.excluded} pools/services left out)</span></h2>
               {views.some((v) => !v.buyer.launchReached) ? <p className="text-xs text-warn">Some ranks mean “earliest observed”, not “first ever”.</p> : null}
               <BuyerSummary views={views} />
-              <BuyerTable activity={activity} views={views} tokens={tokenNames} dev={dev?.record.address} trails={ops.trails} repeatOperators={new Set([...ops.operatorOf].filter(([, o]) => o.proof === "proven" || o.proof === "repeated").map(([a]) => a))} />
+              <BuyerTable entryCaps={entryCaps} activity={activity} views={views} tokens={tokenNames} dev={dev?.record.address} trails={ops.trails} repeatOperators={new Set([...ops.operatorOf].filter(([, o]) => o.proof === "proven" || o.proof === "repeated").map(([a]) => a))} />
             </section>
             <section className="card card-pad space-y-2" aria-labelledby="mw-h">
               <h2 id="mw-h" className="text-sm font-semibold">Main wallets behind these buyers</h2>

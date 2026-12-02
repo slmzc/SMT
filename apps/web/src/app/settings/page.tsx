@@ -10,6 +10,8 @@ import { monitorConfigFromEnv } from "@/lib/monitor-env";
 import { getAppSettingsRepository, getConfig } from "@/lib/repository";
 import { getSettingValues } from "@/lib/runtime-settings";
 import { earlyBuyerSettingsFromEnv, extractionLimitsFromEnv } from "@/lib/token-extraction";
+import { ALERTS_KEY } from "@/lib/alerts";
+import { telegramReady } from "@/lib/telegram";
 import { saveSettingsAction } from "./actions";
 
 export const metadata: Metadata = { title: "Settings" };
@@ -22,6 +24,7 @@ const NOTES: Record<SettingGroupId, string> = {
   extraction: "Used by the next extraction run. Buyers already stored are re-ranked with the new bounds when their token is extracted again.",
   lifecycle: "Used the next time a wallet is re-evaluated. Existing tiers do not change until then.",
   consensus: "Used the next time signals are recalculated.",
+  alerts: "Used when alerts are ON. Switch them on or off on the Alerts page.",
 };
 
 export default async function SettingsPage({ searchParams }: { searchParams?: Promise<{ saved?: string; error?: string; group?: string }> }) {
@@ -43,14 +46,16 @@ export default async function SettingsPage({ searchParams }: { searchParams?: Pr
     qualifiedConfidence: DEFAULT_LIFECYCLE_CONFIG.minConfidence.qualified, eliteConfidence: DEFAULT_LIFECYCLE_CONFIG.minConfidence.elite,
     consensusWindowMinutes: DEFAULT_CONSENSUS_CONFIG.windowMinutes, consensusCooldownMinutes: DEFAULT_CONSENSUS_CONFIG.cooldownMinutes,
     consensusMinGroups: DEFAULT_CONSENSUS_CONFIG.minGroups,
+    alertMinBuyers: 2, alertMinSellers: 1, alertSkipBots: 1,
   };
   const secrets: [string, boolean][] = [
     ["Database URL and service key", Boolean(cfg.supabaseUrl && cfg.supabaseKey)],
     ["HELIUS_API_KEY", Boolean(cfg.heliusKey)],
     ["SMIA_CRON_SECRET (scheduled endpoints)", Boolean(cfg.cronSecret)],
     ["SMIA_ACCESS_PASSWORD", cfg.hasAccessPassword],
+    ["Telegram bot token and chat id (alerts)", telegramReady()],
   ];
-  const label = (key: string) => SETTING_DEFS.find((d) => d.key === key)?.label ?? key;
+  const label = (key: string) => (key === ALERTS_KEY ? "Telegram alerts (1 = on)" : SETTING_DEFS.find((d) => d.key === key)?.label ?? key);
 
   return (
     <>
@@ -113,7 +118,7 @@ export default async function SettingsPage({ searchParams }: { searchParams?: Pr
             <li><Link className="underline" href="/radar/settings">Discovery sources, wallet and token qualification rules, token targets, seed import</Link></li>
             <li><Link className="underline" href="/wallets">Excluding a wallet</Link> (wallet page, change status)</li>
             <li><Link className="underline" href="/providers">Provider health and today&apos;s usage</Link></li>
-            <li>Only Solana is supported, so there is no per-chain switch. Telegram alerts are not built yet (M16).</li>
+            <li>Only Solana is supported, so there is no per-chain switch. Telegram alerts are switched on or off on the <Link className="underline" href="/alerts">Alerts page</Link>.</li>
           </ul>
         </section>
 

@@ -1,7 +1,10 @@
 import Link from "next/link";
 import { CANDIDATE_STATUSES, RADAR_WINDOWS, type RadarWindow } from "@smia/shared";
 import { BuyRadarPanel } from "@/components/buy-radar-panel";
-import { loadBuyRadar } from "@/lib/buy-radar";
+import { loadBuyRadar, loadRadarExtras } from "@/lib/buy-radar";
+import { HealthCard } from "@/components/health-card";
+import { SellPanel } from "@/components/sell-panel";
+import { loadHealth } from "@/lib/health";
 import {
   getClusterRepository,
   getConfig,
@@ -46,10 +49,14 @@ const TASKS = [
 
 export const maxDuration = 60;
 
-export default async function OverviewPage({ searchParams }: { searchParams?: Promise<{ w?: string | string[] }> }) {
-  const w = (await searchParams)?.w;
+export default async function OverviewPage({ searchParams }: { searchParams?: Promise<{ w?: string | string[]; bots?: string }> }) {
+  const asked = await searchParams;
+  const w = asked?.w;
+  const hideBots = asked?.bots === "hide";
   const radarWindow: RadarWindow = typeof w === "string" && w in RADAR_WINDOWS ? (w as RadarWindow) : "6h";
-  const radar = await safe("Buy radar", () => loadBuyRadar(radarWindow));
+  const radar = await safe("Buy radar", () => loadBuyRadar(radarWindow, { hideBots }));
+  const extras = radar.ok ? await safe("Radar details", () => loadRadarExtras(radar.value, radarWindow)) : null;
+  const health = await safe("Status", () => loadHealth());
   const cfg = getConfig();
   const v = getVersion();
 
@@ -105,7 +112,9 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
         <p className="mt-2 text-xs text-muted">Paste a wallet or token address, or type a name the app already knows.</p>
       </section>
 
-      {radar.ok ? <BuyRadarPanel data={radar.value} window={radarWindow} /> : <div className="mb-4"><Notice tone="warn" title="The buy radar is unavailable">{radar.error}</Notice></div>}
+      {radar.ok ? <BuyRadarPanel data={radar.value} window={radarWindow} extras={extras?.ok ? extras.value : null} hideBots={hideBots} /> : <div className="mb-4"><Notice tone="warn" title="The buy radar is unavailable">{radar.error}</Notice></div>}
+      {extras?.ok ? <SellPanel data={extras.value} window={radarWindow} /> : null}
+      {health.ok ? <HealthCard health={health.value} /> : null}
 
       <section aria-label="What do you want to do?" className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {TASKS.map((t) => (

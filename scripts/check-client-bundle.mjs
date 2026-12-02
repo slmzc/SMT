@@ -9,7 +9,7 @@ if (!existsSync(root)) {
   console.error("No build found at apps/web/.next/static — run `npm run build` first.");
   process.exit(2);
 }
-const SECRET_ENV = ["SUPABASE_SERVICE_ROLE_KEY", "SMIA_ACCESS_PASSWORD", "HELIUS_API_KEY", "ALCHEMY_API_KEY", "DUNE_API_KEY", "TELEGRAM_BOT_TOKEN", "SMIA_CRON_SECRET"];
+const SECRET_ENV = ["SUPABASE_SERVICE_ROLE_KEY", "SMIA_ACCESS_PASSWORD", "HELIUS_API_KEY", "ALCHEMY_API_KEY", "DUNE_API_KEY", "TELEGRAM_BOT_TOKEN", "SMIA_CRON_SECRET", "SMIA_WEBHOOK_SECRET"];
 const needles = SECRET_ENV.map((k) => [k, process.env[k]]).filter(([, v]) => v && v.length >= 8);
 const patterns = [
   [/SUPABASE_SERVICE_ROLE_KEY|HELIUS_API_KEY|TELEGRAM_BOT_TOKEN|SMIA_ACCESS_PASSWORD|SMIA_CRON_SECRET/, "secret variable NAME referenced in client code"],

@@ -2,6 +2,7 @@ import "server-only";
 import { checkMainWallets, reserveBudget, runMonitor, type MainWatchResult, utcDay, type MonitorRunResult, type WalletRecord } from "@smia/shared";
 export { monitorConfigFromEnv } from "./monitor-env";
 import { getMonitorSettings, getRuntimeConfig } from "./runtime-settings";
+import { beat, processSignals } from "./alerts";
 import { HeliusProvider } from "./helius";
 import { logger } from "./logger";
 import { getRepository, getWalletLifecycleRepository, getWalletMonitorRepository } from "./repository";
@@ -47,16 +48,23 @@ export async function runWalletMonitor(trigger: "tick" | "manual", opts: { unatt
     },
     { trigger, force: trigger === "manual" },
   );
-  if (result.status === "paused") return result;
+  // Older signals are measured even while monitoring is paused.
+  if (result.status === "paused") {
+    await processSignals();
+    return result;
+  }
+  await beat("monitor", result.status);
   // Then see whether a watched main wallet has paid a new wallet. A failure here must not hide the run's result.
   try {
     const mains = await checkMainWallets({
       wallets, provider, dailyCap: cfg.dailyApiCap, ...(limited ? { automationShare: cfg.automationShare } : {}),
       insertEvents: (events) => monitor.insertEvents(events),
     }, Math.floor(Date.now() / 300_000));
+    await processSignals();
     return { ...result, mains };
   } catch (e) {
     logger.warn("main wallet check failed", { error: e instanceof Error ? e.message : String(e) });
+    await processSignals();
     return result;
   }
 }

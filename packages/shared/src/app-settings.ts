@@ -13,6 +13,7 @@ export const SETTING_GROUPS = [
   { id: "extraction", title: "Early buyer extraction" },
   { id: "lifecycle", title: "Wallet qualification thresholds" },
   { id: "consensus", title: "Consensus signals" },
+  { id: "alerts", title: "Alert rules" },
 ] as const;
 export type SettingGroupId = (typeof SETTING_GROUPS)[number]["id"];
 
@@ -44,6 +45,9 @@ export const SETTING_DEFS: readonly SettingDef[] = [
   def("consensus", "consensusWindowMinutes", "Buy window (minutes)", 15, 10_080),
   def("consensus", "consensusCooldownMinutes", "Cooldown after a signal closes (minutes)", 0, 10_080),
   def("consensus", "consensusMinGroups", "Independent groups needed", 2, 10),
+  def("alerts", "alertMinBuyers", "Alert when this many independent wallets are buying", 2, 10),
+  def("alerts", "alertMinSellers", "Alert when this many independent wallets are selling (0 = no sell alerts)", 0, 10),
+  def("alerts", "alertSkipBots", "Leave fast bots out of signals and alerts (0 = no, 1 = yes)", 0, 1),
 ];
 
 export type SettingValues = Record<string, number>;

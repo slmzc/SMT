@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.7.19] - 2026-12-02
+### Added
+- Telegram alerts (buys, sells, tokens moved), OFF until switched on at `/alerts`; test message button; thresholds in Settings.
+- Signal Results page: each radar signal with its price after 1 h, 24 h and 7 d, and per-wallet hit counts. Migration 0030.
+- "Selling and moving out" panel and "Is it watching by itself?" status card on the front page.
+- Market cap at first buy (estimate) on the radar and early-buyer table; current market cap on the token page.
+- Token risk warnings on radar cards; fast-bot marks and filters (radar, winners).
+- Possible link through a marked exchange on the wallet page (weak clue).
+
+### Known limitations
+- Nothing here is verified against live Telegram, Helius, DexScreener or Supabase. See `docs/alerts.md`.
+
 ## [0.7.18] - 2026-12-02
 ### Fixed
 - Winning Wallets: the list under "Who won on what" now runs from the largest gain to the smallest. Boxes with equal win counts are ordered by biggest gain, and the wallets paid by a main wallet by amount.

@@ -15,6 +15,7 @@ vi.mock("@/lib/repository", () => ({
   getWalletMonitorRepository: async () => ({ insertEvents: async (e: unknown[]) => (state.inserted.push(...e), { inserted: e.length }) }),
 }));
 vi.mock("@/lib/wallet-monitor", () => ({ followedWallets: async () => state.followed }));
+vi.mock("@/lib/alerts", () => ({ beat: async () => {}, processSignals: async () => {}, recordMoves: async () => {} }));
 
 const { POST } = await import("@/app/api/webhooks/helius/route");
 const { SnsProxyProvider } = await import("@/lib/sns");

@@ -1,4 +1,5 @@
 import { getConfig } from "@/lib/repository";
+import { beat, processSignals } from "@/lib/alerts";
 import { runJobs } from "@/lib/jobs";
 import { TICK_SECRET_HEADER, secretsMatch } from "@/lib/tick";
 import { logger } from "@/lib/logger";
@@ -20,7 +21,9 @@ export async function POST(req: Request) {
   const supplied = req.headers.get(TICK_SECRET_HEADER) ?? "";
   if (!supplied || !secretsMatch(supplied, cfg.cronSecret)) return json({ ok: false }, 401);
   try {
+    await beat("cron");
     const r = await runJobs("tick");
+    await processSignals();
     return json({ ok: true, ...r }, 200);
   } catch (e) {
     logger.error("job tick failed", { error: e instanceof Error ? e.message : String(e) });

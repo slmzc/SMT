@@ -48,16 +48,12 @@ export const MODULES: ModuleDef[] = [
   },
   {
     slug: "signals", title: "Signals", group: "Intelligence", milestone: "M8", status: "live",
-    purpose: "Explainable consensus of independent qualified wallets. Notifications are not built.",
+    purpose: "Explainable consensus of independent qualified wallets.",
     planned: [], guardrails: [],
   },
+  { slug: "alerts", title: "Alerts", group: "Intelligence", milestone: "M16", status: "live", purpose: "Telegram messages when followed wallets buy, sell or move tokens. Off until you switch it on.", planned: [], guardrails: [] },
   { slug: "relationships", title: "Relationship Explorer", group: "Investigation", milestone: "M3", status: "live", purpose: "Funding paths, transfers and counterparties with transaction evidence. A connection picture shows who sent money to whom.", planned: [], guardrails: [] },
-  {
-    slug: "backtesting", title: "Backtesting", group: "Investigation", milestone: "M11", status: "planned",
-    purpose: "Did past signals and wallet scores actually hold up?",
-    planned: ["Signal outcomes at 1h / 6h / 24h / 3d / 7d / 30d", "Fees, slippage and execution assumptions shown", "False positives, sample size, bias controls and version comparison"],
-    guardrails: ["No look-ahead leakage", "Never presented as guaranteed returns"],
-  },
+  { slug: "backtesting", title: "Signal Results", group: "Investigation", milestone: "M11", status: "live", purpose: "What the price did after each radar signal. Fees and slippage are not counted.", planned: [], guardrails: [] },
   { slug: "watchlists", title: "Watchlists", group: "Investigation", milestone: "M1", status: "live", purpose: "Wallets you are watching or monitoring.", planned: [], guardrails: [] },
   {
     slug: "queue", title: "Jobs", group: "Operations", milestone: "M14", status: "live",

@@ -81,3 +81,5 @@ export * from "./funding-trail";
 export * from "./main-watch";
 export * from "./activity-status";
 export * from "./money-trail";
+export * from "./signal-tracking";
+export * from "./exchange-match";

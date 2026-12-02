@@ -1,10 +1,14 @@
 import "server-only";
 import {
-  RADAR_WINDOWS, WINNER_SOURCE, buildBuyRadar, shortAddress, syntheticAddress,
+  RADAR_WINDOWS, SOL_MINT, WINNER_SOURCE, buildBuyRadar, buildSellRadar, impliedMarketCap, judgeTrader, shortAddress, syntheticAddress,
   type RadarWindow, type WalletActivityEvent,
 } from "@smia/shared";
 import { getClusterRepository, getConfig, getRepository, getWalletMonitorRepository } from "./repository";
 import { loadDevs } from "./dev-intel";
+import { getQuotes } from "./market";
+import { getRiskViews } from "./risk";
+import { getTokenSupplies } from "./token-supply";
+import { MOVE_SOURCE } from "./move-source";
 import { loadOperators } from "./operators";
 import { repeatWinners } from "./repeat-winners";
 import { getTokenNames } from "./token-names";
@@ -22,7 +26,7 @@ function demoEvents(now: Date): WalletActivityEvent[] {
   return [ev(0, "9", 4, 3), ev(2, "9", 11, 1.5), ev(5, "9", 18, 2), ev(9, "9", 41, 0.8), ev(1, "8", 25, 5), ev(3, "8", 55, 1), ev(4, "7", 9, 0.5)];
 }
 
-export async function loadBuyRadar(window: RadarWindow) {
+export async function loadBuyRadar(window: RadarWindow, opts: { hideBots?: boolean } = {}) {
   const now = new Date();
   const cfg = getConfig();
   const [repo, monitor, clusters] = await Promise.all([getRepository(), getWalletMonitorRepository(), getClusterRepository()]);
@@ -37,6 +41,14 @@ export async function loadBuyRadar(window: RadarWindow) {
     const ids = await repo.lookupWallets("solana", events.map((e) => e.walletAddress));
     events = events.map((e) => ({ ...e, walletId: ids.get(e.walletAddress)?.id ?? e.walletAddress }));
   }
+  // Wallets that usually sell within a minute of buying, judged from their stored trades.
+  const bots = new Set<string>();
+  const byAddress = new Map(events.map((e) => [e.walletAddress, e.walletId]));
+  for (const [address, walletId] of [...byAddress].slice(0, 80)) {
+    const trades = synthetic ? [] : await repo.listTrades(walletId, 1000);
+    if (trades.length && judgeTrader(trades).grade === "fast-bot") bots.add(address);
+  }
+  if (opts.hideBots) events = events.filter((e) => !bots.has(e.walletAddress));
   const clusterOf = new Map(groups.flatMap((c) => c.members.map((a) => [a, c.key] as const)));
   // Wallets paid by the same main wallet are one trader, not several.
   const first = buildBuyRadar(events, { now, windowMinutes: RADAR_WINDOWS[window], clusterOf });
@@ -65,6 +77,7 @@ export async function loadBuyRadar(window: RadarWindow) {
     devInfo.set(t.mint, { address: d.address, walletId: d.walletId, sold: sells.at(-1) ?? null });
   }
   return {
+    events, clusterOf, bots,
     now, tokens, devInfo, ops, mains: ops.watched.size, devs: new Set(devs.byAddress.keys()),
     from: new Date(now.getTime() - RADAR_WINDOWS[window] * 60_000), names, synthetic, winners,
     nameOf: (a: string) => lookup.get(a)?.displayLabel ?? shortAddress(a, 4, 4),
@@ -77,5 +90,37 @@ export async function loadBuyRadar(window: RadarWindow) {
     truncated: !synthetic && events.length === EVENT_LIMIT && events.every((e) => Date.parse(e.blockTime) >= now.getTime() - RADAR_WINDOWS[window] * 60_000),
     live: cfg.mode === "live" && Boolean(cfg.heliusKey),
     webhookReady: Boolean(cfg.webhookSecret),
+  };
+}
+
+/** Prices, warnings, sales and token moves shown around the radar cards. Every part may be missing. */
+export async function loadRadarExtras(data: Awaited<ReturnType<typeof loadBuyRadar>>, window: RadarWindow) {
+  const repo = await getRepository();
+  const sells = buildSellRadar(data.events, { now: data.now, windowMinutes: RADAR_WINDOWS[window], clusterOf: data.clusterOf, limit: 8 });
+  const since = data.from.getTime();
+  const followed = new Set(data.followed);
+  const moves = (await repo.listDiscoveryEvents({ sources: [MOVE_SOURCE], limit: 50 }))
+    .filter((e) => Date.parse(e.event.seenAt) >= since && followed.has(e.address))
+    .map((e) => ({ from: e.address, walletId: e.walletId, to: String(e.event.metadata?.to ?? ""), mint: String(e.event.metadata?.mint ?? ""), amount: Number(e.event.metadata?.amount), at: e.event.seenAt }))
+    .slice(0, 10);
+  const mints = data.tokens.map((t) => t.mint);
+  const [quotes, supplies, risks, names] = await Promise.all([
+    getQuotes([SOL_MINT, ...mints]), getTokenSupplies(mints), getRiskViews(mints),
+    getTokenNames([...sells.map((s) => s.mint), ...moves.map((m) => m.mint)]),
+  ]);
+  const lookup = await repo.lookupWallets("solana", [...new Set([...sells.flatMap((s) => s.sellers), ...moves.map((m) => m.from)])]);
+  const solUsd = quotes.get(SOL_MINT)?.priceUsd ?? null;
+  // Market cap implied by the first followed buy in the window. SOL is converted at today's price, so it is an estimate.
+  const entryCap = new Map<string, number>();
+  for (const e of [...data.events].filter((x) => x.side === "buy" && Date.parse(x.blockTime) >= since).sort((a, b) => a.blockTime.localeCompare(b.blockTime))) {
+    const usd = e.quoteKind === "USD" ? e.quoteAmount : e.quoteKind === "SOL" && solUsd ? e.quoteAmount * solUsd : null;
+    const supply = supplies.get(e.tokenMint)?.supply;
+    const cap = usd !== null && supply ? impliedMarketCap(usd, e.tokenAmount, supply) : null;
+    if (cap !== null && !entryCap.has(e.tokenMint)) entryCap.set(e.tokenMint, cap);
+  }
+  return {
+    sells, moves, names, quotes, entryCap, risks,
+    nameOf: (a: string) => lookup.get(a)?.displayLabel ?? shortAddress(a, 4, 4),
+    walletIdOf: (a: string) => lookup.get(a)?.id ?? null,
   };
 }

@@ -1,4 +1,5 @@
-import { WATCH_LOOKBACK_HOURS, buildEntityIndex, listMainWallets, newlyFunded, pushedActivity, saveFundedWallet } from "@smia/shared";
+import { WATCH_LOOKBACK_HOURS, buildEntityIndex, listMainWallets, newlyFunded, pushedActivity, pushedTokenMoves, saveFundedWallet } from "@smia/shared";
+import { beat, processSignals, recordMoves } from "@/lib/alerts";
 import { logger } from "@/lib/logger";
 import { getConfig, getRepository, getWalletMonitorRepository } from "@/lib/repository";
 import { secretsMatch } from "@/lib/tick";
@@ -54,6 +55,9 @@ export async function POST(req: Request) {
     const followed = new Map((await followedWallets()).filter((w) => !w.isSynthetic).map((w) => [w.address, { walletId: w.id }]));
     const events = pushedActivity(transactions, followed, now);
     const { inserted } = events.length ? await (await getWalletMonitorRepository()).insertEvents(events) : { inserted: 0 };
+    await beat("webhook");
+    await recordMoves(pushedTokenMoves(transactions, followed));
+    if (inserted > 0) await processSignals();
     return json({ ok: true, received: body.length, inserted }, 200);
   } catch (e) {
     // A failure answer makes Helius retry, which is safe: events are stored once.

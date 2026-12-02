@@ -23,7 +23,7 @@ const value: Record<Key, (v: BuyerView) => number> = {
 };
 
 /** The early buyers, sortable by any column and filterable. */
-export function BuyerTable({ views, tokens, dev, trails, repeatOperators, activity }: { views: BuyerView[]; tokens: ReadonlyMap<string, TokenIdentity>; dev?: string | null; trails?: ReadonlyMap<string, Trail>; repeatOperators?: ReadonlySet<string>; activity?: Record<string, ActivityStatus> }) {
+export function BuyerTable({ views, tokens, dev, trails, repeatOperators, activity, entryCaps }: { entryCaps?: Record<string, number>; views: BuyerView[]; tokens: ReadonlyMap<string, TokenIdentity>; dev?: string | null; trails?: ReadonlyMap<string, Trail>; repeatOperators?: ReadonlySet<string>; activity?: Record<string, ActivityStatus> }) {
   const [sort, setSort] = useState<{ key: Key; flip: boolean }>({ key: "verdict", flip: false });
   const [filter, setFilter] = useState<TokenVerdict | "all">("all");
   const [query, setQuery] = useState("");
@@ -79,6 +79,7 @@ export function BuyerTable({ views, tokens, dev, trails, repeatOperators, activi
                   <td className="td whitespace-nowrap text-xs">
                     <a className="underline" href={buyer.signature.startsWith("synthetic-") ? undefined : `https://solscan.io/tx/${encodeURIComponent(buyer.signature)}`} target="_blank" rel="noreferrer">{formatDateTime(buyer.firstBuyAt)}</a>
                     {buyer.quoteAmount != null ? <div className="text-muted">{Number(buyer.quoteAmount.toFixed(3))} {buyer.quoteKind}</div> : null}
+                    {entryCaps?.[buyer.id] ? <div title="Estimated from the price paid and total supply; SOL at today’s price">mcap ≈ ${new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(entryCaps[buyer.id]!)}</div> : null}
                   </td>
                   <td className="td">
                     {analyzed ? <Badge tone={v.tone}>{v.text}</Badge> : <Badge tone="neutral">not analyzed yet</Badge>}
