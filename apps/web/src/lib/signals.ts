@@ -1,12 +1,13 @@
 import "server-only";
 import {
-  DEFAULT_CONSENSUS_CONFIG, computeConsensus, effectiveQualification, syncSignals,
+  computeConsensus, effectiveQualification, syncSignals,
   type ConsensusInput, type ConsensusWallet, type SignalRisk, type SignalSyncResult,
 } from "@smia/shared";
 import {
   getClusterRepository, getRepository, getSignalRepository, getTokenQualificationRepository, getTokenRepository,
   getWalletLifecycleRepository, getWalletMonitorRepository,
 } from "./repository";
+import { getConsensusSettings } from "./runtime-settings";
 
 const EVENT_LIMIT = 500;
 const WALLET_LIMIT = 500;
@@ -32,7 +33,8 @@ export async function recomputeSignals(now: Date = new Date()): Promise<SignalSy
   const [monitor, lifecycle, wallets, clusters, signals] = await Promise.all([
     getWalletMonitorRepository(), getWalletLifecycleRepository(), getRepository(), getClusterRepository(), getSignalRepository(),
   ]);
-  const from = now.getTime() - DEFAULT_CONSENSUS_CONFIG.windowMinutes * 60_000;
+  const config = await getConsensusSettings();
+  const from = now.getTime() - config.windowMinutes * 60_000;
   const [events, records, run, groups, active] = await Promise.all([
     monitor.listEvents({ limit: EVENT_LIMIT }), lifecycle.listByStates(["elite", "qualified"], WALLET_LIMIT),
     clusters.latestRun("solana"), clusters.listClusters("solana", { includeDismissed: false }), signals.listActive(),
@@ -54,7 +56,7 @@ export async function recomputeSignals(now: Date = new Date()): Promise<SignalSy
     });
   }
 
-  const base: ConsensusInput = { events, wallets: eligible, risk: new Map(), clustersChecked: run !== null, truncated, now };
+  const base: ConsensusInput = { events, wallets: eligible, risk: new Map(), clustersChecked: run !== null, truncated, now, config };
   const risk = new Map<string, SignalRisk>();
   for (const c of computeConsensus(base)) risk.set(c.mint, await riskFor(c.mint, now));
   const input = { ...base, risk };

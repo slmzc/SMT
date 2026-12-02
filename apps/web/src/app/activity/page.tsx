@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { lifecycleStatesFor, monitorHealth, shortAddress, MONITOR_TIER_LABELS } from "@smia/shared";
 import { getConfig, getRepository, getWalletLifecycleRepository, getWalletMonitorRepository } from "@/lib/repository";
-import { monitorConfigFromEnv } from "@/lib/wallet-monitor";
+import { getMonitorSettings } from "@/lib/runtime-settings";
 import { describeEvent, summarizeMonitor } from "@/lib/activity-view";
 import { formatDateTime, timeAgo } from "@/lib/format";
 import { Badge, EmptyState, Notice, PageHeader, Stat } from "@/components/ui";
@@ -17,7 +17,7 @@ export default async function ActivityPage({ searchParams }: { searchParams?: Pr
   const sp = (await searchParams) ?? {};
   const side = sp.side === "buy" || sp.side === "sell" ? sp.side : undefined;
   const cfg = getConfig();
-  const mcfg = monitorConfigFromEnv();
+  const mcfg = await getMonitorSettings();
   const [monitor, lifecycle, wallets] = await Promise.all([getWalletMonitorRepository(), getWalletLifecycleRepository(), getRepository()]);
   const [control, states, events, runs, eligible] = await Promise.all([
     monitor.getControl(), monitor.listStates(500), monitor.listEvents({ side, limit: 100 }), monitor.listRuns(10), lifecycle.listByStates(lifecycleStatesFor(mcfg), 500),

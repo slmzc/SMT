@@ -1,5 +1,10 @@
 # SMR_PROGRESS.md — SMR 2.0 checkpoint (resume file)
 
+## Status after v0.7.10 (SMR-M14 completed + settings page, 2026-12-02)
+- M14 **done**; `/settings` and `/queue` are live. Migration **0028**. Next free migration: 0029. See `docs/scheduler.md`.
+- Remaining partial: M15 (Early Entry / Emerging / Elite views, saved filters), M17 (backtest wiring to stored data and UI, token-signal horizon evaluation, issues list), M18 (restore not rehearsed; scheduler example shipped but not run). Not started: M16.
+- Biggest open risk: nothing has been run against live Supabase, Helius or DexScreener.
+
 ## Status after v0.7.9 (SMR-M13 completed, 2026-12-02)
 - M13 is now **done** (`consensus.ts`, migration **0027**, `/signals`, `POST /api/signals/tick`). See `docs/signals.md`. Next free migration: 0028.
 - Apply 0027 before opening `/signals` live. Signals need monitoring started (M12) and Qualified/Elite wallets (M7).

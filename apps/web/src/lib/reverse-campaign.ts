@@ -1,6 +1,7 @@
 import "server-only";
 import { createReverseCampaign, type ReverseCampaign } from "@smia/shared";
-import { getConfig, getDiscoveryRepository, getRepository, getReverseCampaignRepository } from "./repository";
+import { getDiscoveryRepository, getRepository, getReverseCampaignRepository } from "./repository";
+import { getRuntimeConfig } from "./runtime-settings";
 import { runDiscovery } from "@smia/shared";
 import { HeliusProvider } from "./helius";
 import { logger } from "@/lib/logger";
@@ -20,7 +21,7 @@ export async function runReverseCampaign(campaignId: string): Promise<{ ok: bool
   if (!campaign) return { ok: false, message: "Campaign not found." };
   await campaigns.startCampaign(campaignId);
   try {
-    const cfg = getConfig();
+    const cfg = await getRuntimeConfig();
     const provider = cfg.mode === "live" && cfg.heliusKey ? new HeliusProvider(cfg.heliusKey) : null;
     const res = await runDiscovery(
       { wallets, discovery, provider },

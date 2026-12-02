@@ -1,0 +1,23 @@
+# Example scheduler (GitHub Actions). Copy to .github/workflows/scheduler.yml to enable it.
+# Needs repository secrets SMIA_URL (e.g. https://your-app.example.com) and SMIA_CRON_SECRET (same value as the server's).
+# The app's scheduler starts PAUSED: start it on the Jobs page. GitHub may run schedules late.
+name: smia-scheduler
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch: {}
+permissions: {}
+concurrency:
+  group: smia-scheduler
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Run due jobs
+        env:
+          SMIA_URL: ${{ secrets.SMIA_URL }}
+          SMIA_CRON_SECRET: ${{ secrets.SMIA_CRON_SECRET }}
+        run: |
+          curl --fail --silent --show-error --max-time 90 -X POST \
+            -H "x-smia-cron-secret: $SMIA_CRON_SECRET" "$SMIA_URL/api/jobs/tick"

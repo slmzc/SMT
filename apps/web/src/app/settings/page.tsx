@@ -1,0 +1,146 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import {
+  DEFAULT_CONSENSUS_CONFIG, DEFAULT_LIFECYCLE_CONFIG, SETTING_DEFS, SETTING_GROUPS, earlyBuyerSettingsSchema, extractionLimitsSchema,
+  type SettingGroupId,
+} from "@smia/shared";
+import { Badge, Notice, PageHeader } from "@/components/ui";
+import { formatDateTime } from "@/lib/format";
+import { monitorConfigFromEnv } from "@/lib/monitor-env";
+import { getAppSettingsRepository, getConfig } from "@/lib/repository";
+import { getSettingValues } from "@/lib/runtime-settings";
+import { earlyBuyerSettingsFromEnv, extractionLimitsFromEnv } from "@/lib/token-extraction";
+import { saveSettingsAction } from "./actions";
+
+export const metadata: Metadata = { title: "Settings" };
+export const dynamic = "force-dynamic";
+
+const NOTES: Record<SettingGroupId, string> = {
+  budget: "Applies to every provider request from this app. Automation (scheduled work) can use only its share; the rest stays free for manual use.",
+  scheduler: "Job intervals, quotas and pause are on the Jobs page.",
+  monitor: "Elite must be polled at least as often as Qualified. Monitoring is started and paused on the Live Activity page.",
+  extraction: "Used by the next extraction run. Buyers already stored are re-ranked with the new bounds when their token is extracted again.",
+  lifecycle: "Used the next time a wallet is re-evaluated. Existing tiers do not change until then.",
+  consensus: "Used the next time signals are recalculated.",
+};
+
+export default async function SettingsPage({ searchParams }: { searchParams?: Promise<{ saved?: string; error?: string; group?: string }> }) {
+  const sp = (await searchParams) ?? {};
+  const cfg = getConfig();
+  const values = await getSettingValues();
+  const history = await (await getAppSettingsRepository()).history(15).catch(() => null);
+  const monitor = monitorConfigFromEnv();
+  const buyers = earlyBuyerSettingsSchema.parse(earlyBuyerSettingsFromEnv());
+  const limits = extractionLimitsSchema.parse(extractionLimitsFromEnv());
+  const defaults: Record<string, number | null> = {
+    dailyApiCap: cfg.dailyApiCap, automationShare: cfg.automationShare, candidateMaxPages: cfg.candidateMaxPages,
+    maintenanceStartHour: null, maintenanceEndHour: null, jobMaxFailures: 5,
+    monitorPriorityMinutes: monitor.intervalMinutes.priority, monitorStandardMinutes: monitor.intervalMinutes.standard,
+    monitorLowMinutes: monitor.intervalMinutes.low, monitorLowTier: monitor.lowTierEnabled ? 1 : 0, monitorMaxWallets: monitor.maxWalletsPerRun,
+    earlyBuyerTopN: buyers.topN, earlyBuyerWindowMinutes: buyers.windowMinutes ?? 0, extractionMaxPagesTotal: limits.maxPagesTotal,
+    emergingScore: DEFAULT_LIFECYCLE_CONFIG.promote.emerging, qualifiedScore: DEFAULT_LIFECYCLE_CONFIG.promote.qualified,
+    eliteScore: DEFAULT_LIFECYCLE_CONFIG.promote.elite, hysteresis: DEFAULT_LIFECYCLE_CONFIG.hysteresis,
+    qualifiedConfidence: DEFAULT_LIFECYCLE_CONFIG.minConfidence.qualified, eliteConfidence: DEFAULT_LIFECYCLE_CONFIG.minConfidence.elite,
+    consensusWindowMinutes: DEFAULT_CONSENSUS_CONFIG.windowMinutes, consensusCooldownMinutes: DEFAULT_CONSENSUS_CONFIG.cooldownMinutes,
+    consensusMinGroups: DEFAULT_CONSENSUS_CONFIG.minGroups,
+  };
+  const secrets: [string, boolean][] = [
+    ["Database URL and service key", Boolean(cfg.supabaseUrl && cfg.supabaseKey)],
+    ["HELIUS_API_KEY", Boolean(cfg.heliusKey)],
+    ["SMIA_CRON_SECRET (scheduled endpoints)", Boolean(cfg.cronSecret)],
+    ["SMIA_ACCESS_PASSWORD", cfg.hasAccessPassword],
+  ];
+  const label = (key: string) => SETTING_DEFS.find((d) => d.key === key)?.label ?? key;
+
+  return (
+    <>
+      <PageHeader
+        title="Settings"
+        subtitle="Limits and thresholds the app reads while running. A blank field uses the default shown in grey. Every change is recorded."
+        actions={
+          <>
+            <Link href="/queue" className="btn">Jobs</Link>
+            <Link href="/radar/settings" className="btn">Discovery &amp; token rules</Link>
+          </>
+        }
+      />
+      <div className="space-y-4">
+        {cfg.mode === "demo" ? <Notice tone="warn" title="Demo mode">Settings are kept in memory and are lost on restart.</Notice> : null}
+        {sp.saved ? <Notice tone="good" title="Saved">The new values apply from the next run.</Notice> : null}
+
+        {SETTING_GROUPS.map((g) => (
+          <section key={g.id} id={g.id} className="card card-pad space-y-3">
+            <div>
+              <h2 className="text-base font-semibold">{g.title}</h2>
+              <p className="text-sm text-muted">{NOTES[g.id]}</p>
+            </div>
+            {sp.error && sp.group === g.id ? <Notice tone="bad" title="Not saved">{sp.error}</Notice> : null}
+            <form action={saveSettingsAction} className="space-y-3">
+              <input type="hidden" name="group" value={g.id} />
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {SETTING_DEFS.filter((d) => d.group === g.id).map((d) => (
+                  <label key={d.key} className="block text-sm">
+                    <span className="flex flex-wrap items-center gap-2">
+                      {d.label} {values[d.key] !== undefined ? <Badge tone="accent">changed</Badge> : null}
+                    </span>
+                    <input
+                      className="input mt-1 w-full" type="number" name={d.key} min={d.min} max={d.max} step={d.step ?? 1}
+                      defaultValue={values[d.key] ?? ""} key={`${d.key}:${values[d.key] ?? ""}`}
+                      placeholder={defaults[d.key] === null ? "not set" : String(defaults[d.key])}
+                    />
+                    {d.hint ? <span className="mt-0.5 block text-xs text-muted">{d.hint}</span> : null}
+                  </label>
+                ))}
+              </div>
+              <button type="submit" className="btn btn-primary">Save {g.title.toLowerCase()}</button>
+            </form>
+          </section>
+        ))}
+
+        <section className="card card-pad space-y-2">
+          <h2 className="text-base font-semibold">Keys and secrets</h2>
+          <p className="text-sm text-muted">Set only as server environment variables. Their values are never shown, stored here or editable from the browser.</p>
+          <ul className="space-y-1 text-sm">
+            {secrets.map(([name, set]) => (
+              <li key={name} className="flex flex-wrap items-center gap-2"><Badge tone={set ? "good" : "warn"}>{set ? "configured" : "not set"}</Badge> {name}</li>
+            ))}
+          </ul>
+        </section>
+
+        <section className="card card-pad space-y-2 text-sm">
+          <h2 className="text-base font-semibold">Set elsewhere</h2>
+          <ul className="list-disc space-y-1 pl-5 text-muted">
+            <li><Link className="underline" href="/radar/settings">Discovery sources, wallet and token qualification rules, token targets, seed import</Link></li>
+            <li><Link className="underline" href="/wallets">Excluding a wallet</Link> (wallet page, change status)</li>
+            <li><Link className="underline" href="/providers">Provider health and today&apos;s usage</Link></li>
+            <li>Only Solana is supported, so there is no per-chain switch. Telegram alerts are not built yet (M16).</li>
+          </ul>
+        </section>
+
+        <section className="space-y-2">
+          <h2 className="text-base font-semibold">Change history</h2>
+          {history === null ? (
+            <Notice tone="warn" title="History is not readable">Check that migration 0028 is applied.</Notice>
+          ) : history.length === 0 ? (
+            <div className="text-sm text-muted">No changes yet.</div>
+          ) : (
+            <div className="card overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead className="text-left text-xs uppercase tracking-wide text-muted"><tr><th className="p-2">When</th><th className="p-2">By</th><th className="p-2">Change</th></tr></thead>
+                <tbody>
+                  {history.map((h) => (
+                    <tr key={h.id} className="border-t border-line align-top">
+                      <td className="p-2 whitespace-nowrap">{formatDateTime(h.createdAt)}</td>
+                      <td className="p-2">{h.actor}</td>
+                      <td className="p-2">{h.changes.map((c) => <div key={c.key}>{label(c.key)}: {c.from ?? "default"} → {c.to ?? "default"}</div>)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      </div>
+    </>
+  );
+}

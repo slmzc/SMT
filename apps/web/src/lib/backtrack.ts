@@ -1,12 +1,13 @@
 import "server-only";
 import { BACKTRACK_LIMITS, runBacktrackStep, type BacktrackRunResult } from "@smia/shared";
 import { HeliusProvider } from "./helius";
-import { getBacktrackRepository, getConfig, getDiscoveryRepository, getEarlyBuyerRepository, getExtractionProgressRepository, getRepository, getWalletLifecycleRepository } from "./repository";
+import { getBacktrackRepository, getDiscoveryRepository, getEarlyBuyerRepository, getExtractionProgressRepository, getRepository, getWalletLifecycleRepository } from "./repository";
+import { getRuntimeConfig } from "./runtime-settings";
 import { reevaluateWallet } from "./wallet-lifecycle";
 
 /** One bounded run of a backtracking campaign. The scheduled tick draws from the automation share of the daily budget. */
 export async function runBacktrackCampaign(campaignId: string, trigger: "tick" | "manual"): Promise<BacktrackRunResult> {
-  const cfg = getConfig();
+  const cfg = await getRuntimeConfig();
   if (cfg.mode !== "live" || !cfg.heliusKey) {
     return { ran: false, steps: 0, callsUsed: 0, message: "Backtracking needs a connected database and HELIUS_API_KEY.", campaign: null };
   }

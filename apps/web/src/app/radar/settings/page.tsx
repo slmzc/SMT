@@ -9,7 +9,8 @@ import {
   sourceKindFromId,
   type DiscoverySourceKind,
 } from "@smia/shared";
-import { getConfig, getDiscoveryRepository, getRepository, getTokenQualificationSettingsRepository } from "@/lib/repository";
+import { getDiscoveryRepository, getRepository, getTokenQualificationSettingsRepository } from "@/lib/repository";
+import { getRuntimeConfig } from "@/lib/runtime-settings";
 import { TOKEN_QUALIFICATION_VERSION, type TokenQualificationSettingsPatch } from "@smia/shared";
 import { TokenQualificationForm } from "@/components/token-qualification-form";
 import { providerHealthReport, todayUtc } from "@/lib/provider-registry";
@@ -28,7 +29,7 @@ export const dynamic = "force-dynamic";
 const DEFS = [...INTERNAL_SOURCE_DEFS, ...TOKEN_SOURCE_DEFS, LARGE_HOLDER_SOURCE_DEF, RECURRENCE_SOURCE_DEF];
 
 export default async function RadarSettingsPage() {
-  const cfg = getConfig();
+  const cfg = await getRuntimeConfig();
   const live = cfg.mode === "live";
   let load: { forms: SourceConfigFormProps[]; qualification: Record<string, number>; tokenSettings: TokenQualificationSettingsPatch; targets: Awaited<ReturnType<Awaited<ReturnType<typeof getDiscoveryRepository>>["listTargets"]>> } | { error: string };
   try {

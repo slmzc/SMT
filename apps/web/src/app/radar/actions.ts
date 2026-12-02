@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { TokenSettingsError } from "@smia/shared";
 import { parseTokenSettingsForm } from "@/lib/token-settings-form";
 import { getTokenQualificationSettingsRepository } from "@/lib/repository";
+import { getRuntimeConfig } from "@/lib/runtime-settings";
 import { z } from "zod";
 import {
   CHAINS,
@@ -140,7 +141,7 @@ export async function confirmSeedAction(_prev: SeedImportState | null, formData:
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 export async function runInternalSourcesAction(_prev: InternalRunState | null, _formData: FormData): Promise<InternalRunState> {
   try {
-    const cfg = getConfig();
+    const cfg = await getRuntimeConfig();
     const { reports } = await runInternalSources(await getRepository(), await getDiscoveryRepository(), { ingest: { dataMode: dataMode(), actor: "user:radar" } });
     revalidatePath("/radar");
     revalidatePath("/wallets");
@@ -205,7 +206,7 @@ export async function scanTokenAction(_prev: TokenScanState | null, formData: Fo
     maxPages: formData.get("maxPages") || 10,
   });
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Invalid scan parameters" };
-  const cfg = getConfig();
+  const cfg = await getRuntimeConfig();
   if (cfg.mode !== "live") {
     return { ok: false, message: "Token scanning is disabled in demo mode so live chain data never mixes into synthetic data." };
   }
@@ -260,7 +261,7 @@ const holderScanSchema = z.object({
 export async function scanHoldersAction(_prev: HolderScanState | null, formData: FormData): Promise<HolderScanState> {
   const parsed = holderScanSchema.safeParse({ mint: formData.get("mint") ?? "" });
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Invalid mint address" };
-  const cfg = getConfig();
+  const cfg = await getRuntimeConfig();
   if (cfg.mode !== "live") {
     return { ok: false, message: "Holder scanning is disabled in demo mode so live chain data never mixes into synthetic data." };
   }
@@ -323,7 +324,7 @@ const STOP_TEXT: Record<string, string> = {
  */
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 export async function investigateQueueAction(_prev: InvestigateState | null, _formData: FormData): Promise<InvestigateState> {
-  const cfg = getConfig();
+  const cfg = await getRuntimeConfig();
   if (cfg.mode !== "live") {
     return { ok: false, message: "Investigation fetches live trade history, so it is disabled in demo mode (live data never mixes into synthetic data)." };
   }
@@ -394,7 +395,7 @@ export interface RunDiscoveryState {
 /** Manual discovery run over all registered sources (cadence is respected; budget caps and the pause flag always apply). */
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 export async function runDiscoveryNowAction(_prev: RunDiscoveryState | null, _formData: FormData): Promise<RunDiscoveryState> {
-  const cfg = getConfig();
+  const cfg = await getRuntimeConfig();
   try {
     const res = await runDiscovery(
       { wallets: await getRepository(), discovery: await getDiscoveryRepository(), provider: cfg.mode === "live" && cfg.heliusKey ? new HeliusProvider(cfg.heliusKey) : null },

@@ -4,7 +4,8 @@ import { notFound } from "next/navigation";
 import { buildEntityIndex, explorerUrl, shortAddress, utcDay, LIFECYCLE_LABELS, type LifecycleHistoryEntry, type LifecycleState, type WalletLifecycleRecord } from "@smia/shared";
 import { computeWalletUnrealizedPnl } from "@/lib/wallet-unrealized";
 import { computeWalletScoreV2 } from "@/lib/wallet-score-v2";
-import { getConfig, getDiscoveryRepository, getRepository, getWalletLifecycleRepository } from "@/lib/repository";
+import { getDiscoveryRepository, getRepository, getWalletLifecycleRepository } from "@/lib/repository";
+import { getRuntimeConfig } from "@/lib/runtime-settings";
 import { LifecycleOverrideForm } from "@/components/lifecycle-override-form";
 import { toCandidateSummary, toProvenanceView, toStatusHistory } from "@/lib/provenance-view";
 import { TradingPanel } from "@/components/trading-panel";
@@ -48,7 +49,7 @@ export default async function WalletProfilePage({ params }: { params: Promise<{ 
     }
   })();
   const lifecycleState: LifecycleState = lifecycle?.record?.state ?? "discovered";
-  const cfg = getConfig();
+  const cfg = await getRuntimeConfig();
   const disabledReason =
     cfg.mode !== "live" ? "Demo mode: no live provider is connected, so history cannot be fetched."
     : !cfg.heliusKey ? "Set HELIUS_API_KEY in the server environment to enable fetching."

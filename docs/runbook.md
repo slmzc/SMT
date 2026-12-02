@@ -14,6 +14,7 @@ Helius / DexScreener / Supabase (see `limitations.md`) — run the smoke test at
 ### Scheduled endpoints (all `POST`, header `x-smia-cron-secret: <SMIA_CRON_SECRET>`)
 | Endpoint | Purpose |
 |---|---|
+| `/api/jobs/tick` | The scheduler: runs due jobs (see `scheduler.md`). Schedule this one only. |
 | `/api/discovery/tick` | One discovery/queue tick, budget-capped. |
 | `/api/tokens/discover` | Automatic token intake (DexScreener profiles). |
 | `/api/wallets/reevaluate` | Scheduled score-v2 + lifecycle re-evaluation of monitored wallets. |

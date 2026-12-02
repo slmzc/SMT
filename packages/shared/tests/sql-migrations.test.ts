@@ -826,3 +826,20 @@ describe("SMR-M13 0027 token signals", () => {
     await expect(db.query(add, ["N", "active", 1.5])).rejects.toThrow();
   });
 });
+
+describe("SMR-M14 0028 settings and jobs", () => {
+  it("saves values with history atomically and keeps history append-only", async () => {
+    await db.query("select save_app_settings($1::jsonb, 'user', $2::jsonb)", ['{"dailyApiCap":100}', "[]"]);
+    await db.query("select save_app_settings($1::jsonb, 'user', $2::jsonb)", ['{"dailyApiCap":200}', "[]"]);
+    expect((await db.query("select data from app_settings")).rows).toEqual([{ data: { dailyApiCap: 200 } }]);
+    expect((await db.query("select * from app_settings_history")).rows).toHaveLength(2);
+    await expect(db.query("delete from app_settings_history")).rejects.toThrow(/append-only/);
+    await expect(db.query("update app_settings_history set actor = 'x'")).rejects.toThrow(/append-only/);
+  });
+  it("starts paused with a single control row and validates run values", async () => {
+    expect((await db.query("select paused from job_control")).rows).toEqual([{ paused: true }]);
+    await expect(db.query("insert into job_control (id) values (false)")).rejects.toThrow();
+    await expect(db.query("insert into job_runs (job_id, trigger, started_at) values ('signals', 'cron', now())")).rejects.toThrow();
+    await expect(db.query("insert into job_runs (job_id, trigger, started_at, calls_used) values ('signals', 'tick', now(), -1)")).rejects.toThrow();
+  });
+});

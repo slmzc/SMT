@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { DEFAULT_CONSENSUS_CONFIG, shortAddress } from "@smia/shared";
+import { shortAddress } from "@smia/shared";
 import { getSignalRepository, getWalletMonitorRepository } from "@/lib/repository";
+import { getConsensusSettings } from "@/lib/runtime-settings";
 import { formatDateTime } from "@/lib/format";
 import { Badge, EmptyState, Notice, PageHeader } from "@/components/ui";
 import { recomputeSignalsAction } from "./actions";
@@ -10,6 +11,7 @@ export const metadata: Metadata = { title: "Signals" };
 export const dynamic = "force-dynamic";
 
 export default async function SignalsPage() {
+  const consensus = await getConsensusSettings();
   const [signals, control] = await Promise.all([(await getSignalRepository()).list(50), (await getWalletMonitorRepository()).getControl()]);
   const ordered = [...signals].sort((a, b) => Number(b.status === "active") - Number(a.status === "active"));
   const now = new Date().toISOString();
@@ -18,7 +20,7 @@ export default async function SignalsPage() {
     <>
       <PageHeader
         title="Signals"
-        subtitle={`Independent Qualified and Elite wallets buying the same token within ${DEFAULT_CONSENSUS_CONFIG.windowMinutes / 60} hours. Wallets in one cluster count once. Research input only, not a recommendation.`}
+        subtitle={`Independent Qualified and Elite wallets buying the same token within ${Number((consensus.windowMinutes / 60).toFixed(2))} hours. Wallets in one cluster count once. Research input only, not a recommendation.`}
         actions={
           <form action={recomputeSignalsAction}>
             <button type="submit" className="btn btn-primary">Recalculate</button>
@@ -30,7 +32,7 @@ export default async function SignalsPage() {
           <Notice tone="warn" title="Monitoring is paused">Signals are built from monitored activity. <Link href="/activity" className="underline">Start monitoring</Link> to collect new buys.</Notice>
         ) : null}
         {ordered.length === 0 ? (
-          <EmptyState title="No signals">A signal needs at least {DEFAULT_CONSENSUS_CONFIG.minGroups} independent qualified buyers of one token.</EmptyState>
+          <EmptyState title="No signals">A signal needs at least {consensus.minGroups} independent qualified buyers of one token.</EmptyState>
         ) : (
           ordered.map((s) => {
             const stale = s.status === "active" && s.expiresAt <= now;

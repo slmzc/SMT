@@ -1,8 +1,11 @@
 import "server-only";
 import { runEarlyBuyerExtraction, summarizeScanObservation, type EarlyBuyerSettings, type ExtractionLimits, type ExtractionStatus, type TokenQueueItem } from "@smia/shared";
 import { HeliusProvider } from "./helius";
-import { getConfig, getDiscoveryRepository, getEarlyBuyerRepository, getExtractionProgressRepository, getRepository, getTokenObservationRepository, getTokenQueueRepository } from "./repository";
+import { getDiscoveryRepository, getEarlyBuyerRepository, getExtractionProgressRepository, getRepository, getTokenObservationRepository, getTokenQueueRepository } from "./repository";
+import { getRuntimeConfig } from "./runtime-settings";
 import { logger } from "@/lib/logger";
+import { leaseHelius, type CallTrigger } from "./provider-budget";
+import { getSettingValues } from "./runtime-settings";
 
 /** Early-buyer bounds from env (SMR_EARLY_BUYER_TOP_N, SMR_EARLY_BUYER_WINDOW_MINUTES); invalid values fall back to defaults via the schema. */
 export function earlyBuyerSettingsFromEnv(env: Record<string, string | undefined> = process.env): Partial<EarlyBuyerSettings> {
@@ -48,19 +51,34 @@ export interface QueuedTokenExtractionResult {
   resumable?: boolean;
   resumed?: boolean;
   pagesFetchedTotal?: number;
+  /** Set when nothing was attempted (and no queue item was claimed). */
+  skipped?: string;
 }
+
+/** Pages reserved for one automated run when no per-run limit is configured. */
+const AUTOMATED_PAGES_PER_RUN = 10;
 
 /**
  * One extraction step. Order: (1) claim the next queued qualified token (priority-first, M4); (2) if the queue is empty, continue
  * the least recently updated `in_progress` extraction from its saved cursor. A queued token whose earlier extraction is still
  * `in_progress` resumes instead of starting over; a finished one is re-extracted from the newest transaction.
  */
-export async function extractNextQueuedToken(): Promise<QueuedTokenExtractionResult> {
-  const cfg = getConfig();
+export async function extractNextQueuedToken(trigger: CallTrigger = "manual"): Promise<QueuedTokenExtractionResult> {
+  const cfg = await getRuntimeConfig();
+  const live = cfg.mode === "live" && Boolean(cfg.heliusKey);
+  // Automation must not consume queue items it cannot work on.
+  if (trigger === "tick" && !live) return { processed: false, skipped: "Live Helius provider is not configured." };
+  const stored = await getSettingValues();
+  const settings = { ...earlyBuyerSettingsFromEnv(), ...(stored.earlyBuyerTopN !== undefined ? { topN: stored.earlyBuyerTopN } : {}), ...(stored.earlyBuyerWindowMinutes !== undefined ? { windowMinutes: stored.earlyBuyerWindowMinutes } : {}) };
+  const limits = { ...extractionLimitsFromEnv(), ...(stored.extractionMaxPagesTotal !== undefined ? { maxPagesTotal: stored.extractionMaxPagesTotal } : {}) };
   const [queue, discovery, wallets, observations, earlyBuyers, progress] = await Promise.all([
     getTokenQueueRepository(), getDiscoveryRepository(), getRepository(), getTokenObservationRepository(), getEarlyBuyerRepository(), getExtractionProgressRepository(),
   ]);
 
+  // Automation reserves its share BEFORE claiming work; manual runs keep the whole daily cap.
+  const lease = trigger === "tick" ? await leaseHelius(limits.maxPagesPerRun ?? AUTOMATED_PAGES_PER_RUN, "tick") : null;
+  if (lease && lease.granted === 0) return { processed: false, skipped: "The automation share of today's provider budget is used up." };
+  try {
   const item: TokenQueueItem | null = await queue.claimNext();
   let target: { tokenId: string; chain: TokenQueueItem["chain"]; mint: string } | null = item ? { tokenId: item.tokenId, chain: item.chain, mint: item.address } : null;
   if (!target) {
@@ -77,11 +95,11 @@ export async function extractNextQueuedToken(): Promise<QueuedTokenExtractionRes
   const provider = new HeliusProvider(cfg.heliusKey);
   try {
     const run = await runEarlyBuyerExtraction(
-      { wallets, discovery, provider, earlyBuyers, progress },
+      { wallets: lease ? lease.wallets(wallets) : wallets, discovery, provider, earlyBuyers, progress },
       {
-        tokenId: target.tokenId, chain: target.chain, mint: target.mint, dailyCap: cfg.dailyApiCap,
+        tokenId: target.tokenId, chain: target.chain, mint: target.mint, dailyCap: lease ? lease.granted : cfg.dailyApiCap,
         ingest: { dataMode: "live", actor: "system:token-queue", runId: null, now: () => new Date() },
-        settings: earlyBuyerSettingsFromEnv(), limits: extractionLimitsFromEnv(),
+        settings, limits: lease ? { ...limits, maxPagesPerRun: lease.granted } : limits,
       },
     );
     logger.info("early buyers recorded", {
@@ -125,5 +143,8 @@ export async function extractNextQueuedToken(): Promise<QueuedTokenExtractionRes
     logger.error("extractNextQueuedToken failed", { error: message });
     if (item) await queue.fail(item.id, message);
     return { processed: true, tokenId: target.tokenId, error: message };
+  }
+  } finally {
+    await lease?.release();
   }
 }

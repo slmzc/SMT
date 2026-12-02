@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ENTITY_KINDS, ENTITY_KIND_LABEL, RELATIONSHIP_TYPES, buildEntityIndex, shortAddress, utcDay, type RelationshipType } from "@smia/shared";
-import { getConfig, getRepository } from "@/lib/repository";
+import { getRepository } from "@/lib/repository";
+import { getRuntimeConfig } from "@/lib/runtime-settings";
 import { formatInt } from "@/lib/format";
 import { Badge, EmptyState, Notice, PageHeader, Stat } from "@/components/ui";
 import { EdgeList } from "@/components/relationships";
@@ -21,7 +22,7 @@ export default async function RelationshipsPage({ searchParams }: { searchParams
   const minRaw = Number(one(sp.min));
   const minConfidence = Number.isFinite(minRaw) && minRaw > 0 ? Math.min(minRaw, 1) : undefined;
 
-  const cfg = getConfig();
+  const cfg = await getRuntimeConfig();
   const repo = await getRepository();
   const [edges, entityList, runs, used] = await Promise.all([
     repo.listRelationships({ chain: "solana", type, minConfidence, limit: 100 }),

@@ -59,13 +59,12 @@ export const MODULES: ModuleDef[] = [
   },
   { slug: "watchlists", title: "Watchlists", group: "Investigation", milestone: "M1", status: "live", purpose: "Wallets you are watching or monitoring.", planned: [], guardrails: [] },
   {
-    slug: "queue", title: "Investigation Queue", group: "Operations", milestone: "M9", status: "planned",
-    purpose: "Autonomous investigator jobs, progress, step logs and failures.",
-    planned: ["Job queue with leases, retries, idempotency and dead-letter handling", "Global pause / resume / emergency stop", "Per-run and daily provider budget enforced server-side"],
-    guardrails: ["Every investigation step is auditable", "Repeated jobs cause no duplicate side effects"],
+    slug: "queue", title: "Jobs", group: "Operations", milestone: "M14", status: "live",
+    purpose: "Scheduled background work: pause and resume, intervals, call quotas, failures and run log.",
+    planned: [], guardrails: [],
   },
   { slug: "providers", title: "Providers & Usage", group: "Operations", milestone: "M1", status: "live", purpose: "Provider health, quotas, errors and budget.", planned: [], guardrails: [] },
-  { slug: "settings", title: "Settings", group: "System", milestone: "M0+", status: "planned", purpose: "Chains, thresholds, exclusions, scan controls and Telegram.", planned: ["Per-chain enable/disable", "Scan limits (hop depth, candidate cap, daily budget)", "Alert thresholds and Telegram chat setup", "Audit log of sensitive configuration changes"], guardrails: ["Changes to thresholds, exclusions and keys are audited"] },
+  { slug: "settings", title: "Settings", group: "System", milestone: "M14", status: "live", purpose: "Budgets, thresholds and scan limits, with an audit history. Secrets are never shown.", planned: [], guardrails: [] },
 ];
 
 export const PLANNED_SLUGS = MODULES.filter((m) => m.status === "planned").map((m) => m.slug);

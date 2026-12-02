@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.7.10] - 2026-12-02
+
+### SMR-M14 completed: scheduler and operator settings
+
+- One persisted scheduler for ten jobs: lease, backoff, suspension, per-job intervals and call quotas, maintenance window, run log. Starts paused. `/queue`, `POST /api/jobs/tick`.
+- `/settings`: budget, scheduler, monitoring, extraction, qualification and consensus values, with append-only history.
+- Automatic token screening and queueing; scheduled relationship tracing, cluster rebuild and re-evaluation.
+- Fixed: token metadata and risk RPC calls were not counted against the daily cap; automated extraction ignored the automation share; `/api/wallets/reevaluate` never reached wallets beyond the first 100.
+- Added `deploy/scheduler.example.yml` and `docs/scheduler.md`. Migration **0028**. Not verified against live services.
+
 ## [0.7.9] - 2026-12-02
 
 ### SMR-M13 completed: consensus and token signals

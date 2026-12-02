@@ -2,6 +2,7 @@ import { runTick } from "@smia/shared";
 import { HeliusProvider } from "@/lib/helius";
 import { logger } from "@/lib/logger";
 import { getConfig, getDiscoveryRepository, getRepository } from "@/lib/repository";
+import { getRuntimeConfig } from "@/lib/runtime-settings";
 import { handleTick } from "@/lib/tick";
 
 export const dynamic = "force-dynamic";
@@ -21,10 +22,12 @@ export async function POST(req: Request) {
   return handleTick(req, {
     cronSecret: cfg.cronSecret,
     onError: (e) => logger.error("discovery tick failed", { error: e instanceof Error ? e.message : String(e) }),
-    run: async () =>
-      runTick(
+    run: async () => {
+      const effective = await getRuntimeConfig();
+      return runTick(
         { wallets: await getRepository(), discovery: await getDiscoveryRepository(), provider: cfg.mode === "live" && cfg.heliusKey ? new HeliusProvider(cfg.heliusKey) : null },
-        { dailyCap: cfg.dailyApiCap, automationShare: cfg.automationShare, candidateMaxPages: cfg.candidateMaxPages, dataMode: cfg.mode === "live" ? "live" : "demo" },
-      ),
+        { dailyCap: effective.dailyApiCap, automationShare: effective.automationShare, candidateMaxPages: effective.candidateMaxPages, dataMode: cfg.mode === "live" ? "live" : "demo" },
+      );
+    },
   });
 }

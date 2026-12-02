@@ -14,6 +14,8 @@ import { SupabaseTokenObservationRepository } from "./supabase-token-observation
 import { SupabaseReverseCampaignRepository } from "./supabase-reverse-campaign";
 import { SupabaseClusterRepository } from "./supabase-clusters";
 import { SupabaseBacktrackRepository } from "./supabase-backtrack";
+import { MemoryAppSettingsRepository, MemoryJobRepository, type AppSettingsRepository, type JobRepository } from "@smia/shared";
+import { SupabaseAppSettingsRepository, SupabaseJobRepository } from "./supabase-settings-jobs";
 import { SupabaseSignalRepository } from "./supabase-signals";
 import { MemorySignalRepository, type SignalRepository } from "@smia/shared";
 import { MemoryBacktrackRepository, type BacktrackRepository } from "@smia/shared";
@@ -34,7 +36,7 @@ export class ConfigError extends Error {
   }
 }
 
-const g = globalThis as unknown as { __smiaRepo?: Promise<WalletRepository>; __smiaDiscovery?: Promise<DiscoveryRepository>; __smiaToken?: Promise<TokenIntakeRepository>; __smiaResearch?: Promise<TokenResearchRepository>; __smiaQualification?: Promise<QualificationStore>; __smiaQueue?: Promise<TokenQueueRepository>; __smiaObservations?: Promise<TokenObservationRepository>; __smiaEarlyBuyers?: Promise<EarlyBuyerRepository>; __smiaExtractionProgress?: Promise<ExtractionProgressRepository>; __smiaCampaigns?: Promise<ReverseCampaignRepository>; __smiaClusters?: Promise<ClusterRepository>; __smiaLifecycle?: Promise<WalletLifecycleRepository>; __smiaMonitor?: Promise<WalletMonitorRepository>; __smiaTokenSettings?: Promise<TokenQualificationSettingsRepository>; __smiaConfig?: AppConfig; __smiaBacktrack?: Promise<BacktrackRepository>; __smiaSignals?: Promise<SignalRepository> };
+const g = globalThis as unknown as { __smiaRepo?: Promise<WalletRepository>; __smiaDiscovery?: Promise<DiscoveryRepository>; __smiaToken?: Promise<TokenIntakeRepository>; __smiaResearch?: Promise<TokenResearchRepository>; __smiaQualification?: Promise<QualificationStore>; __smiaQueue?: Promise<TokenQueueRepository>; __smiaObservations?: Promise<TokenObservationRepository>; __smiaEarlyBuyers?: Promise<EarlyBuyerRepository>; __smiaExtractionProgress?: Promise<ExtractionProgressRepository>; __smiaCampaigns?: Promise<ReverseCampaignRepository>; __smiaClusters?: Promise<ClusterRepository>; __smiaLifecycle?: Promise<WalletLifecycleRepository>; __smiaMonitor?: Promise<WalletMonitorRepository>; __smiaTokenSettings?: Promise<TokenQualificationSettingsRepository>; __smiaConfig?: AppConfig; __smiaBacktrack?: Promise<BacktrackRepository>; __smiaSignals?: Promise<SignalRepository>; __smiaSettings?: Promise<AppSettingsRepository>; __smiaJobs?: Promise<JobRepository> };
 
 export function getConfig(): AppConfig {
   return (g.__smiaConfig ??= loadConfig());
@@ -323,4 +325,29 @@ export function getSignalRepository(): Promise<SignalRepository> {
     });
   }
   return g.__smiaSignals;
+}
+
+function modeRepository<T>(live: (url: string, key: string) => T, demo: () => T): Promise<T> {
+  const cfg = getConfig();
+  return (async () => {
+    if (cfg.mode === "live") return live(cfg.supabaseUrl!, cfg.supabaseKey!);
+    if (cfg.mode === "demo") return demo();
+    throw new ConfigError("SMIA is not configured. Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY (live), or SMIA_DEMO_MODE=true (synthetic demo).");
+  })();
+}
+
+export function getAppSettingsRepository(): Promise<AppSettingsRepository> {
+  if (!g.__smiaSettings) {
+    g.__smiaSettings = modeRepository<AppSettingsRepository>((u, k) => new SupabaseAppSettingsRepository(u, k), () => new MemoryAppSettingsRepository());
+    g.__smiaSettings.catch(() => (g.__smiaSettings = undefined));
+  }
+  return g.__smiaSettings;
+}
+
+export function getJobRepository(): Promise<JobRepository> {
+  if (!g.__smiaJobs) {
+    g.__smiaJobs = modeRepository<JobRepository>((u, k) => new SupabaseJobRepository(u, k), () => new MemoryJobRepository());
+    g.__smiaJobs.catch(() => (g.__smiaJobs = undefined));
+  }
+  return g.__smiaJobs;
 }

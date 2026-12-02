@@ -9,7 +9,8 @@ import {
   shortAddress,
   utcDay,
 } from "@smia/shared";
-import { getConfig, getClusterRepository, getDiscoveryRepository, getRepository, getReverseCampaignRepository, getTokenRepository } from "@/lib/repository";
+import { getClusterRepository, getDiscoveryRepository, getRepository, getReverseCampaignRepository, getTokenRepository } from "@/lib/repository";
+import { getRuntimeConfig } from "@/lib/runtime-settings";
 import { QUAL_1_DEFAULTS } from "@smia/shared";
 import { isDiscoveryStale, qualificationSummary } from "@/lib/radar-nav";
 import { getVersion } from "@/lib/version";
@@ -26,7 +27,7 @@ export const metadata: Metadata = { title: "Smart Money Radar" };
 export const dynamic = "force-dynamic";
 
 export default async function RadarPage() {
-  const cfg = getConfig();
+  const cfg = await getRuntimeConfig();
   const v = getVersion();
   const [wallets, discovery, tokens] = await Promise.all([getRepository(), getDiscoveryRepository(), getTokenRepository()]);
   const [counts, rejections, sources, targets, used, decided, settings, runs] = await Promise.all([

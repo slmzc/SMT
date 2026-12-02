@@ -22,7 +22,8 @@ import {
   overrideWalletLifecycle,
   clearLifecycleOverride,
 } from "@smia/shared";
-import { getConfig, getRepository, getWalletLifecycleRepository } from "@/lib/repository";
+import { getRepository, getWalletLifecycleRepository } from "@/lib/repository";
+import { getRuntimeConfig } from "@/lib/runtime-settings";
 import { HeliusProvider } from "@/lib/helius";
 import { logger } from "@/lib/logger";
 
@@ -147,7 +148,7 @@ export async function setLabelAction(formData: FormData) {
 export async function refreshHistoryAction(_prev: ActionState | null, formData: FormData): Promise<ActionState> {
   const id = idSchema.safeParse(formData.get("id"));
   if (!id.success) return { ok: false, message: "Invalid wallet." };
-  const cfg = getConfig();
+  const cfg = await getRuntimeConfig();
   if (cfg.mode !== "live") return { ok: false, message: "Live trade history is unavailable in demo mode (no provider connected)." };
   if (!cfg.heliusKey) return { ok: false, message: "HELIUS_API_KEY is not set on the server. Add it in your hosting environment variables and redeploy." };
   try {
@@ -205,7 +206,7 @@ export async function traceRelationshipsAction(_prev: ActionState | null, formDa
     windowDays: formData.get("windowDays") || undefined,
   });
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Invalid input" };
-  const cfg = getConfig();
+  const cfg = await getRuntimeConfig();
   if (cfg.mode !== "live") return { ok: false, message: "Live tracing is unavailable in demo mode (no provider connected)." };
   if (!cfg.heliusKey) return { ok: false, message: "HELIUS_API_KEY is not set on the server. Add it in your hosting environment variables and redeploy." };
   try {

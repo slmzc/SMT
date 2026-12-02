@@ -64,3 +64,5 @@ export * from "./wallet-monitor";
 export * from "./backtrack";
 export * from "./memory-backtrack";
 export * from "./consensus";
+export * from "./app-settings";
+export * from "./jobs";

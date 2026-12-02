@@ -1,5 +1,5 @@
 import { getRepository, getConfig } from "@/lib/repository";
-import { reevaluateWallet } from "@/lib/wallet-lifecycle";
+import { reevaluateDueWallets } from "@/lib/wallet-lifecycle";
 import { TICK_SECRET_HEADER, secretsMatch } from "@/lib/tick";
 import { logger } from "@/lib/logger";
 
@@ -20,16 +20,7 @@ export async function POST(req: Request) {
     return new Response(JSON.stringify({ ok: false }), { status: 401, headers: { "content-type": "application/json", "cache-control": "no-store" } });
   }
   try {
-    const repo = await getRepository();
-    const page = await repo.listWallets({ status: "active", monitored: true, pageSize: 100, page: 1 });
-    let evaluated = 0;
-    let changed = 0;
-    for (const w of page.items) {
-      const result = await reevaluateWallet(w.id).catch(() => null);
-      if (!result) continue;
-      if (result.lifecycle?.decision.changed) changed += 1;
-      evaluated += 1;
-    }
+    const { evaluated, changed } = await reevaluateDueWallets(100);
     return new Response(JSON.stringify({ ok: true, evaluated, lifecycleChanged: changed }), { status: 200, headers: { "content-type": "application/json", "cache-control": "no-store" } });
   } catch (e) {
     logger.error("wallet re-evaluation failed", { error: e instanceof Error ? e.message : String(e) });

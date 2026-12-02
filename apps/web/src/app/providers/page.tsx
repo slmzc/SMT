@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { getConfig, getRepository } from "@/lib/repository";
+import { getRepository } from "@/lib/repository";
+import { getRuntimeConfig } from "@/lib/runtime-settings";
 import { providerHealthReport, todayUtc } from "@/lib/provider-registry";
 import { ProviderHealthPanel } from "@/components/provider-health-panel";
 import { Badge, Notice, PageHeader } from "@/components/ui";
@@ -10,7 +11,7 @@ export const dynamic = "force-dynamic";
 
 /** SMR-M1: provider health, request accounting and daily budget. Read-only; secrets are never rendered. */
 export default async function ProvidersPage() {
-  const cfg = getConfig();
+  const cfg = await getRuntimeConfig();
   let usedToday: number | null = null;
   if (cfg.mode === "live") {
     try {
