@@ -47,7 +47,7 @@ export default async function RadarPage() {
   ]);
   const tokenPage = await tokens.listTokens({ pageSize: 5 });
   const [clusterList, campaignList] = await Promise.all([
-    getClusterRepository().then((r) => r.listClusters()).catch(() => []),
+    getClusterRepository().then((r) => r.listClusters(undefined, { includeDismissed: false })).catch(() => []),
     getReverseCampaignRepository().then((r) => r.listCampaigns(5)).catch(() => []),
   ]);
   const registered = new Set(sources.map((s) => s.id));

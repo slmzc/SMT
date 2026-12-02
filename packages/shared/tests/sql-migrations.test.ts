@@ -651,3 +651,89 @@ describe("0023 entity labels", () => {
     await expect(db.query("update entity_label_history set note='edited' where address=$1", [ADDR])).rejects.toThrow(/append-only/);
   });
 });
+
+describe("0024 cluster runs and feedback", () => {
+  const run = async (chain: string, version: number, status = "complete") =>
+    (await db.query<{ id: string }>("insert into wallet_cluster_runs (chain, version, algorithm, status) values ($1,$2,'cluster-2',$3) returning id", [chain, version, status])).rows[0]!.id;
+  const fbRow = "insert into wallet_cluster_feedback (chain, cluster_key, members, verdict, actor, note) values ($1,$2,$3,$4,'user',$5)";
+
+  it("numbers runs per chain and rejects a duplicate version", async () => {
+    await run("solana", 1);
+    await run("solana", 2);
+    await run("base", 1); // another chain may reuse the number
+    await expect(run("solana", 2)).rejects.toThrow();
+    await expect(db.query("insert into wallet_cluster_runs (chain, version, algorithm, status) values ('solana',3,'cluster-2','half-done')")).rejects.toThrow(); // status
+    await expect(db.query("insert into wallet_cluster_runs (chain, version, algorithm) values ('solana',-1,'cluster-2')")).rejects.toThrow(); // version
+  });
+
+  it("keeps one cluster per member set per run, and deleting a run removes its clusters", async () => {
+    const id = await run("solana", 10);
+    const ins = "insert into wallet_clusters (chain, size, run_id, cluster_key, member_addresses) values ('solana',2,$1,$2,$3)";
+    await db.query(ins, [id, "cl-aaaaaaaaaaaaaaaa", ["A", "B"]]);
+    await expect(db.query(ins, [id, "cl-aaaaaaaaaaaaaaaa", ["A", "B"]])).rejects.toThrow();
+    const next = await run("solana", 11);
+    await db.query(ins, [next, "cl-aaaaaaaaaaaaaaaa", ["A", "B"]]); // same member set in a later run is the normal case
+    // legacy rows without a key are not constrained
+    await db.query("insert into wallet_clusters (chain, size, run_id) values ('solana',2,$1)", [id]);
+    await db.query("insert into wallet_clusters (chain, size, run_id) values ('solana',2,$1)", [id]);
+    await db.query("delete from wallet_cluster_runs where id=$1", [id]);
+    const left = await db.query<{ n: number }>("select count(*)::int n from wallet_clusters where run_id=$1", [id]);
+    expect(left.rows[0]!.n).toBe(0);
+    const kept = await db.query<{ n: number }>("select count(*)::int n from wallet_clusters where run_id=$1", [next]);
+    expect(kept.rows[0]!.n).toBe(1);
+  });
+
+  it("stores a decision and rejects invalid ones", async () => {
+    const key = "cl-1111111111111111";
+    await db.query(fbRow, ["solana", key, ["A", "B", "C"], "dismissed", "shared exchange deposit address"]);
+    await expect(db.query(fbRow, ["solana", key, ["A", "B", "C"], "dismissed", "too short"])).rejects.toThrow(); // note
+    await expect(db.query(fbRow, ["solana", key, ["A", "B", "C"], "maybe", "valid length of the note"])).rejects.toThrow(); // verdict
+    await expect(db.query(fbRow, ["solana", key, ["A"], "dismissed", "valid length of the note"])).rejects.toThrow(); // one member
+    await expect(db.query(fbRow, ["dogechain", key, ["A", "B"], "dismissed", "valid length of the note"])).rejects.toThrow(); // chain
+    await expect(db.query(fbRow, ["solana", key, ["A", "B"], "dismissed", "          "])).rejects.toThrow(); // blank note
+  });
+
+  it("decisions are append-only and the latest-per-cluster view returns the newest one", async () => {
+    const key = "cl-2222222222222222";
+    await db.query(fbRow, ["solana", key, ["A", "B"], "dismissed", "first look: looks unrelated"]);
+    await db.query(fbRow, ["solana", key, ["A", "B"], "confirmed", "second look: direct transfers"]);
+    await expect(db.query("update wallet_cluster_feedback set note='edited note, long enough' where cluster_key=$1", [key])).rejects.toThrow(/append-only/);
+    await expect(db.query("delete from wallet_cluster_feedback where cluster_key=$1", [key])).rejects.toThrow(/append-only/);
+    const all = await db.query<{ n: number }>("select count(*)::int n from wallet_cluster_feedback where cluster_key=$1", [key]);
+    expect(all.rows[0]!.n).toBe(2);
+    const latest = await db.query<{ verdict: string }>("select verdict from wallet_cluster_review_latest where cluster_key=$1", [key]);
+    expect(latest.rows).toEqual([{ verdict: "confirmed" }]);
+  });
+
+  it("decisions have no foreign key to runs: pruning a run never removes a decision", async () => {
+    const key = "cl-3333333333333333";
+    const id = await run("solana", 20);
+    await db.query("insert into wallet_clusters (chain, size, run_id, cluster_key, member_addresses) values ('solana',2,$1,$2,'{A,B}')", [id, key]);
+    await db.query(fbRow, ["solana", key, ["A", "B"], "confirmed", "kept after the run is pruned"]);
+    await db.query("delete from wallet_cluster_runs where id=$1", [id]);
+    const r = await db.query<{ n: number }>("select count(*)::int n from wallet_cluster_feedback where cluster_key=$1", [key]);
+    expect(r.rows[0]!.n).toBe(1);
+  });
+});
+
+describe("0024 backfill of clusters stored before versioning", () => {
+  it("turns existing clusters into run 0 and can be applied twice", async () => {
+    const legacy = new PGlite();
+    await legacy.exec("create role anon; create role authenticated; create role service_role;");
+    const files = readdirSync(dir).filter((x) => x.endsWith(".sql")).sort();
+    const last = files.find((f) => f.startsWith("0024_"))!;
+    for (const f of files.filter((x) => x < last)) await legacy.exec(readFileSync(join(dir, f), "utf8"));
+    await legacy.exec("insert into wallet_clusters (chain, label, size) values ('solana','Cluster 1',3),('solana','Cluster 2',2),('base','Cluster 1',2)");
+    const sql = readFileSync(join(dir, last), "utf8");
+    await legacy.exec(sql);
+    await legacy.exec(sql); // idempotent
+    const runs = await legacy.query<{ chain: string; version: number; algorithm: string; status: string; cluster_count: number }>("select chain, version, algorithm, status, cluster_count from wallet_cluster_runs order by chain");
+    expect(runs.rows).toEqual([
+      { chain: "base", version: 0, algorithm: "cluster-1", status: "complete", cluster_count: 1 },
+      { chain: "solana", version: 0, algorithm: "cluster-1", status: "complete", cluster_count: 2 },
+    ]);
+    const orphans = await legacy.query<{ n: number }>("select count(*)::int n from wallet_clusters where run_id is null");
+    expect(orphans.rows[0]!.n).toBe(0);
+    await legacy.close();
+  });
+});

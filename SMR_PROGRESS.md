@@ -1,5 +1,11 @@
 # SMR_PROGRESS.md — SMR 2.0 checkpoint (resume file)
 
+## Status after v0.7.6 (SMR-M10 completed, 2026-12-02)
+- M10 is now **done**: reproducible clusters (stable `cl-…` key = hash of chain + sorted members, algorithm `cluster-2`, params stored), versioned numbered runs (`wallet_cluster_runs`, newest 20 per chain, run-to-run diff, `building` -> `complete` so a failed rebuild never replaces the last good run), append-only confirm/dismiss feedback (`wallet_cluster_feedback`, audit note 10-500 chars, applies only to the exact member set; changed member set = "Changed since review"). Migration **0024** (backfills old clusters as run 0). See CHANGELOG 0.7.6 and `docs/clusters.md`. Next free migration: 0025.
+- **Owner decision to confirm:** M10 is marked `done` because all four acceptance criteria are met, but two scope bullets are NOT built: an interactive graph view and a synchronized-entry signal. If you want M10 to stay `partial` until they exist, change its status in `apps/web/src/lib/smr-milestones.ts`.
+- Verification (this session HAD network): `npm ci`, typecheck (web + shared) and the new/changed tests ran for real, including the PGlite SQL suite. Full `npm run ci` result is in CHANGELOG/final report. NOT run: anything against a live Supabase project or live Helius. Apply migration 0024 on live databases.
+- Remaining partial: M9, M14, M15, M17, M18. Next suggested: M9 (true winner-token backtracking) or M12 (live monitoring of Qualified/Elite wallets; not started).
+
 ## Status after v0.7.5 (SMR-M11 completed + CI fixes, 2026-12-02)
 - M11 is now **done**: `entity_labels` + append-only `entity_label_history` (migration **0023**), rank-based resolution (built-in > registry > manual > import > external, then confidence, then date), conflicts/contested display, CSV/JSON import with preview, export, retract/restore with audit note, optional external-source adapter interface. See CHANGELOG 0.7.5 and `docs/labels.md`. Next free migration: 0024.
 - Labels only affect discovery when they are confident (>= 0.6) infrastructure labels for addresses the registry does not know; everything else is display-only. No vendor adapter is shipped.

@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.7.6] - 2026-12-02
+
+### SMR-M10 completed: versioned, reproducible clusters with confirm/dismiss feedback
+
+- **Reproducible clusters:** a cluster now has a stable **key** (hash of chain + sorted members). The same edges and parameters always give the same clusters, member order and keys (the old `cluster-N` ids depended on discovery order). The same edge reported by both endpoints is counted once (the old evidence `edgeCount` double-counted). Evidence now includes edge kinds, evidence records and min/avg edge confidence. Invalid parameters fall back to the defaults instead of throwing. Algorithm version `cluster-2`.
+- **Versioned runs (migration 0024):** every rebuild is saved as a new numbered run (`wallet_cluster_runs`: version, algorithm, params, edge/wallet/cluster counts). The old "delete all clusters, then insert" rebuild is gone: earlier runs are kept (newest 20 per chain), a rebuild shows what changed against the previous run (unchanged / changed / new / gone), and a rebuild that fails half-way never replaces the last good run (`building` -> `complete`). Existing clusters become run 0 (`cluster-1`) by an idempotent backfill. `wallet_clusters` gains `run_id`, `cluster_key` and `member_addresses` (members that are not rows in `wallets` are no longer lost, so keys can always be recomputed).
+- **Confirm / dismiss feedback:** `wallet_cluster_feedback` is append-only (trigger blocks update/delete), needs an audit note of 10-500 characters, and keeps the reviewed member list so a decision outlives pruned runs. A decision applies only to the exact member set: if members change the cluster is shown as "Changed since review" and the old decision is not applied. Dismissed clusters are hidden by default and left out of the Overview/Radar counts; nothing is deleted. The server reads members from the stored cluster, never from the browser.
+- **UI:** `/clusters` shows the run (version, algorithm, parameters, time), an evidence line, review badge and last decision per cluster, a review form, "show dismissed", version history and recent decisions. Rebuild reports what changed.
+- **Interface change:** `ClusterRepository.replaceClusters` is replaced by `saveRun`, `latestRun`, `listRuns`, `recordFeedback`, `listFeedback`; `listClusters(chain?, { includeDismissed })` returns the newest complete run. `WalletCluster`/`StoredCluster` gain `key`. Both repositories (memory, Supabase) were updated; there were no other implementers.
+- Tests: 38 new shared tests (identity, determinism, diff, validation, review state, memory repository incl. pruning and chain isolation), 6 SQL tests on PGlite (including the backfill of legacy clusters applied twice), 5 web tests. SQL testing found and fixed one real defect: ordering decisions by timestamp is unreliable when two decisions share a timestamp, so they are ordered by an identity sequence.
+- **Apply migration 0024.** Next free migration: 0025.
+- Limits: list/table view only (no interactive graph), no synchronized-entry signal, decisions are cluster-level, a rebuild still reads at most 200 wallets x 50 relationships, no settings UI for the thresholds, run saving is not one transaction, Supabase adapter not run against a live project. See `docs/clusters.md`.
+
 ## [0.7.5] - 2026-12-02
 
 ### SMR-M11 completed: entity labels with provenance, CSV/JSON import, conflicts, export (+ CI fixes)

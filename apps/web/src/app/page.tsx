@@ -49,7 +49,7 @@ export default async function OverviewPage() {
       }
       return { ...tally, sampled: page.items.length, total: page.total };
     }),
-    safe("Clusters", async () => (await getClusterRepository()).listClusters()),
+    safe("Clusters", async () => (await getClusterRepository()).listClusters(undefined, { includeDismissed: false })),
     safe("Campaigns", async () => (await getReverseCampaignRepository()).listCampaigns(50)),
     safe("Candidate queue", async () => (await getDiscoveryRepository()).countByStatus()),
     safe("Discovery runs", async () => (await getDiscoveryRepository()).listRuns({ limit: 1 })),
@@ -66,7 +66,7 @@ export default async function OverviewPage() {
     { step: "M4", title: "Extraction queue", value: queue.ok ? formatInt(queue.value.queued + queue.value.processing) : "—", hint: queue.ok ? `${queue.value.done} done · ${queue.value.failed} failed` : "unavailable", href: "/radar", status: "done" },
     { step: "M5", title: "Wallet candidates", value: candidates.ok ? formatInt(CANDIDATE_STATUSES.reduce((n, s) => n + (candidates.value[s] ?? 0), 0)) : "—", hint: candidates.ok ? `${candidates.value.qualified ?? 0} qualified · ${candidates.value.investigating ?? 0} investigating` : "unavailable", href: "/radar/candidates", status: "done" },
     { step: "M8", title: "Wallet database", value: num(walletStats, (s) => s.total), hint: walletStats.ok ? `${walletStats.value.active} active · ${walletStats.value.monitored} monitored` : "unavailable", href: "/wallets", status: "done" },
-    { step: "M10", title: "Clusters", value: num(clusters, (c) => c.length), hint: "inference only", href: "/clusters", status: "partial" },
+    { step: "M10", title: "Clusters", value: num(clusters, (c) => c.length), hint: "inference only · decisions kept", href: "/clusters", status: "done" },
   ];
 
   return (

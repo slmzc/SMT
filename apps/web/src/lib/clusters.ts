@@ -1,10 +1,21 @@
 import "server-only";
-import { buildClusters, type ClusterEdge, type WalletCluster } from "@smia/shared";
+import { buildClusters, resolveClusterParams, CLUSTER_ALGORITHM_VERSION, type BuildClustersOptions, type ClusterDiff, type ClusterEdge, type ClusterRun } from "@smia/shared";
 import { getRepository, getClusterRepository } from "./repository";
-import { logger } from "@/lib/logger";
 
-/** Rebuilds clusters from stored relationship edges for active wallets. Inference only. */
-export async function rebuildClusters(): Promise<{ clusters: number; wallets: number }> {
+export interface RebuildClustersResult {
+  run: ClusterRun;
+  clusters: number;
+  wallets: number;
+  /** Change against the previous run; null for the first run. */
+  diff: ClusterDiff | null;
+}
+
+/**
+ * Rebuilds clusters from stored relationship edges of active wallets and saves them as a NEW numbered run (earlier runs stay).
+ * Inference only. Bounded: at most 200 wallets x 50 relationships each, as before. Throws when the run could not be saved.
+ */
+export async function rebuildClusters(opts: BuildClustersOptions = {}): Promise<RebuildClustersResult> {
+  const params = resolveClusterParams(opts);
   const repo = await getRepository();
   const clustersRepo = await getClusterRepository();
   const page = await repo.listWallets({ status: "active", pageSize: 200, page: 1 });
@@ -17,10 +28,9 @@ export async function rebuildClusters(): Promise<{ clusters: number; wallets: nu
       edges.push({ from: edge.from, to: edge.to, kind: edge.type, confidence: edge.confidence, evidenceCount: edge.evidenceCount, viaInfrastructure: edge.viaInfrastructure });
     }
   }
-  const clusters = buildClusters("solana", edges);
-  const stored = await clustersRepo.replaceClusters("solana", clusters, addressToId).catch((e) => {
-    logger.error("cluster persistence failed", { error: e instanceof Error ? e.message : String(e) });
-    return [] as WalletCluster[];
-  });
-  return { clusters: stored.length, wallets: page.items.length };
+  const clusters = buildClusters("solana", edges, params);
+  // Edges that passed the evidence filters (counted once per pair + type) = what the clusters were actually built from.
+  const used = clusters.reduce((n, c) => n + Number(c.evidence.edgeCount ?? 0), 0);
+  const saved = await clustersRepo.saveRun({ chain: "solana", clusters, params, edgeCount: used, walletCount: page.items.length, algorithm: CLUSTER_ALGORITHM_VERSION, walletIdByAddress: addressToId });
+  return { run: saved.run, clusters: saved.clusters.length, wallets: page.items.length, diff: saved.diff };
 }
