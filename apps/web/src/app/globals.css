@@ -43,6 +43,7 @@ body { @apply bg-bg text-fg font-sans antialiased; }
   .card { @apply rounded-xl border border-line bg-panel; }
   .card-pad { @apply p-4 sm:p-5; }
   .btn { @apply inline-flex min-h-9 items-center justify-center gap-2 rounded-lg border border-line bg-raised px-3 text-sm font-medium text-fg transition hover:border-accent/60 disabled:opacity-50; }
+  .icon-btn { @apply inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-line bg-raised text-base text-fg transition hover:border-accent/60 disabled:opacity-50; }
   .btn-primary { @apply border-accent/70 bg-accent text-onaccent hover:bg-accent/90; }
   .btn-danger { @apply hover:border-bad/70 hover:text-bad; }
   .input { @apply min-h-9 w-full rounded-lg border border-line bg-bg px-3 text-sm text-fg placeholder:text-muted/70; }

@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.7.24] - 2026-12-02
+### Added
+- Profile page: identity header with follow / watch / refresh / explorer buttons, section menu, win-loss bar, realized result over time, cost per holding, money sources and funded wallets, exchange clue, created tokens, recent trades, tags, notes and how it was found.
+### Changed
+- Theme and language buttons are small round icons.
+### Fixed
+- Buttons on the profile page could save without redrawing the page; they now reload it.
+### Known limitations
+- Holdings, prices and history refresh are not verified against live providers.
+- Trade history refresh covers the main wallet only. Scores and lifecycle stay on the wallet page ("Manage").
+
 ## [0.7.23] - 2026-12-02
 ### Changed
 - The menu shows 8 everyday pages; the other 8 are under "Advanced" (it opens by itself when one of them is showing).

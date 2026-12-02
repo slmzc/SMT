@@ -2,7 +2,7 @@
  * Pure helpers for the entity profile and the early-buyer clues. Everything comes from stored public data; every clue is
  * circumstantial and says what was seen, never who someone is.
  */
-import type { Trade } from "./analytics";
+import { computePortfolio, type Trade } from "./analytics";
 import type { RelationshipEdge } from "./relationships";
 
 export interface MoneyLink { from: string; to: string; sol: number; count: number; firstAt: string; lastAt: string }
@@ -129,4 +129,23 @@ export function activeHours(trades: readonly Pick<Trade, "blockTime">[]): number
     if (Number.isFinite(ms)) out[new Date(ms + 330 * 60_000).getUTCHours()]!++;
   }
   return out;
+}
+
+export interface PnlPoint { at: string; mint: string; wallet: string; sol: number; total: number }
+
+/**
+ * Realized SOL result over time. Each closed token of each wallet counts once, at that wallet's last sale of it, so a
+ * token sold in several parts is not spread over the dates of the parts.
+ */
+export function pnlSeries(wallets: readonly { address: string; trades: readonly Trade[] }[]): PnlPoint[] {
+  const points = wallets.flatMap((w) => {
+    const lastSale = new Map<string, string>();
+    for (const t of w.trades) if (t.side === "sell" && t.blockTime > (lastSale.get(t.tokenMint) ?? "")) lastSale.set(t.tokenMint, t.blockTime);
+    return computePortfolio(w.trades).positions.flatMap((p) => {
+      const at = lastSale.get(p.tokenMint);
+      return at && p.realized.SOL.cost > 0 ? [{ at, mint: p.tokenMint, wallet: w.address, sol: p.realized.SOL.pnl }] : [];
+    });
+  }).sort((a, b) => a.at.localeCompare(b.at) || a.mint.localeCompare(b.mint));
+  let total = 0;
+  return points.map((p) => ({ ...p, total: (total += p.sol) }));
 }

@@ -1,8 +1,10 @@
 import "server-only";
 import {
-  SOL_MINT, USDC_MINT, USDT_MINT, activeHours, buildEntityIndex, judgeTrader, moneyLinks, tokenResults, walletHitRates, measuredScore, summarizeOutcomes,
+  SOL_MINT, USDC_MINT, USDT_MINT, activeHours, buildEntityIndex, judgeTrader, moneyLinks, tokenResults, walletHitRates, measuredScore, summarizeOutcomes, computePortfolio, matchThroughExchange, pnlSeries,
   type RelationshipEdge, type Trade,
 } from "@smia/shared";
+import { loadActivity, loadMoved } from "./activity";
+import { loadDevs } from "./dev-intel";
 import { getHoldings } from "./holdings";
 import { getQuotes } from "./market";
 import { loadOperators } from "./operators";
@@ -79,7 +81,27 @@ export async function loadEntity(address: string) {
   const others = await repo.lookupWallets("solana", counterparties.map((c) => c.address));
   const mainWallet = await repo.findWallet("solana", main);
 
+  // Everything else that is known about the main wallet. All from stored data.
+  const record = mainWallet ? await repo.getWallet(mainWallet.id) : null;
+  const activity = record ? (await loadActivity([{ address: main, walletId: record.id }])).get(main) : undefined;
+  const moved = (activity ? (await loadMoved()).get(main) : undefined) ?? [];
+  const created = (await loadDevs()).byAddress.get(main) ?? [];
+  const isExchange = (a: string) => entities.get("solana", a)?.kind === "exchange";
+  const exchanges = [...new Set(edges.filter((x) => x.directed && x.to === main && isExchange(x.from)).map((x) => x.from))].slice(0, 3);
+  const exchangeEdges = (await Promise.all(exchanges.map((a) => repo.listRelationships({ chain: "solana", address: a, limit: 500 })))).flat();
+  const exchangeClues = exchanges.length
+    ? matchThroughExchange(main, exchangeEdges, isExchange).slice(0, 5).map((m) => ({ ...m, name: entities.get("solana", m.exchange)?.label ?? "exchange" })) : [];
+  const openCost = new Map<string, number>();
+  for (const a of members) for (const p of computePortfolio(trades.get(a)!).positions) {
+    if (p.openCostBasis.SOL > 0) openCost.set(p.tokenMint, (openCost.get(p.tokenMint) ?? 0) + p.openCostBasis.SOL);
+  }
+  const recent = members.flatMap((a) => trades.get(a)!.map((x) => ({ ...x, wallet: a }))).sort((x, y) => y.blockTime.localeCompare(x.blockTime)).slice(0, 50);
+  const pnl = pnlSeries(members.map((a) => ({ address: a, trades: trades.get(a)! })));
+  for (const [mint, identity] of await getTokenNames([...created.map((d) => d.mint), ...recent.map((x) => x.tokenMint), ...pnl.map((x) => x.mint)])) names.set(mint, identity);
+
   return {
+    wallet: record, activity, moved, created, exchangeClues, openCost, recent, pnl,
+    operator: operator && operator.funded.length ? operator : null, trail: ops.trails.get(address) ?? null, watched: ops.watched,
     main, address, members, hidden: all.length - members.length, lookup, label: mainWallet?.displayLabel ?? null, grouped: all.length > 1,
     trades: merged, tradesByWallet: trades, record: judgeTrader(merged), results, names,
     holdings: shown, otherHoldings: priced.length - shown.length, unpriced: priced.filter((h) => h.valueUsd === null).length, sol, solUsd,

@@ -71,6 +71,8 @@ export function ExpandGraph({ root }: { root: string }) {
   const k = Math.min(1, W / (x1 - x0), H / (y1 - y0));
   const fit = `translate(${(W - (x0 + x1) * k) / 2} ${(H - (y0 + y1) * k) / 2}) scale(${k})`;
 
+  if (opened.has(root) && !links.length) return <p className="text-sm text-muted">{t("No stored money links for this wallet. Trace it on its wallet page first.")}</p>;
+
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-2 text-sm">

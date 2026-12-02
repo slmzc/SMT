@@ -1,5 +1,8 @@
 # SMR_PROGRESS.md — SMR 2.0 checkpoint (resume file)
 
+## Status after v0.7.24 (richer profile, 2026-12-02)
+- Profile actions do not use revalidatePath; `ReloadForm` reloads. The wallet page forms were not changed. No migration; next free: 0031.
+
 ## Status after v0.7.23 (simpler menu, 2026-12-02)
 - Menu order lives in `EVERYDAY` in `components/shell.tsx`. Nothing deleted; no migration (next free: 0031). Pages were not merged.
 

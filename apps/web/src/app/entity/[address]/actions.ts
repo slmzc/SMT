@@ -1,26 +1,46 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
-import { isValidAddress } from "@smia/shared";
-import { logger } from "@/lib/logger";
+/*
+ * Actions of the profile page. None of them calls revalidatePath: with it, the call sometimes did not settle in the
+ * browser. The form reloads the page itself, and the page is always drawn fresh.
+ */
+import { isValidAddress, noteSchema, tagSchema } from "@smia/shared";
 import { getConfig, getRepository } from "@/lib/repository";
 
-export async function nameEntityAction(formData: FormData): Promise<void> {
-  const address = String(formData.get("address") ?? "");
-  if (!isValidAddress("solana", address)) redirect("/wallets");
-  const label = String(formData.get("label") ?? "").replace(/[\p{Cc}\p{Cf}]/gu, "").trim().slice(0, 80) || null;
-  try {
-    const repo = await getRepository();
-    let wallet = await repo.findWallet("solana", address);
-    if (!wallet && label) {
-      await repo.ingestDiscovery({ chain: "solana", address, source: "manual", reason: "Named on its profile", dedupeKey: "named", seenAt: new Date().toISOString(), isSynthetic: getConfig().mode === "demo" });
-      wallet = await repo.findWallet("solana", address);
-    }
-    if (wallet) await repo.setLabel(wallet.id, label);
-  } catch (e) {
-    logger.error("nameEntityAction failed", { error: e instanceof Error ? e.message : String(e) });
+const text = (data: FormData, key: string, max: number) => String(data.get(key) ?? "").replace(/[\u0000-\u0008\u000b-\u001f\p{Cf}]/gu, "").trim().slice(0, max);
+const walletId = (data: FormData) => {
+  const id = text(data, "id", 80);
+  if (!/^[\w-]+$/.test(id)) throw new Error("Invalid wallet.");
+  return id;
+};
+
+export async function nameEntityAction(data: FormData): Promise<void> {
+  const address = text(data, "address", 64);
+  if (!isValidAddress("solana", address)) throw new Error("Invalid address.");
+  const label = text(data, "label", 80).replace(/\s+/g, " ") || null;
+  const repo = await getRepository();
+  let wallet = await repo.findWallet("solana", address);
+  if (!wallet && label) {
+    await repo.ingestDiscovery({ chain: "solana", address, source: "manual", reason: "Named on its profile", dedupeKey: "named", seenAt: new Date().toISOString(), isSynthetic: getConfig().mode === "demo" });
+    wallet = await repo.findWallet("solana", address);
   }
-  revalidatePath(`/entity/${address}`);
-  redirect(`/entity/${address}`);
+  if (wallet) await repo.setLabel(wallet.id, label);
+}
+
+export async function followAction(data: FormData): Promise<void> {
+  await (await getRepository()).setFlags(walletId(data), { isWatchlisted: data.get("value") === "true" });
+}
+
+export async function addTagAction(data: FormData): Promise<void> {
+  const tag = tagSchema.safeParse(data.get("tag"));
+  if (tag.success) await (await getRepository()).addTag(walletId(data), tag.data);
+}
+
+export async function removeTagAction(data: FormData): Promise<void> {
+  await (await getRepository()).removeTag(walletId(data), tagSchema.parse(data.get("tag")));
+}
+
+export async function addNoteAction(data: FormData): Promise<void> {
+  const note = noteSchema.safeParse(data.get("body"));
+  if (note.success) await (await getRepository()).addNote(walletId(data), note.data);
 }

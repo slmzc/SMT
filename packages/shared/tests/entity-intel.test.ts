@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activeHours, buyerClues, habitClues, measuredScore, finalizeEdge, moneyLinks, SOL_MINT, syntheticAddress } from "../src";
+import { activeHours, buyerClues, habitClues, measuredScore, finalizeEdge, pnlSeries, moneyLinks, SOL_MINT, syntheticAddress } from "../src";
 
 const A = syntheticAddress("ei-a"), B = syntheticAddress("ei-b");
 const at = (s: number) => new Date(Date.UTC(2026, 0, 1, 0, 0, s)).toISOString();
@@ -31,6 +31,13 @@ describe("entity intelligence", () => {
     expect(habitClues([{ address: "a", trades: at2(25, 3) }, { address: "b", trades: at2(25, 3) }, { address: "c", trades: at2(25, 15) }])).toMatchObject([{ wallets: ["a", "b"] }]);
     expect(habitClues([{ address: "a", trades: at2(19, 3) }, { address: "b", trades: at2(25, 3) }])).toEqual([]);
     expect(habitClues([{ address: "a", trades: spread }, { address: "b", trades: spread }])).toEqual([]);
+  });
+  it("adds closed tokens up in the order of their last sale", () => {
+    const trade = (tokenMint: string, side: "buy" | "sell", s: number, quoteAmount: number) =>
+      ({ signature: `${tokenMint}${side}${s}`, blockTime: at(s), source: "x", side, tokenMint, tokenAmount: 10, quoteMint: SOL_MINT, quoteAmount, quoteKind: "SOL" as const });
+    const m = syntheticAddress("ei-m"), n = syntheticAddress("ei-n"), open = syntheticAddress("ei-o");
+    const out = pnlSeries([{ address: A, trades: [trade(m, "buy", 1, 1), trade(n, "buy", 2, 5), trade(n, "sell", 3, 2), trade(m, "sell", 4, 4), trade(open, "buy", 5, 1)] }]);
+    expect(out.map((p) => [p.mint, p.sol, p.total])).toEqual([[n, -3, -3], [m, 3, 0]]);
   });
   it("counts hours in Sri Lanka time", () => {
     expect(activeHours([{ blockTime: "2026-01-01T20:00:00Z" }])[1]).toBe(1);

@@ -109,7 +109,7 @@ export function Shell({ children, footer, version }: { children: ReactNode; foot
         <Brand version={version} />
         <div className="flex-1 px-2"><NavList /></div>
         <div className="flex gap-2 px-4">
-          <div className="flex-1"><ThemeToggle /></div>
+          <ThemeToggle />
           <LangToggle />
         </div>
         <div className="px-4 text-[11px] text-muted">{footer}</div>
@@ -119,7 +119,7 @@ export function Shell({ children, footer, version }: { children: ReactNode; foot
         <header className="sticky top-0 z-30 flex items-center justify-between border-b border-line bg-panel/95 px-4 py-2.5 backdrop-blur lg:hidden">
           <Brand version={version} />
           <div className="flex items-center gap-2">
-            <ThemeToggle compact />
+            <ThemeToggle />
             <LangToggle />
             <button
               type="button"

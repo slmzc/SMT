@@ -15,10 +15,9 @@ function apply(t: Theme) {
   }
 }
 
-/** Light is the default. The choice is remembered in this browser. */
-export function ThemeToggle({ compact = false }: { compact?: boolean }) {
+/** Light is the default. The choice is remembered in this browser. One small round button showing what it switches to. */
+export function ThemeToggle() {
   const [theme, setTheme] = useState<Theme | null>(null);
-
   const t = useT();
 
   useEffect(() => {
@@ -31,17 +30,16 @@ export function ThemeToggle({ compact = false }: { compact?: boolean }) {
   return (
     <button
       type="button"
-      className={compact ? "btn" : "btn w-full"}
-      aria-label={theme === null ? "Switch theme" : `Switch to ${next} mode`}
-      title={`Switch to ${next} mode`}
+      className="icon-btn"
+      aria-label={label}
+      title={label}
       disabled={theme === null}
       onClick={() => {
         apply(next);
         setTheme(next);
       }}
     >
-      <span aria-hidden>{theme === "dark" ? "☀" : "☾"}</span>
-      {compact ? <span className="sr-only">{label}</span> : <span>{label}</span>}
+      <span aria-hidden>{theme === "dark" ? "☀️" : "🌙"}</span>
     </button>
   );
 }
