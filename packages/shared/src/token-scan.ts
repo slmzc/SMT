@@ -555,6 +555,10 @@ export interface TokenScanReport {
   rateLimited: boolean;
   historyComplete: boolean;
   launchReached: boolean;
+  /** SMR-M5: cursor to continue older history with (null = nothing to resume). */
+  nextCursor: string | null;
+  /** SMR-M5: the cursor this scan started from (null = from newest). */
+  resumedFrom: string | null;
   earlyBuyersLabel: string;
   normalized: { parsed: number; ignored: number; unparsed: number; unparsedReasons: Record<string, number> };
   infrastructure: InfrastructureFilterStats;
@@ -577,7 +581,18 @@ export interface ScanTokenOptions {
   /** M4.8: only ingest these sources (a disabled source must not produce candidates). Default: all three. */
   kinds?: readonly ("early-buyers" | "launch-participants" | "top-traders")[];
   /** SMR-M5: receives the normalized swap events once (e.g. to persist early-buyer observations). Errors propagate. */
-  onNormalized?: (ctx: { events: readonly TokenSwapEvent[]; launchReached: boolean; rateLimited: boolean; entities: EntityIndex; providerId: string }) => Promise<void>;
+  onNormalized?: (ctx: {
+    events: readonly TokenSwapEvent[];
+    launchReached: boolean;
+    rateLimited: boolean;
+    entities: EntityIndex;
+    providerId: string;
+    pagesFetched: number;
+    reachedEnd: boolean;
+    nextCursor: string | null;
+  }) => Promise<void>;
+  /** SMR-M5: continue an earlier partial scan: only history older than this signature is fetched. */
+  resumeCursor?: string | null;
 }
 
 /**
@@ -648,7 +663,7 @@ export async function scanToken(
 
   let raw: Awaited<ReturnType<TokenActivityProvider["fetchTokenSwapHistory"]>>;
   try {
-    raw = await provider.fetchTokenSwapHistory(mint, { maxPages: maxPagesAllowed });
+    raw = await provider.fetchTokenSwapHistory(mint, { maxPages: maxPagesAllowed, ...(opts.resumeCursor ? { before: opts.resumeCursor } : {}) });
   } catch (e) {
     // A request that was made and failed still counts against the daily budget (pages fetched before the error are unknown).
     // Auth errors (401/403) are not billed, so they are not counted.
@@ -679,7 +694,13 @@ export async function scanToken(
     seenAt: now().toISOString(),
   });
 
-  if (opts.onNormalized) await opts.onNormalized({ events: norm.events, launchReached, rateLimited: raw.rateLimited, entities, providerId: provider.id });
+  const nextCursor = historyComplete ? null : (raw.nextCursor ?? null);
+  if (opts.onNormalized) {
+    await opts.onNormalized({
+      events: norm.events, launchReached, rateLimited: raw.rateLimited, entities, providerId: provider.id,
+      pagesFetched: raw.pagesFetched, reachedEnd: raw.reachedEnd, nextCursor,
+    });
+  }
 
   const synthetic = opts.ingest.synthetic ?? opts.ingest.dataMode === "demo";
   const hubAddresses = new Set<string>([...(opts.ingest.hubAddresses ?? []), ...extracted.infrastructure.highFrequencyAddresses]);
@@ -706,6 +727,7 @@ export async function scanToken(
   }
 
   const notes: string[] = [];
+  if (opts.resumeCursor) notes.push("Resumed an earlier partial scan: only history older than the saved cursor was fetched.");
   if (!launchReached) {
     notes.push(
       raw.rateLimited
@@ -737,6 +759,8 @@ export async function scanToken(
     rateLimited: raw.rateLimited,
     historyComplete,
     launchReached,
+    nextCursor,
+    resumedFrom: opts.resumeCursor ?? null,
     earlyBuyersLabel: extracted.earlyBuyersLabel,
     normalized: {
       parsed: norm.parsed,

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { shortAddress } from "@smia/shared";
-import { getEarlyBuyerRepository, getTokenQualificationSettingsRepository, getTokenRepository, getTokenResearchRepository } from "@/lib/repository";
+import { getEarlyBuyerRepository, getExtractionProgressRepository, getTokenQualificationSettingsRepository, getTokenRepository, getTokenResearchRepository } from "@/lib/repository";
 import { RefreshTokenResearchButton } from "@/components/refresh-token-research";
 import { EvaluateTokenQualificationButton } from "@/components/evaluate-token-qualification";
 import { getTokenQualificationRepository } from "@/lib/repository";
@@ -18,6 +18,7 @@ export default async function TokenDetailPage({ params }: { params: Promise<{ id
   const research = await getTokenResearchRepository();
   const qualifications = await getTokenQualificationRepository();
   const earlyRepo = await getEarlyBuyerRepository();
+  const extractionProgress = await (await getExtractionProgressRepository()).get(id);
   const [token, meta, market, qualification, overrides, buyers, buyerCounts] = await Promise.all([
     repo.getToken(id),
     research.listMetadataSnapshots(id, 10),
@@ -102,11 +103,20 @@ export default async function TokenDetailPage({ params }: { params: Promise<{ id
         </div>
         <div className="card card-pad">
           <h2 className="text-sm font-semibold">Early buyers <span className="font-normal text-muted">({buyerCounts.ranked} ranked, {buyerCounts.excluded} tagged/excluded)</span></h2>
+          {extractionProgress ? (
+            <p className="mt-2 text-xs text-muted" data-testid="extraction-progress">
+              <Badge tone={extractionProgress.status === "complete" ? "good" : extractionProgress.status === "in_progress" ? "warn" : "neutral"}>{extractionProgress.status.replace("_", " ")}</Badge>{" "}
+              {extractionProgress.pagesFetchedTotal} page(s), {extractionProgress.transactionsTotal} transaction(s) over {extractionProgress.runs} run(s).
+              {extractionProgress.status === "in_progress" ? " Older history remains; “Extract next” continues from the saved cursor." : null}
+              {extractionProgress.stopReason ? ` ${extractionProgress.stopReason}` : null}
+              {extractionProgress.lastError ? ` Last error: ${extractionProgress.lastError}` : null}
+            </p>
+          ) : null}
           {buyers.length === 0 ? <EmptyState title="No early-buyer observations yet">They are recorded when this token is extracted from the qualified queue.</EmptyState> : (
             <>
               {buyers.some((b) => !b.excluded && !b.launchReached) ? <p className="mt-2 text-xs text-warn">Launch was not reached in at least one scan: ranks mean “earliest observed”, not “first ever”.</p> : null}
               <table className="mt-2 w-full text-xs">
-                <thead><tr className="text-left text-muted"><th className="py-1">#</th><th>Wallet</th><th>First buy (UTC)</th><th>Amount</th><th>Tx</th><th>Source</th></tr></thead>
+                <thead><tr className="text-left text-muted"><th className="py-1">#</th><th>Wallet</th><th>First buy (UTC)</th><th>Amount</th><th>Price / token</th><th>Tx</th><th>Source</th></tr></thead>
                 <tbody>
                   {buyers.map((b) => (
                     <tr key={b.id} className="border-t border-line">
@@ -114,13 +124,14 @@ export default async function TokenDetailPage({ params }: { params: Promise<{ id
                       <td className="font-mono">{shortAddress(b.walletAddress, 5, 5)}{b.excluded ? <> <Badge tone="neutral">{b.tag}: {b.tagLabel}</Badge></> : null}</td>
                       <td>{b.firstBuyAt.slice(0, 19).replace("T", " ")}</td>
                       <td>{b.quoteAmount != null ? `${Math.round(b.quoteAmount * 1e4) / 1e4} ${b.quoteKind}` : "—"}</td>
+                      <td title="Calculated from this swap's legs (quote ÷ token amount); not a market quote">{b.pricePerToken != null ? `${Number(b.pricePerToken.toPrecision(4))} ${b.quoteKind}` : "—"}</td>
                       <td className="font-mono"><a className="underline" href={`https://solscan.io/tx/${b.signature}`} target="_blank" rel="noreferrer">{b.signature.slice(0, 8)}…</a></td>
                       <td className="text-muted">{b.provider}{b.dexSource ? ` / ${b.dexSource}` : ""}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
-              <p className="mt-2 text-xs text-muted">Evidence only: these wallets are not scored or qualified here. Tags come from the known-entity registry or a high-frequency heuristic.</p>
+              <p className="mt-2 text-xs text-muted">Evidence only: these wallets are not scored or qualified here. Tags come from the known-entity registry or a high-frequency heuristic. Price per token is calculated from each buy's swap legs (quote ÷ token amount) in the quote currency shown; it is not a market price and SOL and USD are never mixed.</p>
             </>
           )}
         </div>

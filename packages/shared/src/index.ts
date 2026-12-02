@@ -54,5 +54,8 @@ export * from "./memory-clusters";
 export * from "./score-v2";
 export * from "./early-buyers";
 export * from "./memory-early-buyers";
+export * from "./extraction-progress";
+export * from "./memory-extraction-progress";
+export * from "./early-buyer-extraction";
 export * from "./wallet-lifecycle";
 export * from "./backtest";

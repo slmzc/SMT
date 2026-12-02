@@ -139,3 +139,49 @@ describe("HeliusProvider.fetchTokenSwapHistory (M4.4)", () => {
     expect(String((err as Error).message)).not.toContain(KEY);
   });
 });
+
+describe("HeliusProvider cursor resume (SMR-M5)", () => {
+  it("starts from `before` and returns the cursor of the next older page when the page cap stops it", async () => {
+    const urls: string[] = [];
+    const f = vi.fn(async (u: URL | string) => {
+      urls.push(String(u));
+      return json(page(100, urls.length * 100));
+    });
+    const r = await new HeliusProvider(KEY, f as unknown as typeof fetch).fetchTokenSwapHistory("MINT", { maxPages: 2, before: "sig-start" });
+    expect(urls[0]).toContain("before=sig-start");
+    expect(urls[1]).toContain("before=sig199");
+    expect(r).toMatchObject({ pagesFetched: 2, reachedEnd: false, nextCursor: "sig299" });
+  });
+
+  it("returns no cursor once the start of history is reached", async () => {
+    const f = vi.fn(async () => json(page(30)));
+    const r = await new HeliusProvider(KEY, f as unknown as typeof fetch).fetchTokenSwapHistory("MINT", { maxPages: 3, before: "sig-start" });
+    expect(r).toMatchObject({ reachedEnd: true, nextCursor: null });
+  });
+
+  it("keeps the starting cursor when the very first resumed request is rate limited", async () => {
+    const f = vi.fn(async () => new Response("slow", { status: 429 }));
+    const r = await new HeliusProvider(KEY, f as unknown as typeof fetch).fetchTokenSwapHistory("MINT", { maxPages: 3, before: "sig-start" });
+    expect(r).toMatchObject({ pagesFetched: 0, rateLimited: true, reachedEnd: false, nextCursor: "sig-start" });
+  });
+
+  it("offers no cursor when a full page has no signature to continue from", async () => {
+    const f = vi.fn(async () => json(Array.from({ length: 100 }, () => ({ nope: true }))));
+    const r = await new HeliusProvider(KEY, f as unknown as typeof fetch).fetchTokenSwapHistory("MINT", { maxPages: 3 });
+    expect(r).toMatchObject({ pagesFetched: 1, reachedEnd: false, nextCursor: null });
+  });
+
+  it("a fresh scan (no cursor) sends no `before` and still reports where to continue", async () => {
+    const urls: string[] = [];
+    const f = vi.fn(async (u: URL | string) => { urls.push(String(u)); return json(page(100)); });
+    const r = await new HeliusProvider(KEY, f as unknown as typeof fetch).fetchTokenSwapHistory("MINT", { maxPages: 1 });
+    expect(urls[0]).not.toContain("before=");
+    expect(r.nextCursor).toBe("sig99");
+  });
+
+  it("wallet swap history is unchanged and also reports a cursor", async () => {
+    const f = vi.fn(async () => json(page(100)));
+    const r = await new HeliusProvider(KEY, f as unknown as typeof fetch).fetchSwapHistory("ADDR", { maxPages: 1 });
+    expect(r).toMatchObject({ pagesFetched: 1, reachedEnd: false, nextCursor: "sig99" });
+  });
+});

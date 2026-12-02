@@ -1,5 +1,12 @@
 # SMR_PROGRESS.md — SMR 2.0 checkpoint (resume file)
 
+## Status after v0.7.4 (SMR-M5 completed, 2026-12-02)
+- M5 is now **done**: resumable extraction (saved Helius `before` cursor in `token_extraction_progress`, per-run and total page limits, rate-limit/error handling, parked after repeated no-progress runs), cross-run re-ranking with top-N/window re-applied to the combined set, and a calculated per-buy price (`token_early_buyers.price_per_token`). See CHANGELOG 0.7.4 and `docs/discovery.md` (Resumable extraction). Apply migration **0022**. Next free migration: 0023.
+- New env: `SMR_EXTRACTION_MAX_PAGES_PER_RUN`, `SMR_EXTRACTION_MAX_PAGES_TOTAL` (default 30), `SMR_EXTRACTION_MAX_FAILURES` (default 3).
+- Verification limits: this session had no network. 559 shared tests (all except the PGlite SQL suite) passed through a local vitest shim and shared `tsc` is clean; the web package, `next build`, lint and the new 0022 SQL tests were NOT run. **Run `npm ci && npm run ci` first.**
+- Remaining partial: M9, M10, M11, M14, M15, M17, M18. Next suggested: M11 (label table with provenance + CSV/JSON import) or M10 (cluster versioning, dismiss/confirm).
+
+
 Spec: *SMR 2.0 Autonomous Smart Money Radar — Complete Milestones (M0–M18)*.
 Repo baseline: **SMIA v0.4.2** + unreleased M5a/M5b (SMIA numbering). Stack: Next.js 15 / TypeScript / Tailwind, Supabase (Postgres), Helius, vitest.
 

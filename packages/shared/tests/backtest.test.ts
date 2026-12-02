@@ -24,7 +24,7 @@ describe("backtest (M17)", () => {
       scorer: (o) => {
         assertNoLookAhead(o, cfg.asOf);
         seen.push(...o.map((x) => x.ts));
-        return sum(o as { pnl: number }[]);
+        return sum(o);
       },
       config: cfg,
     });
@@ -53,7 +53,7 @@ describe("backtest (M17)", () => {
         { wallet: "c", ts: 9 * T, positive: true }, // before asOf: ignored
         { wallet: "a", ts: 99 * T, positive: false }, // after horizon: ignored
       ],
-      scorer: (o) => sum(o as { pnl: number }[]),
+      scorer: (o) => sum(o),
       config: cfg,
     });
     expect(r.qualified).toEqual(["a", "b", "c"]);
@@ -66,7 +66,7 @@ describe("backtest (M17)", () => {
     const r = runWalletBacktest({
       observations: [obs("a", T, 100)],
       outcomes: [],
-      scorer: (o) => sum(o as { pnl: number }[]),
+      scorer: (o) => sum(o),
       config: cfg,
     });
     expect(r.skippedInsufficientSample).toBe(1);

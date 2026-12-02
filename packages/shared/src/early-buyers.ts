@@ -32,6 +32,12 @@ export interface EarlyBuyerObservation {
   tokenAmount: number | null;
   quoteAmount: number | null;
   quoteKind: "SOL" | "USD" | "OTHER" | null;
+  /**
+   * SMR-M5: CALCULATED execution price of this buy = quoteAmount / tokenAmount, in `quoteKind` per token (SOL or USD).
+   * It is derived from the swap legs of this transaction, not a market quote; null when the quote is unpriced (OTHER)
+   * or either amount is missing/zero. Never mixed across quote kinds.
+   */
+  pricePerToken: number | null;
   dexSource: string | null;
   provider: string;
   /** false = history was partial; rank means "earliest OBSERVED", not "first ever". */
@@ -51,6 +57,12 @@ export interface EarlyBuyerRepository {
   upsertMany(rows: readonly EarlyBuyerObservation[]): Promise<{ inserted: number; updated: number; unchanged: number }>;
   listForToken(tokenId: string, opts?: { includeExcluded?: boolean; limit?: number }): Promise<StoredEarlyBuyer[]>;
   countForToken(tokenId: string): Promise<{ ranked: number; excluded: number }>;
+  /**
+   * SMR-M5 (resume): re-ranks ALL stored buyers of a token chronologically after a run, applies top-N and the time window
+   * to the combined set (so an older page found by a later run can displace a newer buyer), removes rows that fall outside
+   * the bounds (counted in the result) and marks rows `launchReached` once a run reached launch. See `planEarlyBuyerReconcile`.
+   */
+  reconcile(tokenId: string, opts: ReconcileOptions): Promise<{ ranked: number; dropped: number }>;
 }
 
 const KIND_TO_TAG: Record<string, EarlyBuyerTag> = {
@@ -66,6 +78,8 @@ export interface ExtractEarlyBuyersInput {
   entities?: EntityIndex;
   settings?: Partial<EarlyBuyerSettings>;
   observedAt?: string;
+  /** SMR-M5: earliest activity already known from previous runs of a resumed extraction; the time window is anchored to the earlier of this and the batch. */
+  anchorActivityAt?: string | null;
 }
 
 export interface ExtractEarlyBuyersResult {
@@ -74,8 +88,19 @@ export interface ExtractEarlyBuyersResult {
   cappedByTopN: number;
   outsideWindow: number;
   excludedCount: number;
+  /** Earliest activity time known after this batch (min of the batch and `anchorActivityAt`); null for an empty history. */
+  firstActivityAt: string | null;
   /** "Early buyers" only when the scan reached launch. */
   label: string;
+}
+
+/** CALCULATED price per token from swap legs (see `EarlyBuyerObservation.pricePerToken`). Never guessed: unpriced quotes give null. */
+export function derivePricePerToken(tokenAmount: number | null, quoteAmount: number | null, quoteKind: "SOL" | "USD" | "OTHER" | null): number | null {
+  if (quoteKind !== "SOL" && quoteKind !== "USD") return null;
+  if (tokenAmount === null || quoteAmount === null) return null;
+  if (!Number.isFinite(tokenAmount) || !Number.isFinite(quoteAmount) || tokenAmount <= 0 || quoteAmount <= 0) return null;
+  const price = quoteAmount / tokenAmount;
+  return Number.isFinite(price) && price > 0 ? price : null;
 }
 
 /**
@@ -95,12 +120,15 @@ export function extractEarlyBuyerObservations(events: readonly TokenSwapEvent[],
   const firstBuy = new Map<string, TokenSwapEvent>();
   for (const ev of ordered) if (ev.side === "buy" && !firstBuy.has(ev.wallet)) firstBuy.set(ev.wallet, ev);
 
-  const firstActivity = ordered[0] ? Date.parse(ordered[0].blockTime) : null;
+  const batchFirst = ordered[0]?.blockTime ?? null;
+  const anchor = input.anchorActivityAt ?? null;
+  const firstActivityAt = batchFirst !== null && anchor !== null ? (anchor < batchFirst ? anchor : batchFirst) : (batchFirst ?? anchor);
+  const firstActivity = firstActivityAt !== null ? Date.parse(firstActivityAt) : null;
   const cutoff = settings.windowMinutes > 0 && firstActivity !== null ? firstActivity + settings.windowMinutes * 60_000 : null;
 
   const base = (ev: TokenSwapEvent) => ({
     tokenId: input.tokenId, chain, mint: input.mint, walletAddress: ev.wallet, firstBuyAt: ev.blockTime, signature: ev.signature, side: ev.side,
-    tokenAmount: ev.tokenAmount, quoteAmount: ev.quoteAmount, quoteKind: ev.quoteKind, dexSource: ev.source,
+    tokenAmount: ev.tokenAmount, quoteAmount: ev.quoteAmount, quoteKind: ev.quoteKind, pricePerToken: derivePricePerToken(ev.tokenAmount, ev.quoteAmount, ev.quoteKind), dexSource: ev.source,
     provider: input.provider, launchReached: input.launchReached, observedAt,
   });
 
@@ -118,14 +146,59 @@ export function extractEarlyBuyerObservations(events: readonly TokenSwapEvent[],
     rank++;
     observations.push({ ...base(ev), rank, excluded: false, tag: null, tagLabel: null });
   }
-  return { observations, cappedByTopN, outsideWindow, excludedCount, label: input.launchReached ? "Early buyers" : "Earliest observed (launch not reached)" };
+  return { observations, cappedByTopN, outsideWindow, excludedCount, firstActivityAt, label: input.launchReached ? "Early buyers" : "Earliest observed (launch not reached)" };
 }
 
 /** Merge rule shared by every repository implementation. */
 export function mergeEarlyBuyer(cur: EarlyBuyerObservation | null, next: EarlyBuyerObservation): { row: EarlyBuyerObservation; change: "inserted" | "updated" | "unchanged" } {
   if (!cur) return { row: next, change: "inserted" };
   if (next.firstBuyAt < cur.firstBuyAt) return { row: next, change: "updated" };
-  const row: EarlyBuyerObservation = { ...cur, rank: next.rank, excluded: next.excluded, tag: next.tag, tagLabel: next.tagLabel, launchReached: cur.launchReached || next.launchReached, observedAt: next.observedAt };
-  const changed = row.rank !== cur.rank || row.excluded !== cur.excluded || row.tag !== cur.tag || row.launchReached !== cur.launchReached;
+  // Same evidence (same signature) may fill a price that older rows (stored before prices existed) lack; different evidence never overwrites.
+  const pricePerToken = cur.pricePerToken ?? (cur.signature === next.signature ? next.pricePerToken : null);
+  const row: EarlyBuyerObservation = { ...cur, pricePerToken, rank: next.rank, excluded: next.excluded, tag: next.tag, tagLabel: next.tagLabel, launchReached: cur.launchReached || next.launchReached, observedAt: next.observedAt };
+  const changed = row.rank !== cur.rank || row.excluded !== cur.excluded || row.tag !== cur.tag || row.launchReached !== cur.launchReached || row.pricePerToken !== cur.pricePerToken;
   return { row, change: changed ? "updated" : "unchanged" };
+}
+
+export interface ReconcileOptions {
+  settings?: Partial<EarlyBuyerSettings>;
+  /** Earliest activity known across all runs (anchor of the time window). */
+  firstActivityAt: string | null;
+  /** True once any run reached launch: every stored row is then marked `launchReached`. */
+  launchReached: boolean;
+}
+
+export interface ReconcilePlan {
+  /** Rows whose rank changes (id -> new 1-based rank). */
+  ranks: { id: string; rank: number }[];
+  /** Non-excluded rows outside the top-N / window bounds. They are removed and counted, never hidden. */
+  dropIds: string[];
+  /** Rows to mark launchReached = true. */
+  markLaunchReachedIds: string[];
+  ranked: number;
+  dropped: number;
+}
+
+/**
+ * Pure: re-rank every stored (non-excluded) buyer of one token chronologically (first buy, then signature), apply the window
+ * (relative to the earliest known activity) and top-N to the combined set. Excluded/tagged rows keep rank = null. Used after each
+ * run of a resumable extraction, where later runs fetch OLDER history and can displace earlier-ranked buyers.
+ */
+export function planEarlyBuyerReconcile(rows: readonly StoredEarlyBuyer[], opts: ReconcileOptions): ReconcilePlan {
+  const settings = earlyBuyerSettingsSchema.parse(opts.settings ?? {});
+  const cutoff = settings.windowMinutes > 0 && opts.firstActivityAt ? Date.parse(opts.firstActivityAt) + settings.windowMinutes * 60_000 : null;
+  const candidates = rows
+    .filter((r) => !r.excluded)
+    .sort((a, b) => a.firstBuyAt.localeCompare(b.firstBuyAt) || a.signature.localeCompare(b.signature) || a.walletAddress.localeCompare(b.walletAddress));
+  const ranks: { id: string; rank: number }[] = [];
+  const dropIds: string[] = [];
+  let rank = 0;
+  for (const r of candidates) {
+    if (cutoff !== null && Date.parse(r.firstBuyAt) > cutoff) { dropIds.push(r.id); continue; }
+    if (rank >= settings.topN) { dropIds.push(r.id); continue; }
+    rank++;
+    if (r.rank !== rank) ranks.push({ id: r.id, rank });
+  }
+  const markLaunchReachedIds = opts.launchReached ? rows.filter((r) => !r.launchReached && !dropIds.includes(r.id)).map((r) => r.id) : [];
+  return { ranks, dropIds, markLaunchReachedIds, ranked: rank, dropped: dropIds.length };
 }

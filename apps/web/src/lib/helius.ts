@@ -42,8 +42,8 @@ export class HeliusProvider implements TradeHistoryProvider, TransferHistoryProv
    * returns swaps newest-first; same paging / rate-limit semantics as wallet history. Check ascending order
    * support and real response shape with `scripts/probe-helius.mjs` (see `docs/providers.md`).
    */
-  fetchTokenSwapHistory(mint: string, opts: { maxPages: number }): Promise<RawHistoryPage> {
-    return this.fetchPages(mint, "SWAP", opts.maxPages);
+  fetchTokenSwapHistory(mint: string, opts: { maxPages: number; before?: string }): Promise<RawHistoryPage> {
+    return this.fetchPages(mint, "SWAP", opts.maxPages, opts.before);
   }
 
   /**
@@ -132,12 +132,14 @@ export class HeliusProvider implements TradeHistoryProvider, TransferHistoryProv
     };
   }
 
-  private async fetchPages(address: string, type: "SWAP" | "TRANSFER", maxPages: number): Promise<RawHistoryPage> {
+  /** `startBefore` (SMR-M5) resumes older history after a previously returned `nextCursor`. */
+  private async fetchPages(address: string, type: "SWAP" | "TRANSFER", maxPages: number, startBefore?: string): Promise<RawHistoryPage> {
     const transactions: unknown[] = [];
-    let before: string | undefined;
+    let before: string | undefined = startBefore;
     let pagesFetched = 0;
     let reachedEnd = false;
     let rateLimited = false;
+    let unpageable = false;
 
     while (pagesFetched < maxPages) {
       const url = new URL(`${BASE}/${encodeURIComponent(address)}/transactions`);
@@ -173,9 +175,13 @@ export class HeliusProvider implements TradeHistoryProvider, TransferHistoryProv
         break;
       }
       const last = page[page.length - 1] as { signature?: unknown } | undefined;
-      if (typeof last?.signature !== "string") break; // cannot paginate further: treat as NOT reaching the end
+      if (typeof last?.signature !== "string") {
+        unpageable = true; // cannot paginate further: treat as NOT reaching the end and offer no cursor
+        break;
+      }
       before = last.signature;
     }
-    return { transactions, pagesFetched, reachedEnd, rateLimited };
+    // `before` is always the signature to continue with (the last one fetched, or the one we started from when nothing was fetched).
+    return { transactions, pagesFetched, reachedEnd, rateLimited, nextCursor: reachedEnd || unpageable ? null : (before ?? null) };
   }
 }

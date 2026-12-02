@@ -43,7 +43,10 @@ export async function extractNextQueuedTokenAction(): Promise<TokenQueueState> {
     revalidatePath("/radar");
     if (!res.processed) return { ok: true, message: "No queued qualified tokens." };
     if (res.error) return { ok: false, message: `Extraction failed: ${res.error}` };
-    return { ok: true, message: `Extraction complete: ${res.created ?? 0} candidate(s) created. ${res.summary ?? ""}` };
+    const state = res.resumable
+      ? ` Partial: ${res.pagesFetchedTotal ?? 0} page(s) so far; run "Extract next" again to continue from the saved cursor.`
+      : res.progressStatus === "capped" ? " Stopped at the page limit; launch was not reached." : "";
+    return { ok: true, message: `Extraction ${res.resumable ? "step" : "complete"}${res.resumed ? " (resumed)" : ""}: ${res.created ?? 0} candidate(s) created. ${res.summary ?? ""}${state}` };
   } catch (e) {
     logger.error("extractNextQueuedTokenAction failed", { error: e instanceof Error ? e.message : String(e) });
     return { ok: false, message: "Could not run extraction. Check server logs." };

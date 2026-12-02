@@ -9,7 +9,7 @@ All endpoints use `GET https://api.helius.xyz/v0/addresses/{address}/transaction
 Errors never log or throw the request URL because the URL carries `api-key`.
 
 ### Semantics & Rate Limits
-- Page size: `100` (`limit=100`), paginated backward via `before=<last.signature>`.
+- Page size: `100` (`limit=100`), paginated backward via `before=<last.signature>`. SMR-M5: `fetchTokenSwapHistory(mint, { maxPages, before })` can start from a saved `before` and returns `nextCursor` (the signature to continue with; null once the end was reached or the last page had no signature). Resume semantics are fixture-tested only — verify with `probe-helius.mjs`.
 - `reachedEnd = true` only when the provider returns `< 100` rows on a page without rate limiting.
 - `HTTP 429` stops pagination cleanly and returns partial rows with `rateLimited = true, reachedEnd = false`.
 - `HTTP 401` / `403` throws `ProviderError` (invalid/rejected key) — workers do not burn retry attempts on auth failures.

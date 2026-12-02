@@ -127,4 +127,17 @@ Migrations are forward-only and applied in order: `0005_discovery_core`, `0006_d
 
 ## Early-buyer observations (SMR-M5)
 
-Queue extraction stores one `token_early_buyers` row per (token, wallet): first buy time, signature, amounts, DEX source, provider and whether launch was reached. Bounds: `SMR_EARLY_BUYER_TOP_N` (default 20) and `SMR_EARLY_BUYER_WINDOW_MINUTES` (default 0 = no window). Known programs/pools/routers/exchanges from the entity registry are stored with a tag and excluded from ranking; `high_frequency` is a heuristic tag. Re-running is idempotent and keeps the earliest observed buy. Observations are evidence, not scores. Unverified against live Helius/Supabase.
+Queue extraction stores one `token_early_buyers` row per (token, wallet): first buy time, signature, amounts, a **calculated price per token** (quote ÷ token amount of that swap, in the stored quote kind; not a market quote; null when unpriced), DEX source, provider and whether launch was reached. Bounds: `SMR_EARLY_BUYER_TOP_N` (default 20) and `SMR_EARLY_BUYER_WINDOW_MINUTES` (default 0 = no window). Known programs/pools/routers/exchanges from the entity registry are stored with a tag and excluded from ranking; `high_frequency` is a heuristic tag computed per run. Re-running is idempotent and keeps the earliest observed buy. Observations are evidence, not scores. Unverified against live Helius/Supabase.
+
+### Resumable extraction (SMR-M5)
+
+History is fetched newest-first (Helius `before` paging). When a run stops before the start of history (per-run page cap, 429, network error) the cursor of the next older page is saved in `token_extraction_progress` and the next "Extract next" continues from it:
+
+| Status | Meaning |
+|---|---|
+| `in_progress` | older history remains; cursor saved; continued automatically (queue first, then the least recently updated in-progress extraction) |
+| `complete` | the provider confirmed the start of history: launch reached, rows are "early buyers" |
+| `capped` | stopped for good without reaching launch (total page limit `SMR_EXTRACTION_MAX_PAGES_TOTAL`, default 30, or no cursor from the provider): rows stay "earliest observed (launch not reached)" |
+| `failed` | `SMR_EXTRACTION_MAX_FAILURES` (default 3) runs in a row fetched nothing; parked until an operator re-queues the token |
+
+Each run re-ranks all stored buyers chronologically and re-applies top-N / window to the combined set (older pages found later can displace newer buyers); rows outside the bounds are removed and counted in the log. A budget/cooldown refusal makes no provider call and does not count as a failed run. Re-queueing a token whose extraction is `complete`, `capped` or `failed` starts again from the newest transaction. Limits: cursor paging is fixture-tested only; the `high_frequency` heuristic sees one run's batch at a time.

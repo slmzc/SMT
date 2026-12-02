@@ -6,6 +6,11 @@ export interface RawHistoryPage {
   reachedEnd: boolean;
   /** True if a rate limit stopped the fetch early. */
   rateLimited: boolean;
+  /**
+   * SMR-M5: opaque cursor (the `before` signature) to continue with older history, so a partial fetch can be resumed.
+   * null / absent = nothing to resume (end reached, or the provider page could not be continued).
+   */
+  nextCursor?: string | null;
 }
 
 export interface TradeHistoryProvider {
@@ -38,7 +43,8 @@ export interface TransferHistoryProvider {
  */
 export interface TokenActivityProvider {
   readonly id: string;
-  fetchTokenSwapHistory(mint: string, opts: { maxPages: number }): Promise<RawHistoryPage>;
+  /** `before` (SMR-M5) resumes from a previous `nextCursor`: only history older than that signature is fetched. */
+  fetchTokenSwapHistory(mint: string, opts: { maxPages: number; before?: string }): Promise<RawHistoryPage>;
 }
 
 /**

@@ -7,7 +7,8 @@ import { SupabaseTokenRepository } from "./supabase-token-repository";
 import { SupabaseTokenResearchRepository } from "./supabase-token-research";
 import { SupabaseTokenQualificationRepository } from "./supabase-token-qualification";
 import { SupabaseEarlyBuyerRepository } from "./supabase-early-buyers";
-import { MemoryEarlyBuyerRepository, type EarlyBuyerRepository } from "@smia/shared";
+import { MemoryEarlyBuyerRepository, type EarlyBuyerRepository, MemoryExtractionProgressRepository, type ExtractionProgressRepository } from "@smia/shared";
+import { SupabaseExtractionProgressRepository } from "./supabase-extraction-progress";
 import { SupabaseTokenCandidateQueueRepository } from "./supabase-token-candidate-queue";
 import { SupabaseTokenObservationRepository } from "./supabase-token-observations";
 import { SupabaseReverseCampaignRepository } from "./supabase-reverse-campaign";
@@ -27,7 +28,7 @@ export class ConfigError extends Error {
   }
 }
 
-const g = globalThis as unknown as { __smiaRepo?: Promise<WalletRepository>; __smiaDiscovery?: Promise<DiscoveryRepository>; __smiaToken?: Promise<TokenIntakeRepository>; __smiaResearch?: Promise<TokenResearchRepository>; __smiaQualification?: Promise<QualificationStore>; __smiaQueue?: Promise<TokenQueueRepository>; __smiaObservations?: Promise<TokenObservationRepository>; __smiaEarlyBuyers?: Promise<EarlyBuyerRepository>; __smiaCampaigns?: Promise<ReverseCampaignRepository>; __smiaClusters?: Promise<ClusterRepository>; __smiaLifecycle?: Promise<WalletLifecycleRepository>; __smiaTokenSettings?: Promise<TokenQualificationSettingsRepository>; __smiaConfig?: AppConfig };
+const g = globalThis as unknown as { __smiaRepo?: Promise<WalletRepository>; __smiaDiscovery?: Promise<DiscoveryRepository>; __smiaToken?: Promise<TokenIntakeRepository>; __smiaResearch?: Promise<TokenResearchRepository>; __smiaQualification?: Promise<QualificationStore>; __smiaQueue?: Promise<TokenQueueRepository>; __smiaObservations?: Promise<TokenObservationRepository>; __smiaEarlyBuyers?: Promise<EarlyBuyerRepository>; __smiaExtractionProgress?: Promise<ExtractionProgressRepository>; __smiaCampaigns?: Promise<ReverseCampaignRepository>; __smiaClusters?: Promise<ClusterRepository>; __smiaLifecycle?: Promise<WalletLifecycleRepository>; __smiaTokenSettings?: Promise<TokenQualificationSettingsRepository>; __smiaConfig?: AppConfig };
 
 export function getConfig(): AppConfig {
   return (g.__smiaConfig ??= loadConfig());
@@ -178,6 +179,24 @@ export function getEarlyBuyerRepository(): Promise<EarlyBuyerRepository> {
     });
   }
   return g.__smiaEarlyBuyers;
+}
+
+/** Resumable early-buyer extraction progress (SMR-M5) for the current mode. */
+export function getExtractionProgressRepository(): Promise<ExtractionProgressRepository> {
+  if (!g.__smiaExtractionProgress) {
+    const cfg = getConfig();
+    g.__smiaExtractionProgress = (async () => {
+      if (cfg.mode === "live") return new SupabaseExtractionProgressRepository(cfg.supabaseUrl!, cfg.supabaseKey!);
+      if (cfg.mode === "demo") return new MemoryExtractionProgressRepository();
+      throw new ConfigError(
+        "SMIA is not configured. Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY (live), or SMIA_DEMO_MODE=true (synthetic demo).",
+      );
+    })();
+    g.__smiaExtractionProgress.catch(() => {
+      g.__smiaExtractionProgress = undefined;
+    });
+  }
+  return g.__smiaExtractionProgress;
 }
 
 /** Token extraction observation store for the current mode. */

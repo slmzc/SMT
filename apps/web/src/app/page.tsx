@@ -62,9 +62,9 @@ export default async function OverviewPage() {
 
   const pipeline: Array<{ step: string; title: string; value: string; hint: string; href: string; status: SmrStatus }> = [
     { step: "M2", title: "Token intake", value: num(tokens, (t) => t.total), hint: "manual + automatic", href: "/tokens", status: "done" },
-    { step: "M4", title: "Qualified tokens", value: quals.ok ? formatInt(quals.value.pass) : "—", hint: quals.ok ? `${quals.value.unknown} unknown · ${quals.value.fail} fail · ${quals.value.notEvaluated} not evaluated` : "unavailable", href: "/tokens", status: "partial" },
-    { step: "M4", title: "Extraction queue", value: queue.ok ? formatInt(queue.value.queued + queue.value.processing) : "—", hint: queue.ok ? `${queue.value.done} done · ${queue.value.failed} failed` : "unavailable", href: "/radar", status: "partial" },
-    { step: "M5", title: "Wallet candidates", value: candidates.ok ? formatInt(CANDIDATE_STATUSES.reduce((n, s) => n + (candidates.value[s] ?? 0), 0)) : "—", hint: candidates.ok ? `${candidates.value.qualified ?? 0} qualified · ${candidates.value.investigating ?? 0} investigating` : "unavailable", href: "/radar/candidates", status: "partial" },
+    { step: "M4", title: "Qualified tokens", value: quals.ok ? formatInt(quals.value.pass) : "—", hint: quals.ok ? `${quals.value.unknown} unknown · ${quals.value.fail} fail · ${quals.value.notEvaluated} not evaluated` : "unavailable", href: "/tokens", status: "done" },
+    { step: "M4", title: "Extraction queue", value: queue.ok ? formatInt(queue.value.queued + queue.value.processing) : "—", hint: queue.ok ? `${queue.value.done} done · ${queue.value.failed} failed` : "unavailable", href: "/radar", status: "done" },
+    { step: "M5", title: "Wallet candidates", value: candidates.ok ? formatInt(CANDIDATE_STATUSES.reduce((n, s) => n + (candidates.value[s] ?? 0), 0)) : "—", hint: candidates.ok ? `${candidates.value.qualified ?? 0} qualified · ${candidates.value.investigating ?? 0} investigating` : "unavailable", href: "/radar/candidates", status: "done" },
     { step: "M8", title: "Wallet database", value: num(walletStats, (s) => s.total), hint: walletStats.ok ? `${walletStats.value.active} active · ${walletStats.value.monitored} monitored` : "unavailable", href: "/wallets", status: "done" },
     { step: "M10", title: "Clusters", value: num(clusters, (c) => c.length), hint: "inference only", href: "/clusters", status: "partial" },
   ];

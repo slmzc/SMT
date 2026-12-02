@@ -579,3 +579,43 @@ describe("0021 token queue priority and qualification settings", () => {
     await expect(db.query("delete from token_qualification_settings_history")).rejects.toThrow();
   });
 });
+
+describe("0022 early-buyer price and extraction progress", () => {
+  const newToken = async (mint: string) => (await db.query<{ id: string }>("insert into tokens (chain, address, source) values ('solana',$1,'test') returning id", [mint])).rows[0]!.id;
+
+  it("stores a calculated price per buy and rejects a non-positive one", async () => {
+    const id = await newToken("PriceProbeMint111111111111111111111111111111");
+    const ins = (wallet: string, price: number | null) =>
+      db.query("insert into token_early_buyers (token_id,chain,mint,wallet_address,rank,first_buy_at,signature,provider,price_per_token) values ($1,'solana','m',$2,1,now(),'sig','helius',$3)", [id, wallet, price]);
+    await ins("P1", 0.015);
+    await ins("P2", null); // rows stored before 0022 / unpriced quotes stay null
+    await expect(ins("P3", 0)).rejects.toThrow();
+    await expect(ins("P4", -1)).rejects.toThrow();
+  });
+
+  it("keeps exactly one progress row per token with a closed status vocabulary", async () => {
+    const id = await newToken("ProgressProbeMint1111111111111111111111111111");
+    const ins = (status: string, cursor: string | null, launch: boolean) =>
+      db.query("insert into token_extraction_progress (token_id,chain,mint,status,cursor,launch_reached) values ($1,'solana','m',$2,$3,$4)", [id, status, cursor, launch]);
+    await ins("in_progress", "sig-5", false);
+    await expect(ins("in_progress", "sig-9", false)).rejects.toThrow(); // primary key (token_id)
+    await expect(db.query("update token_extraction_progress set status='paused' where token_id=$1", [id])).rejects.toThrow(); // vocabulary
+    await db.query("update token_extraction_progress set status='capped', cursor='sig-2' where token_id=$1", [id]);
+  });
+
+  it("launch is only reached by a complete extraction, and a complete one has no cursor", async () => {
+    const id = await newToken("ProgressProbeMint2222222222222222222222222222");
+    await expect(db.query("insert into token_extraction_progress (token_id,chain,mint,status,cursor,launch_reached) values ($1,'solana','m','complete','sig-1',true)", [id])).rejects.toThrow();
+    await expect(db.query("insert into token_extraction_progress (token_id,chain,mint,status,launch_reached) values ($1,'solana','m','capped',true)", [id])).rejects.toThrow();
+    await expect(db.query("insert into token_extraction_progress (token_id,chain,mint,status,launch_reached) values ($1,'solana','m','complete',false)", [id])).rejects.toThrow();
+    await db.query("insert into token_extraction_progress (token_id,chain,mint,status,launch_reached) values ($1,'solana','m','complete',true)", [id]);
+  });
+
+  it("deleting a token removes its progress", async () => {
+    const id = await newToken("ProgressProbeMint3333333333333333333333333333");
+    await db.query("insert into token_extraction_progress (token_id,chain,mint,status) values ($1,'solana','m','in_progress')", [id]);
+    await db.query("delete from tokens where id=$1", [id]);
+    const r = await db.query<{ n: number }>("select count(*)::int n from token_extraction_progress where token_id=$1", [id]);
+    expect(r.rows[0]!.n).toBe(0);
+  });
+});

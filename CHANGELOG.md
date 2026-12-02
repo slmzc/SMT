@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.7.4-ci] - 2026-12-02 (no version bump, lockfile untouched)
+
+### CI fixes (typecheck + secret-scan)
+
+- **typecheck:** `packages/shared/tests/backtest.test.ts` cast a `readonly` array to a mutable `{ pnl: number }[]` (TS2352 at three places). The casts are removed; `sum` already accepts `readonly` arrays and the scorer's parameter is already typed with `pnl`.
+- **secret-scan:** gitleaks `generic-api-key` flagged 8 false positives (dummy keys in `apps/web/tests/*.test.ts` and `{ key: "...", label: ... }` field definitions in `apps/web/src/lib/token-settings-form.ts`). No real secret was involved. Added `.gitleaks.toml` (extends the default rules) that allowlists only those test files and that one form-definition file. Real source files are still scanned.
+- NOT run here (no network, no `node_modules`): the actual `npm run typecheck` / CI. Re-run the workflow after pushing.
+
+## [0.7.4] - 2026-12-02
+
+### SMR-M5 completed: resumable early-buyer extraction + per-buy price
+
+- **Mid-scan cursor resume:** a scan that stops early (per-run page cap, HTTP 429, network/provider error) no longer starts over. The provider returns `nextCursor` (the Helius `before` signature of the next OLDER page; new optional `before` on `fetchTokenSwapHistory`), `scanToken` accepts `resumeCursor`, and progress is persisted per token in `token_extraction_progress` (migration **0022**). States: `in_progress` (cursor saved), `complete` (provider confirmed the start of history = launch reached), `capped` (total page limit, or the provider page could not be continued; launch NOT reached), `failed` (repeated no-progress runs; parked, never retried silently).
+- **Bounded and provider-friendly:** pages per run (`SMR_EXTRACTION_MAX_PAGES_PER_RUN`, default = the scan's per-run API cap), pages per token across all runs (`SMR_EXTRACTION_MAX_PAGES_TOTAL`, default 30) and parked-after N no-progress runs (`SMR_EXTRACTION_MAX_FAILURES`, default 3). The daily API budget, cooldown and disabled-target rules still live in `scanToken`; a budget refusal makes no provider call and does not count as a failed run.
+- **Re-ranking across runs:** later runs fetch OLDER history, so after every run all stored buyers of the token are re-ranked chronologically and top-N / time window are re-applied to the combined set (`planEarlyBuyerReconcile`, pure; the window is anchored to the earliest activity seen across runs). Out-of-bounds rows are removed and counted (logged), never hidden. When launch is reached every stored row is marked `launch_reached`.
+- **Queue integration:** "Extract next" claims the next queued token (priority-first, unchanged); if the queue is empty it continues the least recently updated `in_progress` extraction. A queued token whose extraction is still `in_progress` resumes; a finished one is re-extracted from the newest transaction. The queue item is done for each run; progress lives in `token_extraction_progress`.
+- **Per-buy price:** `token_early_buyers.price_per_token` = quote amount / token amount of that swap, in the stored quote kind (SOL or USD, never mixed). It is CALCULATED from the swap legs, not a market quote; null for unpriced (OTHER) quotes or missing amounts. A row stored before 0022 gets its price back-filled only when re-extraction sees the same transaction. Token page shows the price column and the extraction progress line.
+- Tests: `early-buyer-resume.test.ts` (price derivation, merge back-fill, reconcile plan, progress state machine, and end-to-end resume across three runs with a paging fake provider: cursor handoff, no refetch, displacement by older buyers, top-N and window across runs, rate limit, provider error, budget refusal, page cap, re-extraction idempotence), env-limit tests, SQL tests for 0022. Tracker: M5 is now `done`; Overview pipeline cards for M4/M5 now match the tracker.
+- Verified here: all 559 shared tests that do not need PGlite pass through a local vitest shim, and the shared package passes strict `tsc`. NOT run here (no network, no `node_modules`): the real vitest/PGlite suite (including the new 0022 SQL tests, never executed), the web tests, `next build`, lint. Run `npm ci && npm run ci` and apply migration **0022** before deploying. Next free migration: 0023.
+- Limits: Helius cursor paging (`before`) and response shapes are fixture-tested only; `high_frequency` tagging is a per-run heuristic (computed on each run's batch); wallet candidates ingested by the existing token-scan sources use batch-relative ranks in hints (the early-buyer table is the authoritative ranking); `price_per_token` is not a market price.
+
 ## [0.7.3] - 2026-12-02
 
 ### SMR-M4 completed: sellability proxy, unique buyers, thresholds UI, priority-first queue

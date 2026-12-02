@@ -1,7 +1,7 @@
 import "server-only";
-import { extractEarlyBuyerObservations, scanToken, summarizeScanObservation, type EarlyBuyerSettings, type TokenScanReport } from "@smia/shared";
+import { runEarlyBuyerExtraction, summarizeScanObservation, type EarlyBuyerSettings, type ExtractionLimits, type ExtractionStatus, type TokenQueueItem } from "@smia/shared";
 import { HeliusProvider } from "./helius";
-import { getConfig, getDiscoveryRepository, getEarlyBuyerRepository, getRepository, getTokenObservationRepository, getTokenQueueRepository } from "./repository";
+import { getConfig, getDiscoveryRepository, getEarlyBuyerRepository, getExtractionProgressRepository, getRepository, getTokenObservationRepository, getTokenQueueRepository } from "./repository";
 import { logger } from "@/lib/logger";
 
 /** Early-buyer bounds from env (SMR_EARLY_BUYER_TOP_N, SMR_EARLY_BUYER_WINDOW_MINUTES); invalid values fall back to defaults via the schema. */
@@ -14,6 +14,27 @@ export function earlyBuyerSettingsFromEnv(env: Record<string, string | undefined
   return out;
 }
 
+/**
+ * Resumable-extraction limits from env (SMR-M5): SMR_EXTRACTION_MAX_PAGES_PER_RUN (1-50, default: the scan's per-run API cap),
+ * SMR_EXTRACTION_MAX_PAGES_TOTAL (1-200, default 30) and SMR_EXTRACTION_MAX_FAILURES (1-10, default 3). Invalid values are ignored.
+ */
+export function extractionLimitsFromEnv(env: Record<string, string | undefined> = process.env): Partial<ExtractionLimits> {
+  const out: Partial<ExtractionLimits> = {};
+  const read = (key: string, min: number, max: number): number | null => {
+    const raw = env[key];
+    if (!raw) return null;
+    const n = Number(raw);
+    return Number.isInteger(n) && n >= min && n <= max ? n : null;
+  };
+  const perRun = read("SMR_EXTRACTION_MAX_PAGES_PER_RUN", 1, 50);
+  if (perRun !== null) out.maxPagesPerRun = perRun;
+  const total = read("SMR_EXTRACTION_MAX_PAGES_TOTAL", 1, 200);
+  if (total !== null) out.maxPagesTotal = total;
+  const failures = read("SMR_EXTRACTION_MAX_FAILURES", 1, 10);
+  if (failures !== null) out.maxConsecutiveFailures = failures;
+  return out;
+}
+
 export interface QueuedTokenExtractionResult {
   processed: boolean;
   tokenId?: string;
@@ -21,62 +42,88 @@ export interface QueuedTokenExtractionResult {
   summary?: string;
   created?: number;
   error?: string;
+  /** SMR-M5: state of the resumable extraction after this run. */
+  progressStatus?: ExtractionStatus;
+  /** true = more older history remains; another "Extract next" continues from the saved cursor. */
+  resumable?: boolean;
+  resumed?: boolean;
+  pagesFetchedTotal?: number;
 }
 
-/** Claims one queued qualified token, runs the existing token scan and records an auditable observation. */
+/**
+ * One extraction step. Order: (1) claim the next queued qualified token (priority-first, M4); (2) if the queue is empty, continue
+ * the least recently updated `in_progress` extraction from its saved cursor. A queued token whose earlier extraction is still
+ * `in_progress` resumes instead of starting over; a finished one is re-extracted from the newest transaction.
+ */
 export async function extractNextQueuedToken(): Promise<QueuedTokenExtractionResult> {
   const cfg = getConfig();
-  const [queue, discovery, wallets, observations, earlyBuyers] = await Promise.all([
-    getTokenQueueRepository(), getDiscoveryRepository(), getRepository(), getTokenObservationRepository(), getEarlyBuyerRepository(),
+  const [queue, discovery, wallets, observations, earlyBuyers, progress] = await Promise.all([
+    getTokenQueueRepository(), getDiscoveryRepository(), getRepository(), getTokenObservationRepository(), getEarlyBuyerRepository(), getExtractionProgressRepository(),
   ]);
-  const item = await queue.claimNext();
-  if (!item) return { processed: false };
-  if (cfg.mode !== "live" || !cfg.heliusKey) {
-    await queue.fail(item.id, "Live Helius provider is not configured.");
-    return { processed: true, tokenId: item.tokenId, error: "Live Helius provider is not configured." };
+
+  let item: TokenQueueItem | null = await queue.claimNext();
+  let target: { tokenId: string; chain: TokenQueueItem["chain"]; mint: string } | null = item ? { tokenId: item.tokenId, chain: item.chain, mint: item.address } : null;
+  if (!target) {
+    const [resumable] = await progress.listResumable(1);
+    if (resumable) target = { tokenId: resumable.tokenId, chain: resumable.chain, mint: resumable.mint };
   }
+  if (!target) return { processed: false };
+
+  if (cfg.mode !== "live" || !cfg.heliusKey) {
+    if (item) await queue.fail(item.id, "Live Helius provider is not configured.");
+    return { processed: true, tokenId: target.tokenId, error: "Live Helius provider is not configured." };
+  }
+
   const provider = new HeliusProvider(cfg.heliusKey);
   try {
-    const report: TokenScanReport = await scanToken(wallets, discovery, provider, {
-      chain: item.chain,
-      mint: item.address,
-      dailyCap: cfg.dailyApiCap,
-      force: true,
-      ingest: { dataMode: "live", actor: "system:token-queue", runId: null, now: () => new Date() },
-      onNormalized: async ({ events, launchReached, entities, providerId }) => {
-        const res = extractEarlyBuyerObservations(events, { tokenId: item.tokenId, chain: item.chain, mint: item.address, provider: providerId, launchReached, entities, settings: earlyBuyerSettingsFromEnv() });
-        const written = await earlyBuyers.upsertMany(res.observations);
-        logger.info("early buyers recorded", { tokenId: item.tokenId, ...written, cappedByTopN: res.cappedByTopN, outsideWindow: res.outsideWindow, excluded: res.excludedCount });
+    const run = await runEarlyBuyerExtraction(
+      { wallets, discovery, provider, earlyBuyers, progress },
+      {
+        tokenId: target.tokenId, chain: target.chain, mint: target.mint, dailyCap: cfg.dailyApiCap,
+        ingest: { dataMode: "live", actor: "system:token-queue", runId: null, now: () => new Date() },
+        settings: earlyBuyerSettingsFromEnv(), limits: extractionLimitsFromEnv(),
       },
+    );
+    logger.info("early buyers recorded", {
+      tokenId: target.tokenId, ...run.written, cappedByTopN: run.cappedByTopN, outsideWindow: run.outsideWindow, excluded: run.excluded,
+      reranked: run.reconciled.ranked, droppedByBounds: run.reconciled.dropped, resumed: run.resumed, status: run.progress.status, pagesTotal: run.progress.pagesFetchedTotal,
     });
-    const created = report.sources.reduce((sum, s) => sum + s.stats.created, 0);
-    const observation = await observations.record({
-      tokenId: item.tokenId,
-      queueItemId: item.id,
-      chain: item.chain,
-      mint: item.address,
-      pagesFetched: report.pagesFetched,
-      transactionsFetched: report.transactionsFetched,
-      reachedEnd: report.reachedEnd,
-      launchReached: report.launchReached,
-      rateLimited: report.rateLimited,
-      candidatesCreated: created,
-      apiCalls: report.pagesFetched,
-      sourceStats: report.sources,
-      notes: report.notes,
-    });
-    await queue.complete(item.id);
+    const report = run.report;
+    const created = report ? report.sources.reduce((sum, s) => sum + s.stats.created, 0) : 0;
+    let observationId: string | undefined;
+    let summary: string | undefined;
+    if (report) {
+      const observation = await observations.record({
+        tokenId: target.tokenId,
+        queueItemId: item?.id ?? null,
+        chain: target.chain,
+        mint: target.mint,
+        pagesFetched: report.pagesFetched,
+        transactionsFetched: report.transactionsFetched,
+        reachedEnd: report.reachedEnd,
+        launchReached: report.launchReached,
+        rateLimited: report.rateLimited,
+        candidatesCreated: created,
+        apiCalls: report.pagesFetched,
+        sourceStats: report.sources,
+        notes: report.notes,
+      });
+      observationId = observation.id;
+      summary = summarizeScanObservation(observation);
+    } else {
+      summary = run.progress.stopReason ?? "Extraction stopped at its page limit.";
+    }
+    // The queue item is done for THIS run; a partial extraction continues from `token_extraction_progress`, not from the queue.
+    if (item) await queue.complete(item.id);
+    const resumable = run.progress.status === "in_progress";
     return {
-      processed: true,
-      tokenId: item.tokenId,
-      observationId: observation.id,
-      created,
-      summary: summarizeScanObservation(observation),
+      processed: true, tokenId: target.tokenId, observationId, created, summary,
+      progressStatus: run.progress.status, resumable, resumed: run.resumed, pagesFetchedTotal: run.progress.pagesFetchedTotal,
     };
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
     logger.error("extractNextQueuedToken failed", { error: message });
-    await queue.fail(item.id, message);
-    return { processed: true, tokenId: item.tokenId, error: message };
+    if (item) await queue.fail(item.id, message);
+    return { processed: true, tokenId: target.tokenId, error: message };
   }
 }

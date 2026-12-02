@@ -1,0 +1,16 @@
+# Gitleaks config for SMIA. Extends the default ruleset.
+# The only findings so far were false positives: test fixtures with dummy keys and
+# UI form-field definitions (`{ key: "minLiquidityUsd", ... }`) that the generic-api-key
+# rule mistakes for secrets. No real credentials are involved.
+title = "SMIA gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Dummy test fixtures and UI field definitions (not secrets)"
+paths = [
+  '''apps/web/tests/.*\.test\.ts''',
+  '''packages/shared/tests/.*\.test\.ts''',
+  '''apps/web/src/lib/token-settings-form\.ts''',
+]
