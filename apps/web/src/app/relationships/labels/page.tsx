@@ -42,9 +42,11 @@ export default async function LabelsPage() {
         subtitle={<>Labels from manual entry, your own CSV/JSON files or optional external sources, each with source, date, confidence, evidence and licence note. <Link href="/relationships" className="underline">Back to the Relationship Explorer</Link>.</>}
         actions={
           <div className="flex gap-2">
+            {/* eslint-disable @next/next/no-html-link-for-pages -- these download files from an API route, not a page; next/link's client-side routing doesn't apply */}
             <a className="btn" href="/api/labels/export?format=csv">Export CSV</a>
             <a className="btn" href="/api/labels/export?format=json">Export JSON</a>
             <a className="btn" href="/api/labels/export?format=csv&all=1">+ retracted</a>
+            {/* eslint-enable @next/next/no-html-link-for-pages */}
           </div>
         }
       />

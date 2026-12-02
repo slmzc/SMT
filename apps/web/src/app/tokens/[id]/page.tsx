@@ -131,7 +131,7 @@ export default async function TokenDetailPage({ params }: { params: Promise<{ id
                   ))}
                 </tbody>
               </table>
-              <p className="mt-2 text-xs text-muted">Evidence only: these wallets are not scored or qualified here. Tags come from the known-entity registry or a high-frequency heuristic. Price per token is calculated from each buy's swap legs (quote ÷ token amount) in the quote currency shown; it is not a market price and SOL and USD are never mixed.</p>
+              <p className="mt-2 text-xs text-muted">Evidence only: these wallets are not scored or qualified here. Tags come from the known-entity registry or a high-frequency heuristic. Price per token is calculated from each buy&apos;s swap legs (quote ÷ token amount) in the quote currency shown; it is not a market price and SOL and USD are never mixed.</p>
             </>
           )}
         </div>
