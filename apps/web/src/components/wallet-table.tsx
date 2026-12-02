@@ -2,6 +2,7 @@ import Link from "next/link";
 import { shortAddress, type WalletPage, type WalletQuery, type WalletRecord, type WalletSortKey } from "@smia/shared";
 import { formatDate, formatPct, timeAgo } from "@/lib/format";
 import { Badge, EmptyState } from "./ui";
+import { T } from "@/components/t";
 
 export function buildHref(base: string, q: WalletQuery, patch: Partial<WalletQuery>) {
   const merged = { ...q, ...patch } as Record<string, unknown>;
@@ -15,7 +16,7 @@ export function buildHref(base: string, q: WalletQuery, patch: Partial<WalletQue
 }
 
 function StatusBadge({ w }: { w: WalletRecord }) {
-  if (w.status === "active") return <Badge tone="good">active</Badge>;
+  if (w.status === "active") return <Badge tone="good"><T s={"active"} /></Badge>;
   return <Badge tone={w.status === "excluded" ? "bad" : "warn"}>{w.status}</Badge>;
 }
 
@@ -36,9 +37,7 @@ function SortTh({ label, k, q, base, align }: { label: string; k: WalletSortKey;
 export function WalletTable({ data, q, base = "/wallets" }: { data: WalletPage; q: WalletQuery; base?: string }) {
   if (data.items.length === 0) {
     return (
-      <EmptyState title="No wallets match">
-        Adjust the filters, or add a wallet above. Archived and excluded wallets are hidden unless you choose that status.
-      </EmptyState>
+      <EmptyState title={<T s={"No wallets match"} />}><T s={"Adjust the filters, or add a wallet above. Archived and excluded wallets are hidden unless you choose that status."} /></EmptyState>
     );
   }
   return (
@@ -47,14 +46,14 @@ export function WalletTable({ data, q, base = "/wallets" }: { data: WalletPage; 
         <table className="w-full min-w-[820px] text-sm">
           <thead className="border-b border-line bg-raised/50">
             <tr>
-              <th scope="col" className="th w-8"><span className="sr-only">Select</span></th>
+              <th scope="col" className="th w-8"><span className="sr-only"><T s={"Select"} /></span></th>
               <SortTh label="Wallet" k="address" q={q} base={base} />
-              <th scope="col" className="th">Chain</th>
-              <th scope="col" className="th">Status</th>
+              <th scope="col" className="th"><T s={"Chain"} /></th>
+              <th scope="col" className="th"><T s={"Status"} /></th>
               <SortTh label="Score" k="score" q={q} base={base} align="right" />
               <SortTh label="Confidence" k="confidence" q={q} base={base} align="right" />
               <SortTh label="Risk" k="risk" q={q} base={base} align="right" />
-              <th scope="col" className="th">Tags</th>
+              <th scope="col" className="th"><T s={"Tags"} /></th>
               <SortTh label="Sources" k="discoveries" q={q} base={base} align="right" />
               <SortTh label="Last seen" k="last_seen" q={q} base={base} />
             </tr>
@@ -71,9 +70,9 @@ export function WalletTable({ data, q, base = "/wallets" }: { data: WalletPage; 
                   </Link>
                   {w.displayLabel ? <div className="text-xs text-muted">{w.displayLabel}</div> : null}
                   <div className="mt-0.5 flex gap-1">
-                    {w.isWatchlisted ? <Badge tone="info">watching</Badge> : null}
-                    {w.isMonitored ? <Badge tone="accent">monitored</Badge> : null}
-                    {w.isSynthetic ? <Badge tone="bad" title="Demo data, not a real wallet">synthetic</Badge> : null}
+                    {w.isWatchlisted ? <Badge tone="info"><T s={"watching"} /></Badge> : null}
+                    {w.isMonitored ? <Badge tone="accent"><T s={"monitored"} /></Badge> : null}
+                    {w.isSynthetic ? <Badge tone="bad" title="Demo data, not a real wallet"><T s={"synthetic"} /></Badge> : null}
                   </div>
                 </td>
                 <td className="td text-muted">{w.chain}</td>
@@ -108,9 +107,9 @@ function Pagination({ data, q, base }: { data: WalletPage; q: WalletQuery; base:
         {from}–{to} of {data.total}
       </span>
       <div className="flex items-center gap-2">
-        {data.page > 1 ? <Link className="btn" href={buildHref(base, q, { page: data.page - 1 })}>← Prev</Link> : <span className="btn opacity-40" aria-disabled>← Prev</span>}
+        {data.page > 1 ? <Link className="btn" href={buildHref(base, q, { page: data.page - 1 })}><T s={"← Prev"} /></Link> : <span className="btn opacity-40" aria-disabled><T s={"← Prev"} /></span>}
         <span className="tabular-nums text-muted">Page {data.page} / {data.pageCount}</span>
-        {data.page < data.pageCount ? <Link className="btn" href={buildHref(base, q, { page: data.page + 1 })}>Next →</Link> : <span className="btn opacity-40" aria-disabled>Next →</span>}
+        {data.page < data.pageCount ? <Link className="btn" href={buildHref(base, q, { page: data.page + 1 })}><T s={"Next →"} /></Link> : <span className="btn opacity-40" aria-disabled><T s={"Next →"} /></span>}
       </div>
     </div>
   );

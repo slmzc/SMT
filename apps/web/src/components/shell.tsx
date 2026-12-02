@@ -98,9 +98,11 @@ export function Shell({ children, footer, version }: { children: ReactNode; foot
 
       <aside className="sticky top-0 hidden h-dvh flex-col gap-6 overflow-y-auto border-r border-line bg-panel py-5 lg:flex">
         <Brand version={version} />
-        <div className="px-4"><LangToggle /></div>
         <div className="flex-1 px-2"><NavList /></div>
-        <div className="px-4"><ThemeToggle /></div>
+        <div className="flex gap-2 px-4">
+          <div className="flex-1"><ThemeToggle /></div>
+          <LangToggle />
+        </div>
         <div className="px-4 text-[11px] text-muted">{footer}</div>
       </aside>
 
@@ -109,6 +111,7 @@ export function Shell({ children, footer, version }: { children: ReactNode; foot
           <Brand version={version} />
           <div className="flex items-center gap-2">
             <ThemeToggle compact />
+            <LangToggle />
             <button
               type="button"
               className="btn"
@@ -122,7 +125,6 @@ export function Shell({ children, footer, version }: { children: ReactNode; foot
         </header>
         {open ? (
           <div id="mobile-nav" className="fixed inset-x-0 bottom-0 top-[53px] z-20 overflow-y-auto bg-panel px-2 py-4 lg:hidden">
-            <div className="mb-4 px-3"><LangToggle /></div>
             <NavList onNavigate={() => setOpen(false)} />
             <div className="mt-6 px-3 text-[11px] text-muted">{footer}</div>
           </div>

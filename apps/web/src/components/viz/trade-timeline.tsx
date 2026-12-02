@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { formatLKDateTime, formatLKShort } from "@smia/shared";
+import { T } from "@/components/t";
 
 export interface TimelinePoint {
   at: string;
@@ -28,7 +29,7 @@ export function TradeTimeline({ points, title }: { points: TimelinePoint[]; titl
   const [brush, setBrush] = useState<[number, number] | null>(null);
   const [hover, setHover] = useState<number | null>(null);
   const [sides, setSides] = useState<"both" | "buy" | "sell">("both");
-  if (!points.length) return <p className="text-sm text-muted">No trades to draw yet.</p>;
+  if (!points.length) return <p className="text-sm text-muted"><T s={"No trades to draw yet."} /></p>;
 
   const sorted = [...points].sort((a, b) => a.at.localeCompare(b.at));
   const lastAt = Date.parse(sorted.at(-1)!.at);
@@ -52,10 +53,10 @@ export function TradeTimeline({ points, title }: { points: TimelinePoint[]; titl
         {(Object.keys(RANGES) as (keyof typeof RANGES)[]).map((r) => (
           <button key={r} type="button" aria-pressed={!window_ && range === r} className={`btn ${!window_ && range === r ? "btn-primary" : ""}`} onClick={() => { setRange(r); setWindow(null); setHover(null); }}>{r}</button>
         ))}
-        {window_ ? <button type="button" className="btn btn-primary" onClick={() => setWindow(null)}>✕ zoomed</button> : null}
+        {window_ ? <button type="button" className="btn btn-primary" onClick={() => setWindow(null)}><T s={"✕ zoomed"} /></button> : null}
         <span className="mx-1 text-muted">|</span>
         {(["both", "buy", "sell"] as const).map((s) => (
-          <button key={s} type="button" aria-pressed={sides === s} className={`btn ${sides === s ? "btn-primary" : ""}`} onClick={() => { setSides(s); setHover(null); }}>{s === "both" ? "Buys + sells" : s === "buy" ? "▲ Buys" : "▼ Sells"}</button>
+          <button key={s} type="button" aria-pressed={sides === s} className={`btn ${sides === s ? "btn-primary" : ""}`} onClick={() => { setSides(s); setHover(null); }}>{s === "both" ? <T s={"Buys + sells"} /> : s === "buy" ? "▲ Buys" : "▼ Sells"}</button>
         ))}
       </div>
       <p className="text-xs">
@@ -105,13 +106,13 @@ export function TradeTimeline({ points, title }: { points: TimelinePoint[]; titl
             <b className={active.side === "buy" ? "text-good" : "text-bad"}>{active.side === "buy" ? "▲ buy" : "▼ sell"}</b> {active.dev ? <b className="text-warn">★DEV </b> : null}
             {active.href ? <Link className="underline" href={active.href}>{active.label}</Link> : active.label} · {active.sol === null ? "not priced in SOL" : `${active.sol.toFixed(3)} SOL`} · {formatLKDateTime(active.at)}
           </>
-        ) : <span className="text-xs text-muted">Hover or tap a mark. Drag across the chart to zoom into a period.</span>}
+        ) : <span className="text-xs text-muted"><T s={"Hover or tap a mark. Drag across the chart to zoom into a period."} /></span>}
       </p>
       <details className="text-sm">
-        <summary className="cursor-pointer text-muted">Show as a table</summary>
+        <summary className="cursor-pointer text-muted"><T s={"Show as a table"} /></summary>
         <div className="max-h-64 overflow-auto">
           <table className="w-full min-w-[30rem]">
-            <thead><tr><th className="th">Date | time</th><th className="th">Side</th><th className="th">Who / what</th><th className="th">SOL</th></tr></thead>
+            <thead><tr><th className="th">Date | time</th><th className="th"><T s={"Side"} /></th><th className="th"><T s={"Who / what"} /></th><th className="th">SOL</th></tr></thead>
             <tbody>{[...shown].reverse().slice(0, 200).map((p, i) => (
               <tr key={i} className="border-t border-line"><td className="td whitespace-nowrap">{formatLKDateTime(p.at)}</td><td className="td">{p.side}</td><td className="td">{p.dev ? "★DEV " : ""}{p.label}</td><td className="td tabular-nums">{p.sol?.toFixed(3) ?? "—"}</td></tr>
             ))}</tbody>

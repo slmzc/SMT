@@ -32,7 +32,7 @@ export function EvidenceBadge({ kind }: { kind: keyof typeof EVIDENCE }) {
   return <Badge tone={e.tone} title={e.hint}>{e.text}</Badge>;
 }
 
-export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: ReactNode; actions?: ReactNode }) {
+export function PageHeader({ title, subtitle, actions }: { title: ReactNode; subtitle?: ReactNode; actions?: ReactNode }) {
   return (
     <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
       <div className="min-w-0">
@@ -44,7 +44,7 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
   );
 }
 
-export function Stat({ label, value, hint }: { label: string; value: ReactNode; hint?: ReactNode }) {
+export function Stat({ label, value, hint }: { label: ReactNode; value: ReactNode; hint?: ReactNode }) {
   return (
     <div className="card card-pad">
       <div className="text-xs font-medium uppercase tracking-wide text-muted">{label}</div>
@@ -54,7 +54,7 @@ export function Stat({ label, value, hint }: { label: string; value: ReactNode; 
   );
 }
 
-export function Notice({ tone = "info", title, children }: { tone?: Tone; title: string; children?: ReactNode }) {
+export function Notice({ tone = "info", title, children }: { tone?: Tone; title: ReactNode; children?: ReactNode }) {
   return (
     <div role="status" className={`rounded-lg border px-3 py-2.5 text-sm ${TONES[tone]}`}>
       <div className="font-medium">{title}</div>
@@ -63,7 +63,7 @@ export function Notice({ tone = "info", title, children }: { tone?: Tone; title:
   );
 }
 
-export function EmptyState({ title, children }: { title: string; children?: ReactNode }) {
+export function EmptyState({ title, children }: { title: ReactNode; children?: ReactNode }) {
   return (
     <div className="rounded-xl border border-dashed border-line px-4 py-10 text-center">
       <div className="font-medium">{title}</div>

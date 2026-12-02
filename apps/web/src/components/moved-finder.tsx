@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { findMovedAction } from "@/app/radar-actions";
 import { formatDateTime } from "@/lib/format";
 import type { Moved } from "@/lib/activity";
+import { T } from "@/components/t";
 
 const short = (a: string) => `${a.slice(0, 5)}…${a.slice(-5)}`;
 
@@ -32,7 +33,7 @@ export function MovedFinder({ address, known }: { address: string; known: Moved[
           ))}
         </ul>
       ) : null}
-      <button type="button" className="btn" onClick={run} disabled={pending}>{pending ? "Following the money…" : "Find where it moved and follow"}</button>
+      <button type="button" className="btn" onClick={run} disabled={pending}>{pending ? <T s={"Following the money…"} /> : <T s={"Find where it moved and follow"} />}</button>
       {message ? <p role="status" className="text-xs text-muted">{message}</p> : null}
     </div>
   );

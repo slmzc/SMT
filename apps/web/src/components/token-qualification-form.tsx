@@ -5,6 +5,7 @@ import { tokenQualificationDefaults, type TokenQualificationSettingsPatch } from
 import { saveTokenQualificationAction, type TokenQualificationFormState } from "@/app/radar/actions";
 import { TOKEN_SETTING_GROUPS } from "@/lib/token-settings-form";
 import { Badge } from "./ui";
+import { T } from "@/components/t";
 
 /** Token qualification thresholds (SMR-M4). Blank = default; every save is audited; past evaluations are not rewritten. */
 export function TokenQualificationForm({ values, version }: { values: TokenQualificationSettingsPatch; version: string }) {
@@ -15,9 +16,9 @@ export function TokenQualificationForm({ values, version }: { values: TokenQuali
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <div className="font-medium">Token qualification ({version})</div>
-          <div className="text-xs text-muted">Thresholds for the token screen. Missing evidence is always “unknown”, never a pass. New values apply the next time a token is evaluated; earlier results and manual overrides stay as recorded.</div>
+          <div className="text-xs text-muted"><T s={"Thresholds for the token screen. Missing evidence is always “unknown”, never a pass. New values apply the next time a token is evaluated; earlier results and manual overrides stay as recorded."} /></div>
         </div>
-        <Badge tone="neutral">Screen, not advice</Badge>
+        <Badge tone="neutral"><T s={"Screen, not advice"} /></Badge>
       </div>
       <div className="mt-3 space-y-4">
         {TOKEN_SETTING_GROUPS.map((g) => (
@@ -49,7 +50,7 @@ export function TokenQualificationForm({ values, version }: { values: TokenQuali
         ))}
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-3">
-        <button type="submit" className="btn btn-primary min-h-11" disabled={pending}>{pending ? "Saving…" : "Save"}</button>
+        <button type="submit" className="btn btn-primary min-h-11" disabled={pending}>{pending ? <T s={"Saving…"} /> : <T s={"Save"} />}</button>
         {state ? <span role="status" className={`text-sm ${state.ok ? "text-good" : "text-bad"}`}>{state.errors?.form ?? state.message}</span> : null}
       </div>
     </form>

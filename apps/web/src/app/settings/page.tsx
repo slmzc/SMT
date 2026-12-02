@@ -13,6 +13,7 @@ import { earlyBuyerSettingsFromEnv, extractionLimitsFromEnv } from "@/lib/token-
 import { ALERTS_KEY } from "@/lib/alerts";
 import { telegramReady } from "@/lib/telegram";
 import { saveSettingsAction } from "./actions";
+import { T } from "@/components/t";
 
 export const metadata: Metadata = { title: "Settings" };
 export const dynamic = "force-dynamic";
@@ -60,18 +61,18 @@ export default async function SettingsPage({ searchParams }: { searchParams?: Pr
   return (
     <>
       <PageHeader
-        title="Settings"
-        subtitle="Limits and thresholds the app reads while running. A blank field uses the default shown in grey. Every change is recorded."
+        title={<T s={"Settings"} />}
+        subtitle={<T s={"Limits and thresholds the app reads while running. A blank field uses the default shown in grey. Every change is recorded."} />}
         actions={
           <>
-            <Link href="/queue" className="btn">Jobs</Link>
-            <Link href="/radar/settings" className="btn">Discovery &amp; token rules</Link>
+            <Link href="/queue" className="btn"><T s={"Jobs"} /></Link>
+            <Link href="/radar/settings" className="btn"><T s={"Discovery & token rules"} /></Link>
           </>
         }
       />
       <div className="space-y-4">
-        {cfg.mode === "demo" ? <Notice tone="warn" title="Demo mode">Settings are kept in memory and are lost on restart.</Notice> : null}
-        {sp.saved ? <Notice tone="good" title="Saved">The new values apply from the next run.</Notice> : null}
+        {cfg.mode === "demo" ? <Notice tone="warn" title={<T s={"Demo mode"} />}><T s={"Settings are kept in memory and are lost on restart."} /></Notice> : null}
+        {sp.saved ? <Notice tone="good" title={<T s={"Saved"} />}><T s={"The new values apply from the next run."} /></Notice> : null}
 
         {SETTING_GROUPS.map((g) => (
           <section key={g.id} id={g.id} className="card card-pad space-y-3">
@@ -79,14 +80,14 @@ export default async function SettingsPage({ searchParams }: { searchParams?: Pr
               <h2 className="text-base font-semibold">{g.title}</h2>
               <p className="text-sm text-muted">{NOTES[g.id]}</p>
             </div>
-            {sp.error && sp.group === g.id ? <Notice tone="bad" title="Not saved">{sp.error}</Notice> : null}
+            {sp.error && sp.group === g.id ? <Notice tone="bad" title={<T s={"Not saved"} />}>{sp.error}</Notice> : null}
             <form action={saveSettingsAction} className="space-y-3">
               <input type="hidden" name="group" value={g.id} />
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {SETTING_DEFS.filter((d) => d.group === g.id).map((d) => (
                   <label key={d.key} className="block text-sm">
                     <span className="flex flex-wrap items-center gap-2">
-                      {d.label} {values[d.key] !== undefined ? <Badge tone="accent">changed</Badge> : null}
+                      {d.label} {values[d.key] !== undefined ? <Badge tone="accent"><T s={"changed"} /></Badge> : null}
                     </span>
                     <input
                       className="input mt-1 w-full" type="number" name={d.key} min={d.min} max={d.max} step={d.step ?? 1}
@@ -103,8 +104,8 @@ export default async function SettingsPage({ searchParams }: { searchParams?: Pr
         ))}
 
         <section className="card card-pad space-y-2">
-          <h2 className="text-base font-semibold">Keys and secrets</h2>
-          <p className="text-sm text-muted">Set only as server environment variables. Their values are never shown, stored here or editable from the browser.</p>
+          <h2 className="text-base font-semibold"><T s={"Keys and secrets"} /></h2>
+          <p className="text-sm text-muted"><T s={"Set only as server environment variables. Their values are never shown, stored here or editable from the browser."} /></p>
           <ul className="space-y-1 text-sm">
             {secrets.map(([name, set]) => (
               <li key={name} className="flex flex-wrap items-center gap-2"><Badge tone={set ? "good" : "warn"}>{set ? "configured" : "not set"}</Badge> {name}</li>
@@ -113,25 +114,25 @@ export default async function SettingsPage({ searchParams }: { searchParams?: Pr
         </section>
 
         <section className="card card-pad space-y-2 text-sm">
-          <h2 className="text-base font-semibold">Set elsewhere</h2>
+          <h2 className="text-base font-semibold"><T s={"Set elsewhere"} /></h2>
           <ul className="list-disc space-y-1 pl-5 text-muted">
-            <li><Link className="underline" href="/radar/settings">Discovery sources, wallet and token qualification rules, token targets, seed import</Link></li>
-            <li><Link className="underline" href="/wallets">Excluding a wallet</Link> (wallet page, change status)</li>
-            <li><Link className="underline" href="/providers">Provider health and today&apos;s usage</Link></li>
-            <li>Only Solana is supported, so there is no per-chain switch. Telegram alerts are switched on or off on the <Link className="underline" href="/alerts">Alerts page</Link>.</li>
+            <li><Link className="underline" href="/radar/settings"><T s={"Discovery sources, wallet and token qualification rules, token targets, seed import"} /></Link></li>
+            <li><Link className="underline" href="/wallets"><T s={"Excluding a wallet"} /></Link> (wallet page, change status)</li>
+            <li><Link className="underline" href="/providers"><T s={"Provider health and today's usage"} /></Link></li>
+            <li>Only Solana is supported, so there is no per-chain switch. Telegram alerts are switched on or off on the <Link className="underline" href="/alerts"><T s={"Alerts page"} /></Link>.</li>
           </ul>
         </section>
 
         <section className="space-y-2">
-          <h2 className="text-base font-semibold">Change history</h2>
+          <h2 className="text-base font-semibold"><T s={"Change history"} /></h2>
           {history === null ? (
-            <Notice tone="warn" title="History is not readable">Check that migration 0028 is applied.</Notice>
+            <Notice tone="warn" title={<T s={"History is not readable"} />}><T s={"Check that migration 0028 is applied."} /></Notice>
           ) : history.length === 0 ? (
-            <div className="text-sm text-muted">No changes yet.</div>
+            <div className="text-sm text-muted"><T s={"No changes yet."} /></div>
           ) : (
             <div className="card overflow-x-auto">
               <table className="w-full text-sm">
-                <thead className="text-left text-xs uppercase tracking-wide text-muted"><tr><th className="p-2">When</th><th className="p-2">By</th><th className="p-2">Change</th></tr></thead>
+                <thead className="text-left text-xs uppercase tracking-wide text-muted"><tr><th className="p-2"><T s={"When"} /></th><th className="p-2">By</th><th className="p-2"><T s={"Change"} /></th></tr></thead>
                 <tbody>
                   {history.map((h) => (
                     <tr key={h.id} className="border-t border-line align-top">

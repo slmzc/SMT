@@ -13,6 +13,8 @@ const holes = (s: string) => (s.match(/\{\w+\}/g) ?? []).sort();
 describe("Tamil interface", () => {
   it("has a translation for every text passed to t() and every menu title", () => {
     const used = files(src).flatMap((f) => [...readFileSync(f, "utf8").matchAll(/\bt\(\s*("(?:[^"\\]|\\.)*")/g)].map((m) => JSON.parse(m[1]!) as string));
+    // <T s="…" /> is the same thing written as an element.
+    used.push(...files(src).flatMap((f) => [...readFileSync(f, "utf8").matchAll(/<T(?:Option value="[^"]*")? s=\{("(?:[^"\\]|\\.)*")\}/g)].map((m) => JSON.parse(m[1]!) as string)));
     const missing = [...new Set([...used, ...MODULES.flatMap((m) => [m.title, m.group])])].filter((k) => !Object.hasOwn(TA, k));
     expect(used.length).toBeGreaterThan(100);
     expect(missing).toEqual([]);

@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import { CHAINS } from "@smia/shared";
 import { confirmSeedAction, previewSeedAction, type SeedImportState, type SeedPreviewState } from "@/app/radar/actions";
 import { Badge, Notice } from "./ui";
+import { T } from "@/components/t";
 
 const STATUS_TONE = { valid: "good", invalid: "bad", duplicate: "neutral", known_entity: "warn" } as const;
 const STATUS_TEXT = { valid: "Valid", invalid: "Invalid", duplicate: "Duplicate", known_entity: "Known entity" } as const;
@@ -22,28 +23,28 @@ export function SeedListForm({ liveImport }: { liveImport: boolean }) {
 
   return (
     <section className="card card-pad" aria-labelledby="seed-h">
-      <h2 id="seed-h" className="text-sm font-semibold">Seed list <span className="ml-1 font-normal text-muted">· manual · 0 API calls</span></h2>
+      <h2 id="seed-h" className="text-sm font-semibold">Seed list <span className="ml-1 font-normal text-muted"><T s={"· manual · 0 API calls"} /></span></h2>
       <p className="mt-1 text-xs text-muted">
         One address per line, optionally followed by a label (blank lines and lines starting with # are ignored). Up to 200 addresses. Addresses you paste are
-        <strong> supplied by you</strong>, not observed on-chain. Nothing is saved until you confirm.
+        <strong>{" "}<T s={"supplied by you"} /></strong>, not observed on-chain. Nothing is saved until you confirm.
       </p>
       <form action={previewAction} className="mt-3 grid gap-3 sm:grid-cols-[130px_1fr]" onSubmit={() => setSnap({ chain, name, text })}>
         <div>
-          <label className="label" htmlFor="seed-chain">Chain</label>
+          <label className="label" htmlFor="seed-chain"><T s={"Chain"} /></label>
           <select id="seed-chain" name="chain" className="input" value={chain} onChange={(e) => setChain(e.target.value)}>
             {CHAINS.map((c) => <option key={c} value={c}>{c}</option>)}
           </select>
         </div>
         <div>
-          <label className="label" htmlFor="seed-name">List name</label>
+          <label className="label" htmlFor="seed-name"><T s={"List name"} /></label>
           <input id="seed-name" name="name" required maxLength={60} value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. alpha-callers" className="input" />
         </div>
         <div className="sm:col-span-2">
-          <label className="label" htmlFor="seed-text">Addresses</label>
+          <label className="label" htmlFor="seed-text"><T s={"Addresses"} /></label>
           <textarea id="seed-text" name="text" required rows={6} spellCheck={false} value={text} onChange={(e) => setText(e.target.value)} placeholder={"Address1 optional label\nAddress2\n# comment"} className="input h-auto min-h-32 py-2 font-mono text-xs" />
         </div>
         <div className="sm:col-span-2">
-          <button type="submit" className="btn" disabled={previewing}>{previewing ? "Checking…" : "Preview (nothing is saved)"}</button>
+          <button type="submit" className="btn" disabled={previewing}>{previewing ? <T s={"Checking…"} /> : <T s={"Preview (nothing is saved)"} />}</button>
         </div>
       </form>
 
@@ -61,7 +62,7 @@ export function SeedListForm({ liveImport }: { liveImport: boolean }) {
           </div>
           <div className="max-h-56 overflow-auto rounded-lg border border-line">
             <table className="w-full text-left text-xs">
-              <thead className="sticky top-0 bg-raised text-muted"><tr><th className="px-2 py-1.5">Line</th><th className="px-2 py-1.5">Entry</th><th className="px-2 py-1.5">Label</th><th className="px-2 py-1.5">Result</th></tr></thead>
+              <thead className="sticky top-0 bg-raised text-muted"><tr><th className="px-2 py-1.5"><T s={"Line"} /></th><th className="px-2 py-1.5"><T s={"Entry"} /></th><th className="px-2 py-1.5"><T s={"Label"} /></th><th className="px-2 py-1.5"><T s={"Result"} /></th></tr></thead>
               <tbody>
                 {p.lines.map((l) => (
                   <tr key={l.line} className="border-t border-line">
@@ -75,16 +76,16 @@ export function SeedListForm({ liveImport }: { liveImport: boolean }) {
             </table>
           </div>
           {!liveImport ? (
-            <Notice tone="warn" title="Import is disabled in demo mode">Demo mode holds synthetic data only; real addresses are never mixed into it.</Notice>
+            <Notice tone="warn" title={<T s={"Import is disabled in demo mode"} />}><T s={"Demo mode holds synthetic data only; real addresses are never mixed into it."} /></Notice>
           ) : null}
           <form action={confirmAction} className="flex flex-wrap items-center gap-3">
             <input type="hidden" name="chain" value={chain} />
             <input type="hidden" name="name" value={name} />
             <input type="hidden" name="text" value={text} />
             <button type="submit" className="btn btn-primary" disabled={importing || !liveImport || p.valid === 0 || !fresh}>
-              {importing ? "Importing…" : `Confirm import (${p.valid})`}
+              {importing ? <T s={"Importing…"} /> : `Confirm import (${p.valid})`}
             </button>
-            {!fresh ? <span className="text-xs text-muted">The list changed since the preview — preview again.</span> : null}
+            {!fresh ? <span className="text-xs text-muted"><T s={"The list changed since the preview — preview again."} /></span> : null}
           </form>
         </div>
       ) : null}

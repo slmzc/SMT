@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.7.22] - 2026-12-02
+### Added
+- Profile page `/entity/[address]`: a wallet, or a likely main wallet with the wallets it paid, with a name, holdings, value, results, counterparties, trade timeline and trading hours.
+- Expandable connection map with minimum-SOL and time filters.
+- Early-buyer clues on the token page: creator money links, same second, same size, same funder, same trading hours.
+- Wallet signal records are compared with all signals (exact binomial test, at least 10 measured tokens).
+- Tamil for most fixed text on the remaining pages.
+### Fixed
+- Since 0.7.20 an unknown address answered "500 Internal Server Error" instead of "not found".
+### Known limitations
+- Sentences built with numbers or names, many server messages and errors, and some tooltips are still English.
+- The expandable map has no token filter (stored money links carry no token).
+- Profile holdings read at most 4 wallets and price at most 30 tokens; unpriced tokens are not in the total.
+- Not verified against live providers.
+
+## [0.7.21] - 2026-12-02
+### Changed
+- The language switch is now a small button beside the light/dark button (and in the mobile header).
+
 ## [0.7.20] - 2026-12-02
 ### Added
 - English / தமிழ் switch (remembered in the browser). Phase 1: menu, front page, Alerts page. Tamil keeps terms such as wallet, token and market cap in English.

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { formatLKDate, formatLKDateTime, type EvidenceStrength, type FlowNode, type FlowSide } from "@smia/shared";
 import { usePanZoom, ZoomButtons } from "./viz/pan-zoom";
+import { T } from "@/components/t";
 
 export interface GraphNodeView extends FlowNode {
   label: string;
@@ -56,7 +57,7 @@ export function RelationshipGraph({ focusLabel, focusAddress, focusDev, nodes: a
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <input className="input w-44" type="search" placeholder="Find an address" aria-label="Find an address in the drawing" value={query} onChange={(e) => setQuery(e.target.value)} />
         {(["weak", "moderate", "strong"] as const).map((s) => (
-          <button key={s} type="button" aria-pressed={minStrength === s} className={`btn ${minStrength === s ? "btn-primary" : ""}`} onClick={() => setMin(s)}>{s === "weak" ? "All evidence" : `${s}+`}</button>
+          <button key={s} type="button" aria-pressed={minStrength === s} className={`btn ${minStrength === s ? "btn-primary" : ""}`} onClick={() => setMin(s)}>{s === "weak" ? <T s={"All evidence"} /> : `${s}+`}</button>
         ))}
         <span className="text-xs text-muted">{nodes.length} of {all.length} shown</span>
       </div>
@@ -96,7 +97,7 @@ export function RelationshipGraph({ focusLabel, focusAddress, focusDev, nodes: a
           <g>
             <rect x={W / 2 - 95} y={midY - 30} width={190} height={60} rx={14} style={{ fill: "rgb(var(--accent))" }} />
             <text x={W / 2} y={midY - 4} textAnchor="middle" fontSize="14" fontWeight="700" style={{ fill: "rgb(var(--onaccent))" }}>{focusDev ? "★ DEV " : ""}{clip(focusLabel, focusDev ? 16 : 22)}</text>
-            <text x={W / 2} y={midY + 16} textAnchor="middle" fontSize="11" style={{ fill: "rgb(var(--onaccent))" }}>in the middle</text>
+            <text x={W / 2} y={midY + 16} textAnchor="middle" fontSize="11" style={{ fill: "rgb(var(--onaccent))" }}><T s={"in the middle"} /></text>
           </g>
 
           {nodes.map((n) => {
@@ -131,15 +132,15 @@ export function RelationshipGraph({ focusLabel, focusAddress, focusDev, nodes: a
             </div>
             <p className="text-xs">First: <b>{formatLKDateTime(chosen.firstAt)}</b> · Latest: <b>{formatLKDateTime(chosen.lastAt)}</b> · {chosen.strength} evidence</p>
             <ul className="list-disc space-y-0.5 pl-5">{chosen.sentences.map((s, i) => <li key={i}>{s}</li>)}</ul>
-            {chosen.viaInfrastructure ? <p className="text-warn">This is a shared service (such as an exchange). Many unrelated people use it.</p> : null}
+            {chosen.viaInfrastructure ? <p className="text-warn"><T s={"This is a shared service (such as an exchange). Many unrelated people use it."} /></p> : null}
             <p className="text-xs text-muted">Based on {chosen.evidenceCount} transaction{chosen.evidenceCount === 1 ? "" : "s"}. A link does not mean one person owns both addresses.{chosen.isSynthetic ? " (Synthetic demo data.)" : ""}</p>
             <div className="flex flex-wrap gap-2">
-              {chosen.walletId ? <Link className="btn" href={`/wallets/${chosen.walletId}`}>Open this wallet</Link> : null}
-              {recenterBase && chosen.address !== focusAddress ? <Link className="btn" href={`${recenterBase}${encodeURIComponent(chosen.address)}`}>Put it in the middle</Link> : null}
+              {chosen.walletId ? <Link className="btn" href={`/wallets/${chosen.walletId}`}><T s={"Open this wallet"} /></Link> : null}
+              {recenterBase && chosen.address !== focusAddress ? <Link className="btn" href={`${recenterBase}${encodeURIComponent(chosen.address)}`}><T s={"Put it in the middle"} /></Link> : null}
             </div>
           </div>
         ) : (
-          <p className="text-muted">Tap a box to read what connects it to the one in the middle. Arrows show which way money went; a thicker line means more evidence or more SOL. Dates are Sri Lanka time.</p>
+          <p className="text-muted"><T s={"Tap a box to read what connects it to the one in the middle. Arrows show which way money went; a thicker line means more evidence or more SOL. Dates are Sri Lanka time."} /></p>
         )}
       </div>
       {hidden.in + hidden.out + hidden.shared > 0 ? <p className="text-xs text-muted">{hidden.in + hidden.out + hidden.shared} weaker connection(s) are not drawn. The list has all of them.</p> : null}

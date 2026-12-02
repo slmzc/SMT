@@ -11,6 +11,7 @@ import {
 } from "@/app/radar/actions";
 import { ACTION_LABEL, REJECT_REASON_MAX, REJECT_REASON_MIN, type CandidateActionKind } from "@/lib/candidate-actions";
 import { Badge } from "./ui";
+import { T } from "@/components/t";
 
 type Action = (prev: CandidateActionState | null, formData: FormData) => Promise<CandidateActionState>;
 const ACTIONS: Record<CandidateActionKind, Action> = {
@@ -33,12 +34,12 @@ function ActionForm({ kind, id }: { kind: CandidateActionKind; id: string }) {
   if (kind === "reject") {
     return (
       <details className="w-full">
-        <summary className="btn btn-danger min-h-11 cursor-pointer list-none">Reject…</summary>
+        <summary className="btn btn-danger min-h-11 cursor-pointer list-none"><T s={"Reject…"} /></summary>
         <form action={action} className="mt-2 space-y-2">
           <input type="hidden" name="id" value={id} />
-          <label className="label" htmlFor={`rej-${id}`}>Reason (required)</label>
+          <label className="label" htmlFor={`rej-${id}`}><T s={"Reason (required)"} /></label>
           <input id={`rej-${id}`} name="reason" required minLength={REJECT_REASON_MIN} maxLength={REJECT_REASON_MAX} placeholder="Why is this not worth investigating?" className="input min-h-11" />
-          <button type="submit" className="btn btn-danger min-h-11 w-full" disabled={pending}>{pending ? "Rejecting…" : "Confirm reject"}</button>
+          <button type="submit" className="btn btn-danger min-h-11 w-full" disabled={pending}>{pending ? <T s={"Rejecting…"} /> : <T s={"Confirm reject"} />}</button>
         </form>
         {status}
       </details>
@@ -52,7 +53,7 @@ function ActionForm({ kind, id }: { kind: CandidateActionKind; id: string }) {
       }}
     >
       <input type="hidden" name="id" value={id} />
-      <button type="submit" className="btn min-h-11 w-full" disabled={pending}>{pending ? "Working…" : ACTION_LABEL[kind]}</button>
+      <button type="submit" className="btn min-h-11 w-full" disabled={pending}>{pending ? <T s={"Working…"} /> : ACTION_LABEL[kind]}</button>
       {status}
     </form>
   );
@@ -63,8 +64,8 @@ export function CandidateRowActions({ id, actions, watchlisted }: { id: string; 
   const shown = actions.filter((k) => !(k === "watchlist" && watchlisted));
   return (
     <div className="flex min-w-[9rem] flex-col gap-2">
-      {watchlisted ? <Badge tone="info">watching</Badge> : null}
-      {shown.length === 0 && !watchlisted ? <span className="text-xs text-muted">No actions</span> : null}
+      {watchlisted ? <Badge tone="info"><T s={"watching"} /></Badge> : null}
+      {shown.length === 0 && !watchlisted ? <span className="text-xs text-muted"><T s={"No actions"} /></span> : null}
       {shown.map((k) => <ActionForm key={k} kind={k} id={id} />)}
     </div>
   );

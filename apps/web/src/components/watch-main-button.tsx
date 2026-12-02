@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState, useTransition } from "react";
 import { watchMainAction } from "@/app/radar-actions";
+import { T } from "@/components/t";
 
 /** Shows what was actually saved: the action returns the new state, so the label does not depend on the page redraw. */
 export function WatchMainButton({ address, watched }: { address: string; watched: boolean }) {
@@ -14,7 +15,7 @@ export function WatchMainButton({ address, watched }: { address: string; watched
     });
   return (
     <button type="button" onClick={toggle} disabled={pending} aria-pressed={on} className={`btn ${on ? "" : "btn-primary"}`}>
-      {pending ? "Saving…" : on ? "Stop watching as main" : "Watch as main wallet"}
+      {pending ? <T s={"Saving…"} /> : on ? <T s={"Stop watching as main"} /> : <T s={"Watch as main wallet"} />}
     </button>
   );
 }

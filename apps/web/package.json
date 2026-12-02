@@ -1,6 +1,6 @@
 {
   "name": "@smia/web",
-  "version": "0.7.20",
+  "version": "0.7.22",
   "private": true,
   "scripts": {
     "dev": "next dev",

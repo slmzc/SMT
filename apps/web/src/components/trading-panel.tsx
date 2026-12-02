@@ -3,6 +3,7 @@ import { formatAmount, formatDateTime, formatHours, formatPct, formatSigned } fr
 import { Badge, EmptyState, EvidenceBadge, Notice } from "./ui";
 import { RefreshHistoryForm } from "./refresh-history-form";
 import { TokenLabel } from "./token-label";
+import { T } from "@/components/t";
 
 type Cov = {
   historyComplete?: boolean; pagesFetched?: number; maxPages?: number; rateLimited?: boolean;
@@ -38,7 +39,7 @@ export function TradingPanel({
     <section className="card card-pad lg:col-span-3" aria-labelledby="trade-h">
       <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 id="trade-h" className="text-sm font-semibold">Trading performance</h2>
+          <h2 id="trade-h" className="text-sm font-semibold"><T s={"Trading performance"} /></h2>
           <p className="mt-0.5 text-xs text-muted">
             Estimated from swap history. Observed = read directly from transactions; Estimated = derived and may be incomplete.
             {snap ? ` Last fetched ${formatDateTime(snap.capturedAt)}.` : ""}
@@ -48,15 +49,13 @@ export function TradingPanel({
       </div>
 
       {synthetic ? (
-        <div className="mb-3"><Notice tone="bad" title="These trades are SYNTHETIC demo data">Generated for evaluating the interface; they are not real transactions and have no explorer links.</Notice></div>
+        <div className="mb-3"><Notice tone="bad" title={<T s={"These trades are SYNTHETIC demo data"} />}><T s={"Generated for evaluating the interface; they are not real transactions and have no explorer links."} /></Notice></div>
       ) : null}
 
       {wallet.chain !== "solana" ? (
-        <EmptyState title="Trade history is Solana-only for now">Other chains arrive in M12 with their own provider adapters.</EmptyState>
+        <EmptyState title={<T s={"Trade history is Solana-only for now"} />}><T s={"Other chains arrive in M12 with their own provider adapters."} /></EmptyState>
       ) : trades.length === 0 ? (
-        <EmptyState title="No trade history loaded">
-          Use “Refresh trade history” to fetch this wallet&apos;s swaps. Until then no performance numbers are shown — nothing is estimated from nothing.
-        </EmptyState>
+        <EmptyState title={<T s={"No trade history loaded"} />}><T s={"Use “Refresh trade history” to fetch this wallet's swaps. Until then no performance numbers are shown — nothing is estimated from nothing."} /></EmptyState>
       ) : (
         <div className="space-y-4">
           {partial || m.coverage.notes.length > 1 || (cov.unparsed ?? 0) > 0 ? (
@@ -91,12 +90,12 @@ export function TradingPanel({
 
           <div>
             <h3 className="mb-2 text-sm font-semibold">Positions ({positions.length})</h3>
-            <p className="mb-2 text-xs text-muted">Token names are looked up automatically and are not verified. Open positions show cost basis, not current value (no unrealized PnL).</p>
+            <p className="mb-2 text-xs text-muted"><T s={"Token names are looked up automatically and are not verified. Open positions show cost basis, not current value (no unrealized PnL)."} /></p>
             <div className="overflow-x-auto">
               <table className="w-full min-w-[780px] text-sm">
                 <thead><tr className="border-b border-line">
-                  <th className="th">Token</th><th className="th">Status</th><th className="th text-right">Net qty</th>
-                  <th className="th text-right">Open cost (SOL)</th><th className="th text-right">Realized (SOL)</th><th className="th text-right">Buys / sells</th><th className="th">Last trade</th>
+                  <th className="th"><T s={"Token"} /></th><th className="th"><T s={"Status"} /></th><th className="th text-right"><T s={"Net qty"} /></th>
+                  <th className="th text-right"><T s={"Open cost (SOL)"} /></th><th className="th text-right"><T s={"Realized (SOL)"} /></th><th className="th text-right"><T s={"Buys / sells"} /></th><th className="th"><T s={"Last trade"} /></th>
                 </tr></thead>
                 <tbody className="divide-y divide-line">
                   {positions.slice(0, 50).map((p) => (
@@ -104,7 +103,7 @@ export function TradingPanel({
                       <td className="td"><TokenLabel mint={p.tokenMint} tokens={tokens} /></td>
                       <td className="td">
                         <Badge tone={p.status === "open" ? "info" : "neutral"}>{p.status}</Badge>
-                        {p.balanceInferredFromOutsideHistory ? <span className="ml-1"><Badge tone="warn" title="Sold more than bought in the fetched history">partial</Badge></span> : null}
+                        {p.balanceInferredFromOutsideHistory ? <span className="ml-1"><Badge tone="warn" title="Sold more than bought in the fetched history"><T s={"partial"} /></Badge></span> : null}
                       </td>
                       <td className="td text-right tabular-nums">{formatAmount(Math.max(0, p.netQuantity))}</td>
                       <td className="td text-right tabular-nums">{p.status === "open" && p.openCostBasis.SOL > 0 ? formatAmount(p.openCostBasis.SOL) : "—"}</td>
@@ -124,8 +123,8 @@ export function TradingPanel({
             <div className="overflow-x-auto">
               <table className="w-full min-w-[760px] text-sm">
                 <thead><tr className="border-b border-line">
-                  <th className="th">Time</th><th className="th">Side</th><th className="th">Token</th><th className="th text-right">Amount</th>
-                  <th className="th text-right">Other leg</th><th className="th">Via</th><th className="th">Tx</th>
+                  <th className="th"><T s={"Time"} /></th><th className="th"><T s={"Side"} /></th><th className="th"><T s={"Token"} /></th><th className="th text-right"><T s={"Amount"} /></th>
+                  <th className="th text-right"><T s={"Other leg"} /></th><th className="th"><T s={"Via"} /></th><th className="th">Tx</th>
                 </tr></thead>
                 <tbody className="divide-y divide-line">
                   {trades.slice(0, 50).map((t) => (
@@ -136,11 +135,11 @@ export function TradingPanel({
                       <td className="td text-right tabular-nums">{formatAmount(t.tokenAmount)}</td>
                       <td className="td text-right tabular-nums">
                         {formatAmount(t.quoteAmount)} {t.quoteKind === "OTHER" || t.quoteKind === "USD" ? <TokenLabel mint={t.quoteMint} tokens={tokens} compact /> : t.quoteKind}
-                        {t.quoteKind === "OTHER" ? <span className="ml-1"><Badge tone="warn" title="Token-for-token swap: no SOL/USD price">unpriced</Badge></span> : null}
+                        {t.quoteKind === "OTHER" ? <span className="ml-1"><Badge tone="warn" title="Token-for-token swap: no SOL/USD price"><T s={"unpriced"} /></Badge></span> : null}
                       </td>
                       <td className="td text-xs text-muted">{t.source}</td>
                       <td className="td font-mono text-xs">
-                        {t.signature.startsWith("synthetic-") ? <span className="text-muted">synthetic</span> : (
+                        {t.signature.startsWith("synthetic-") ? <span className="text-muted"><T s={"synthetic"} /></span> : (
                           <a className="text-accent hover:underline" href={`https://solscan.io/tx/${t.signature}`} target="_blank" rel="noopener noreferrer">{shortAddress(t.signature, 4, 4)} ↗</a>
                         )}
                       </td>
@@ -150,7 +149,7 @@ export function TradingPanel({
               </table>
             </div>
           </div>
-          <p className="text-xs text-muted">Method: FIFO cost basis per quote currency; fees and slippage are not modelled; see docs/metrics.md. A research indicator, not a guarantee of future performance.</p>
+          <p className="text-xs text-muted"><T s={"Method: FIFO cost basis per quote currency; fees and slippage are not modelled; see docs/metrics.md. A research indicator, not a guarantee of future performance."} /></p>
         </div>
       )}
     </section>

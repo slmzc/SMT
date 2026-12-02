@@ -4,6 +4,7 @@ import { parseWalletQuery } from "@smia/shared";
 import { getRepository } from "@/lib/repository";
 import { WalletTable, buildHref } from "@/components/wallet-table";
 import { PageHeader } from "@/components/ui";
+import { T } from "@/components/t";
 
 export const metadata: Metadata = { title: "Watchlists" };
 export const dynamic = "force-dynamic";
@@ -16,12 +17,12 @@ export default async function WatchlistsPage({ searchParams }: { searchParams: P
   return (
     <>
       <PageHeader
-        title="Watchlists"
-        subtitle="Wallets you flagged to watch or monitor. Token and cluster watchlists arrive with M7 and M6. Monitoring flags are stored now; automated monitoring starts with M9."
+        title={<T s={"Watchlists"} />}
+        subtitle={<T s={"Wallets you flagged to watch or monitor. Token and cluster watchlists arrive with M7 and M6. Monitoring flags are stored now; automated monitoring starts with M9."} />}
       />
       <div className="mb-4 flex gap-2">
-        <Link href="/watchlists" className={`btn ${view === "watching" ? "btn-primary" : ""}`}>Watching</Link>
-        <Link href={buildHref("/watchlists", {}, { monitored: true })} className={`btn ${view === "monitored" ? "btn-primary" : ""}`}>Monitored</Link>
+        <Link href="/watchlists" className={`btn ${view === "watching" ? "btn-primary" : ""}`}><T s={"Watching"} /></Link>
+        <Link href={buildHref("/watchlists", {}, { monitored: true })} className={`btn ${view === "monitored" ? "btn-primary" : ""}`}><T s={"Monitored"} /></Link>
       </div>
       <WalletTable data={data} q={parsed} base="/watchlists" />
     </>

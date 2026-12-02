@@ -35,6 +35,7 @@ import {
   excludeWalletAction,
   toggleFlagAction,
 } from "../actions";
+import { T } from "@/components/t";
 
 export const metadata: Metadata = { title: "Wallet Profile" };
 export const dynamic = "force-dynamic";
@@ -110,7 +111,7 @@ export default async function WalletProfilePage({ params }: { params: Promise<{ 
 
   return (
     <>
-      <p className="mb-3 text-sm"><Link href="/wallets" className="text-muted hover:text-fg">← Wallet Database</Link></p>
+      <p className="mb-3 text-sm"><Link href="/wallets" className="text-muted hover:text-fg"><T s={"← Wallet Database"} /></Link></p>
       <PageHeader
         title={w.displayLabel ?? "Wallet"}
         subtitle={
@@ -119,15 +120,16 @@ export default async function WalletProfilePage({ params }: { params: Promise<{ 
         actions={
           <>
             <LiveRefresh seconds={60} />
-            <a className="btn" href={explorerUrl(w.chain, w.address)} target="_blank" rel="noopener noreferrer">Open in explorer ↗</a>
+            {w.chain === "solana" ? <Link className="btn btn-primary" href={`/entity/${w.address}`}><T s={"Full profile"} /></Link> : null}
+            <a className="btn" href={explorerUrl(w.chain, w.address)} target="_blank" rel="noopener noreferrer"><T s={"Open in explorer ↗"} /></a>
           </>
         }
       />
       <div className="mb-4 flex flex-wrap items-center gap-1.5">
         <Badge>{w.chain}</Badge>
         <Badge tone={w.status === "active" ? "good" : w.status === "excluded" ? "bad" : "warn"}>{w.status}</Badge>
-        {w.isWatchlisted ? <Badge tone="info">watching</Badge> : null}
-        {w.isMonitored ? <Badge tone="accent">monitored</Badge> : null}
+        {w.isWatchlisted ? <Badge tone="info"><T s={"watching"} /></Badge> : null}
+        {w.isMonitored ? <Badge tone="accent"><T s={"monitored"} /></Badge> : null}
         {created.length ? <Badge tone="warn" title="Inferred from the first transaction of each token">★ DEV of {created.length} token(s)</Badge> : null}
         {w.isSynthetic ? <EvidenceBadge kind="synthetic" /> : null}
         {w.statusReason ? <span className="text-xs text-muted">Reason: {w.statusReason}</span> : null}
@@ -135,9 +137,7 @@ export default async function WalletProfilePage({ params }: { params: Promise<{ 
 
       {w.status !== "active" ? (
         <div className="mb-4">
-          <Notice tone="warn" title={`This wallet is ${w.status}`}>
-            Automated discovery will not reactivate it. Only an explicit change below can.
-          </Notice>
+          <Notice tone="warn" title={`This wallet is ${w.status}`}><T s={"Automated discovery will not reactivate it. Only an explicit change below can."} /></Notice>
         </div>
       ) : null}
 
@@ -146,7 +146,7 @@ export default async function WalletProfilePage({ params }: { params: Promise<{ 
       {status ? (
         <section className="card card-pad mb-4 space-y-2" aria-labelledby="act-h">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 id="act-h" className="text-sm font-semibold">Is it still in use?</h2>
+            <h2 id="act-h" className="text-sm font-semibold"><T s={"Is it still in use?"} /></h2>
             <ActivityBadge status={status} always />
           </div>
           <p className="text-sm text-muted">
@@ -154,7 +154,7 @@ export default async function WalletProfilePage({ params }: { params: Promise<{ 
             {status.typicalGapDays ? `It usually trades about every ${status.typicalGapDays} day(s). ` : ""}
             {status.asOf ? `History read ${formatDateTime(status.asOf)}.` : ""}
           </p>
-          {cameFrom.length ? <p className="text-sm">May continue from {cameFrom.map((a) => <Link key={a} className="mr-2 font-mono underline" href={`/search?q=${a}`}>{shortAddress(a, 5, 5)}</Link>)}<span className="text-muted">(inferred from money received)</span></p> : null}
+          {cameFrom.length ? <p className="text-sm">May continue from {cameFrom.map((a) => <Link key={a} className="mr-2 font-mono underline" href={`/search?q=${a}`}>{shortAddress(a, 5, 5)}</Link>)}<span className="text-muted"><T s={"(inferred from money received)"} /></span></p> : null}
           {status.state !== "active" || movedMap?.get(w.address)?.length ? <MovedFinder address={w.address} known={movedMap?.get(w.address) ?? []} /> : null}
         </section>
       ) : null}
@@ -162,20 +162,20 @@ export default async function WalletProfilePage({ params }: { params: Promise<{ 
       {ops ? (
         <section className="card card-pad mb-4 space-y-2" aria-labelledby="money-h">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 id="money-h" className="text-sm font-semibold">Main wallet and funded wallets</h2>
+            <h2 id="money-h" className="text-sm font-semibold"><T s={"Main wallet and funded wallets"} /></h2>
             <WatchMainButton address={w.address} watched={ops.watched.has(w.address)} />
           </div>
           {trail ? (
-            <p className="text-sm">Paid <b>{trail.sol.toFixed(2)} SOL</b> on {formatDateTime(trail.at)} by <Link className="font-mono underline" href={`/search?q=${trail.main}`}>{shortAddress(trail.main, 5, 5)}</Link> <span className="text-muted">(likely its main wallet)</span></p>
-          ) : <p className="text-sm text-muted">No main wallet found behind this one in the loaded transfers.</p>}
+            <p className="text-sm">Paid <b>{trail.sol.toFixed(2)} SOL</b> on {formatDateTime(trail.at)} by <Link className="font-mono underline" href={`/search?q=${trail.main}`}>{shortAddress(trail.main, 5, 5)}</Link> <span className="text-muted"><T s={"(likely its main wallet)"} /></span></p>
+          ) : <p className="text-sm text-muted"><T s={"No main wallet found behind this one in the loaded transfers."} /></p>}
           {asMain.length ? <OperatorList operators={asMain} watched={ops.watched} /> : null}
-          <p className="text-xs text-muted">Watching it as a main wallet follows each new wallet it sends 0.3 SOL or more.</p>
+          <p className="text-xs text-muted"><T s={"Watching it as a main wallet follows each new wallet it sends 0.3 SOL or more."} /></p>
         </section>
       ) : null}
 
       {exchangeMatches.length ? (
         <section className="card card-pad mb-4 space-y-2 border-2 border-line" aria-labelledby="ex-h">
-          <h2 id="ex-h" className="text-sm font-semibold">Possible link through an exchange <Badge tone="warn">weak clue</Badge></h2>
+          <h2 id="ex-h" className="text-sm font-semibold">Possible link through an exchange <Badge tone="warn"><T s={"weak clue"} /></Badge></h2>
           <ul className="space-y-1 text-sm">
             {exchangeMatches.map((m) => (
               <li key={`${m.from}${m.receivedAt}`}>
@@ -183,56 +183,56 @@ export default async function WalletProfilePage({ params }: { params: Promise<{ 
               </li>
             ))}
           </ul>
-          <p className="text-xs text-muted">Guessed only from a similar amount and a short wait. Exchanges serve very many people, so this can easily be coincidence. It is never used to group wallets.</p>
+          <p className="text-xs text-muted"><T s={"Guessed only from a similar amount and a short wait. Exchanges serve very many people, so this can easily be coincidence. It is never used to group wallets."} /></p>
         </section>
       ) : null}
 
       {created.length ? (
         <section className="card card-pad mb-4 border-2 border-warn/60">
-          <h2 className="text-sm font-semibold">★ Tokens this wallet likely created</h2>
+          <h2 className="text-sm font-semibold"><T s={"★ Tokens this wallet likely created"} /></h2>
           <ul className="mt-2 flex flex-wrap gap-4 text-sm">
             {created.map((d) => <li key={d.mint}><TokenLabel mint={d.mint} tokens={createdNames} /><div className="text-xs text-muted">{formatDateTime(d.createdAt)}</div></li>)}
           </ul>
-          <p className="mt-2 text-xs text-muted">Inferred from who paid for each token&apos;s first transaction; not proof of identity.</p>
+          <p className="mt-2 text-xs text-muted"><T s={"Inferred from who paid for each token's first transaction; not proof of identity."} /></p>
         </section>
       ) : null}
 
       {trades.length ? (
         <section className="card card-pad mb-4 space-y-2" aria-labelledby="wtl-h">
-          <h2 id="wtl-h" className="text-sm font-semibold">When it bought and sold</h2>
+          <h2 id="wtl-h" className="text-sm font-semibold"><T s={"When it bought and sold"} /></h2>
           <TradeTimeline title="This wallet's trades" points={trades.slice(0, 500).map((t) => ({ at: t.blockTime, side: t.side, sol: t.quoteKind === "SOL" ? t.quoteAmount : null, label: tokens.get(t.tokenMint)?.symbol ?? shortAddress(t.tokenMint, 4, 4), href: `/search?q=${t.tokenMint}`, dev: created.some((d) => d.mint === t.tokenMint) }))} />
-          {trades.length > 500 ? <p className="text-xs text-muted">The newest 500 trades are drawn.</p> : null}
+          {trades.length > 500 ? <p className="text-xs text-muted"><T s={"The newest 500 trades are drawn."} /></p> : null}
         </section>
       ) : null}
 
       {unrealized ? (
         <div className="mb-4 card card-pad">
-          <h2 className="text-sm font-semibold">Unrealized PnL</h2>
+          <h2 className="text-sm font-semibold"><T s={"Unrealized PnL"} /></h2>
           <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div><div className="label">Open positions</div><div className="font-medium">{unrealized.positions.length}</div></div>
-            <div><div className="label">Cost basis</div><div className="font-medium">{unrealized.totalCostBasisUsd === null ? "—" : `$${unrealized.totalCostBasisUsd.toFixed(2)}`}</div></div>
-            <div><div className="label">Unrealized PnL</div><div className="font-medium">{unrealized.totalUnrealizedPnlUsd === null ? "—" : `$${unrealized.totalUnrealizedPnlUsd.toFixed(2)}`}</div></div>
-            <div><div className="label">Priced / unpriced</div><div className="font-medium">{unrealized.pricedPositions} / {unrealized.unpricedPositions}</div></div>
+            <div><div className="label"><T s={"Open positions"} /></div><div className="font-medium">{unrealized.positions.length}</div></div>
+            <div><div className="label"><T s={"Cost basis"} /></div><div className="font-medium">{unrealized.totalCostBasisUsd === null ? "—" : `$${unrealized.totalCostBasisUsd.toFixed(2)}`}</div></div>
+            <div><div className="label"><T s={"Unrealized PnL"} /></div><div className="font-medium">{unrealized.totalUnrealizedPnlUsd === null ? "—" : `$${unrealized.totalUnrealizedPnlUsd.toFixed(2)}`}</div></div>
+            <div><div className="label"><T s={"Priced / unpriced"} /></div><div className="font-medium">{unrealized.pricedPositions} / {unrealized.unpricedPositions}</div></div>
           </div>
-          <p className="mt-2 text-xs text-muted">Estimates use the latest available market snapshots. Missing prices remain unpriced; they are never treated as zero.</p>
+          <p className="mt-2 text-xs text-muted"><T s={"Estimates use the latest available market snapshots. Missing prices remain unpriced; they are never treated as zero."} /></p>
         </div>
       ) : null}
 
       {lifecycle ? (
         <div className="mb-4 card card-pad">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold">Qualification lifecycle</h2>
+            <h2 className="text-sm font-semibold"><T s={"Qualification lifecycle"} /></h2>
             <form action={reevaluateWalletAction}>
               <input type="hidden" name="id" value={w.id} />
-              <button type="submit" className="btn">Re-evaluate now</button>
+              <button type="submit" className="btn"><T s={"Re-evaluate now"} /></button>
             </form>
           </div>
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <Badge tone={LIFECYCLE_TONE[lifecycleState]}>{LIFECYCLE_LABELS[lifecycleState]}</Badge>
-            {lifecycle.record?.pinned ? <Badge tone="warn" title="Set manually; automatic re-evaluation will not change it until the override is cleared">Pinned by manual override</Badge> : null}
-            {lifecycle.record ? <span className="text-xs text-muted">since {formatDateTime(lifecycle.record.since)}</span> : <span className="text-xs text-muted">Not evaluated yet</span>}
+            {lifecycle.record?.pinned ? <Badge tone="warn" title="Set manually; automatic re-evaluation will not change it until the override is cleared"><T s={"Pinned by manual override"} /></Badge> : null}
+            {lifecycle.record ? <span className="text-xs text-muted">since {formatDateTime(lifecycle.record.since)}</span> : <span className="text-xs text-muted"><T s={"Not evaluated yet"} /></span>}
           </div>
-          <p className="mt-2 text-xs text-muted">A state is a research classification under the current rules (sample-size gates, confidence minimums and hysteresis). It is not proof of smart-money status and not a prediction.</p>
+          <p className="mt-2 text-xs text-muted"><T s={"A state is a research classification under the current rules (sample-size gates, confidence minimums and hysteresis). It is not proof of smart-money status and not a prediction."} /></p>
           {lifecycle.history.length > 0 ? (
             <ul className="mt-3 space-y-1 text-xs">
               {lifecycle.history.map((h) => (
@@ -251,18 +251,18 @@ export default async function WalletProfilePage({ params }: { params: Promise<{ 
 
       {scoreV2 ? (
         <div className="mb-4 card card-pad">
-          <h2 className="text-sm font-semibold">Score v2 preview</h2>
+          <h2 className="text-sm font-semibold"><T s={"Score v2 preview"} /></h2>
           <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div><div className="label">Score</div><div className="font-medium">{scoreV2.score}/100</div></div>
-            <div><div className="label">Confidence</div><div className="font-medium">{Math.round(scoreV2.confidence * 100)}%</div></div>
-            <div><div className="label">Version</div><div className="font-medium">{scoreV2.version}</div></div>
-            <div><div className="label">Early entry</div><div className="font-medium">{Math.round(scoreV2.components.earlyEntry * 100)}%</div></div>
-            <div><div className="label">Highest supportable tier</div><div className="font-medium">{scoreV2.maxTier}</div></div>
-            <div><div className="label">Completed outcomes</div><div className="font-medium">{scoreV2.sampleResults}</div></div>
+            <div><div className="label"><T s={"Score"} /></div><div className="font-medium">{scoreV2.score}/100</div></div>
+            <div><div className="label"><T s={"Confidence"} /></div><div className="font-medium">{Math.round(scoreV2.confidence * 100)}%</div></div>
+            <div><div className="label"><T s={"Version"} /></div><div className="font-medium">{scoreV2.version}</div></div>
+            <div><div className="label"><T s={"Early entry"} /></div><div className="font-medium">{Math.round(scoreV2.components.earlyEntry * 100)}%</div></div>
+            <div><div className="label"><T s={"Highest supportable tier"} /></div><div className="font-medium">{scoreV2.maxTier}</div></div>
+            <div><div className="label"><T s={"Completed outcomes"} /></div><div className="font-medium">{scoreV2.sampleResults}</div></div>
           </div>
           <p className="mt-2 text-xs text-muted">{scoreV2.explanation}</p>
           {scoreV2.reasonCodes.length > 0 ? <p className="mt-1 text-xs text-muted">Reason codes: {scoreV2.reasonCodes.join(", ")}</p> : null}
-          <p className="mt-1 text-xs text-muted">Research indicator only; never a guarantee of profitability or proof of smart-money status.</p>
+          <p className="mt-1 text-xs text-muted"><T s={"Research indicator only; never a guarantee of profitability or proof of smart-money status."} /></p>
         </div>
       ) : null}
 
@@ -270,7 +270,7 @@ export default async function WalletProfilePage({ params }: { params: Promise<{ 
         {/* Score — score, confidence and risk are always separate */}
         <section className="card card-pad lg:col-span-2" aria-labelledby="score-h">
           <div className="mb-3 flex items-center justify-between gap-2">
-            <h2 id="score-h" className="text-sm font-semibold">Latest score</h2>
+            <h2 id="score-h" className="text-sm font-semibold"><T s={"Latest score"} /></h2>
             {s ? <EvidenceBadge kind={w.isSynthetic ? "synthetic" : "calculated"} /> : null}
           </div>
           {s ? (
@@ -283,43 +283,43 @@ export default async function WalletProfilePage({ params }: { params: Promise<{ 
               <p className="mt-3 text-xs text-muted">
                 Version <code className="font-mono">{s.scoreVersion}</code> · calculated {formatDateTime(s.calculatedAt)}. {s.explanation}
               </p>
-              <p className="mt-1 text-xs text-muted">A score is a research indicator, not a guarantee of profitability.</p>
+              <p className="mt-1 text-xs text-muted"><T s={"A score is a research indicator, not a guarantee of profitability."} /></p>
             </>
           ) : (
-            <p className="text-sm text-muted">No score yet. Transparent scoring (with component breakdown and confidence) is built in M5; metrics in M2.</p>
+            <p className="text-sm text-muted"><T s={"No score yet. Transparent scoring (with component breakdown and confidence) is built in M5; metrics in M2."} /></p>
           )}
         </section>
 
         {/* Controls */}
         <section className="card card-pad space-y-3" aria-labelledby="ctl-h">
-          <h2 id="ctl-h" className="text-sm font-semibold">Controls</h2>
+          <h2 id="ctl-h" className="text-sm font-semibold"><T s={"Controls"} /></h2>
           <div className="flex flex-wrap gap-2">
             <FlagButton id={w.id} flag="watchlist" on={w.isWatchlisted} labelOn="Remove from watchlist" labelOff="Add to watchlist" />
             <FlagButton id={w.id} flag="monitor" on={w.isMonitored} labelOn="Stop monitoring" labelOff="Monitor" />
           </div>
           <form className="space-y-2">
             <input type="hidden" name="id" value={w.id} />
-            <label className="label" htmlFor="st-reason">Change status</label>
+            <label className="label" htmlFor="st-reason"><T s={"Change status"} /></label>
             <input id="st-reason" name="reason" placeholder="Reason (optional)" maxLength={300} className="input" />
             <div className="flex flex-wrap gap-2">
-              {w.status !== "active" ? <button className="btn btn-primary" formAction={reactivateWalletAction}>Reactivate</button> : null}
-              {w.status !== "archived" ? <button className="btn" formAction={archiveWalletAction}>Archive</button> : null}
-              {w.status !== "excluded" ? <button className="btn btn-danger" formAction={excludeWalletAction}>Exclude</button> : null}
+              {w.status !== "active" ? <button className="btn btn-primary" formAction={reactivateWalletAction}><T s={"Reactivate"} /></button> : null}
+              {w.status !== "archived" ? <button className="btn" formAction={archiveWalletAction}><T s={"Archive"} /></button> : null}
+              {w.status !== "excluded" ? <button className="btn btn-danger" formAction={excludeWalletAction}><T s={"Exclude"} /></button> : null}
             </div>
           </form>
           <form action={setLabelAction} className="flex gap-2">
             <input type="hidden" name="id" value={w.id} />
-            <label className="sr-only" htmlFor="lbl">Label</label>
+            <label className="sr-only" htmlFor="lbl"><T s={"Label"} /></label>
             <input id="lbl" name="label" defaultValue={w.displayLabel ?? ""} placeholder="Label" maxLength={80} className="input" />
-            <button className="btn">Save</button>
+            <button className="btn"><T s={"Save"} /></button>
           </form>
         </section>
 
         {/* Tags */}
         <section className="card card-pad" aria-labelledby="tags-h">
-          <h2 id="tags-h" className="mb-2 text-sm font-semibold">Tags</h2>
+          <h2 id="tags-h" className="mb-2 text-sm font-semibold"><T s={"Tags"} /></h2>
           <div className="mb-3 flex flex-wrap gap-1.5">
-            {w.tags.length === 0 ? <span className="text-sm text-muted">No tags</span> : null}
+            {w.tags.length === 0 ? <span className="text-sm text-muted"><T s={"No tags"} /></span> : null}
             {w.tags.map((t) => (
               <form key={t.tag} action={removeTagAction} className="inline-flex items-center">
                 <input type="hidden" name="id" value={w.id} />
@@ -333,22 +333,22 @@ export default async function WalletProfilePage({ params }: { params: Promise<{ 
           </div>
           <form action={addTagAction} className="flex gap-2">
             <input type="hidden" name="id" value={w.id} />
-            <label className="sr-only" htmlFor="new-tag">New tag</label>
+            <label className="sr-only" htmlFor="new-tag"><T s={"New tag"} /></label>
             <input id="new-tag" name="tag" placeholder="Add tag" maxLength={32} className="input" />
-            <button className="btn">Add</button>
+            <button className="btn"><T s={"Add"} /></button>
           </form>
         </section>
 
         {/* Notes */}
         <section className="card card-pad lg:col-span-2" aria-labelledby="notes-h">
-          <h2 id="notes-h" className="mb-2 text-sm font-semibold">Notes</h2>
+          <h2 id="notes-h" className="mb-2 text-sm font-semibold"><T s={"Notes"} /></h2>
           <form action={addNoteAction} className="mb-3 flex flex-col gap-2 sm:flex-row">
             <input type="hidden" name="id" value={w.id} />
-            <label className="sr-only" htmlFor="note">Note</label>
+            <label className="sr-only" htmlFor="note"><T s={"Note"} /></label>
             <textarea id="note" name="body" required maxLength={2000} rows={2} placeholder="Add an observation (kept as your own annotation, not evidence)" className="input py-2" />
-            <button className="btn btn-primary sm:self-start">Add note</button>
+            <button className="btn btn-primary sm:self-start"><T s={"Add note"} /></button>
           </form>
-          {w.notes.length === 0 ? <p className="text-sm text-muted">No notes yet.</p> : (
+          {w.notes.length === 0 ? <p className="text-sm text-muted"><T s={"No notes yet."} /></p> : (
             <ul className="space-y-2">
               {w.notes.map((n) => (
                 <li key={n.id} className="rounded-lg border border-line px-3 py-2 text-sm">
@@ -372,7 +372,7 @@ export default async function WalletProfilePage({ params }: { params: Promise<{ 
           </div>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[760px] text-sm">
-              <thead><tr className="border-b border-line"><th className="th">When</th><th className="th">Source</th><th className="th">Reason</th><th className="th">Evidence</th><th className="th">Reference</th></tr></thead>
+              <thead><tr className="border-b border-line"><th className="th"><T s={"When"} /></th><th className="th"><T s={"Source"} /></th><th className="th"><T s={"Reason"} /></th><th className="th"><T s={"Evidence"} /></th><th className="th"><T s={"Reference"} /></th></tr></thead>
               <tbody className="divide-y divide-line">
                 {provenance.map((p) => (
                   <tr key={p.id} className="align-top">
@@ -405,10 +405,10 @@ export default async function WalletProfilePage({ params }: { params: Promise<{ 
         {candidate ? (
           <section className="card card-pad lg:col-span-3" aria-labelledby="cand-h">
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-              <h2 id="cand-h" className="text-sm font-semibold">Discovery candidate <span className="font-normal text-muted">· status history</span></h2>
+              <h2 id="cand-h" className="text-sm font-semibold">Discovery candidate <span className="font-normal text-muted"><T s={"· status history"} /></span></h2>
               <div className="flex flex-wrap items-center gap-2">
                 <Badge tone={candidate.summary.status.tone} title={candidate.summary.status.note ?? undefined}>{candidate.summary.status.text}</Badge>
-                {w.isSynthetic ? <Badge tone="bad" title="Demo data, not a real wallet">synthetic</Badge> : null}
+                {w.isSynthetic ? <Badge tone="bad" title="Demo data, not a real wallet"><T s={"synthetic"} /></Badge> : null}
               </div>
             </div>
             <p className="mb-1 text-xs text-muted">
@@ -419,7 +419,7 @@ export default async function WalletProfilePage({ params }: { params: Promise<{ 
             {candidate.summary.reason ? <p className="mb-2 text-xs text-fg/80">{candidate.summary.reasonCode ? <Badge>{candidate.summary.reasonCode}</Badge> : null} {candidate.summary.reason}</p> : null}
             <div className="overflow-x-auto">
               <table className="w-full min-w-[620px] text-sm">
-                <thead><tr className="border-b border-line"><th className="th">When</th><th className="th">Change</th><th className="th">Code</th><th className="th">Reason</th><th className="th">By</th></tr></thead>
+                <thead><tr className="border-b border-line"><th className="th"><T s={"When"} /></th><th className="th"><T s={"Change"} /></th><th className="th"><T s={"Code"} /></th><th className="th"><T s={"Reason"} /></th><th className="th">By</th></tr></thead>
                 <tbody className="divide-y divide-line">
                   {candidate.history.map((h) => (
                     <tr key={h.id} className="align-top">
@@ -438,11 +438,11 @@ export default async function WalletProfilePage({ params }: { params: Promise<{ 
 
         {/* History */}
         <section className="card card-pad lg:col-span-2" aria-labelledby="hist-h">
-          <h2 id="hist-h" className="mb-2 text-sm font-semibold">Score history</h2>
-          {w.scoreHistory.length === 0 ? <p className="text-sm text-muted">No score history.</p> : (
+          <h2 id="hist-h" className="mb-2 text-sm font-semibold"><T s={"Score history"} /></h2>
+          {w.scoreHistory.length === 0 ? <p className="text-sm text-muted"><T s={"No score history."} /></p> : (
             <div className="overflow-x-auto">
               <table className="w-full min-w-[460px] text-sm">
-                <thead><tr className="border-b border-line"><th className="th">Calculated</th><th className="th">Version</th><th className="th text-right">Score</th><th className="th text-right">Confidence</th><th className="th text-right">Risk</th></tr></thead>
+                <thead><tr className="border-b border-line"><th className="th"><T s={"Calculated"} /></th><th className="th"><T s={"Version"} /></th><th className="th text-right"><T s={"Score"} /></th><th className="th text-right"><T s={"Confidence"} /></th><th className="th text-right"><T s={"Risk"} /></th></tr></thead>
                 <tbody className="divide-y divide-line">
                   {w.scoreHistory.map((h) => (
                     <tr key={h.id}>
@@ -460,8 +460,8 @@ export default async function WalletProfilePage({ params }: { params: Promise<{ 
         </section>
 
         <section className="card card-pad" aria-labelledby="snap-h">
-          <h2 id="snap-h" className="mb-2 text-sm font-semibold">Metric snapshots</h2>
-          {w.metricsSnapshots.length === 0 ? <p className="text-sm text-muted">No snapshots yet (M2).</p> : (
+          <h2 id="snap-h" className="mb-2 text-sm font-semibold"><T s={"Metric snapshots"} /></h2>
+          {w.metricsSnapshots.length === 0 ? <p className="text-sm text-muted"><T s={"No snapshots yet (M2)."} /></p> : (
             <ul className="space-y-3 text-sm">
               {w.metricsSnapshots.map((m) => (
                 <li key={m.id} className="rounded-lg border border-line p-2.5">
@@ -478,9 +478,7 @@ export default async function WalletProfilePage({ params }: { params: Promise<{ 
       </div>
 
       <div className="mt-4">
-        <Notice tone="neutral" title="Keep in mind">
-          Scores and risk notes cover only what has been loaded. A wallet address does not necessarily represent a single person or entity.
-        </Notice>
+        <Notice tone="neutral" title={<T s={"Keep in mind"} />}><T s={"Scores and risk notes cover only what has been loaded. A wallet address does not necessarily represent a single person or entity."} /></Notice>
       </div>
     </>
   );

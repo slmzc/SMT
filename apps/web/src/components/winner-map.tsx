@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { T } from "@/components/t";
 
 export interface WinnerLink { wallet: string; walletLabel: string; walletId: string; mint: string; tokenLabel: string; roi: number | null }
 
@@ -60,11 +61,11 @@ export function WinnerMap({ links, devs = [] }: { links: WinnerLink[]; devs?: st
         <label className="flex items-center gap-2 text-xs">Gain at least <input type="range" min={0} max={roiCap} step={10} value={minRoi} onChange={(e) => setMinRoi(Number(e.target.value))} /> <span className="w-12 tabular-nums">{minRoi}%</span></label>
         <span className="text-xs text-muted">{wallets.length} wallets · {tokens.length} tokens</span>
       </div>
-      {shown.length === 0 ? <p className="text-sm text-muted">Nothing matches these filters.</p> : (
+      {shown.length === 0 ? <p className="text-sm text-muted"><T s={"Nothing matches these filters."} /></p> : (
         <div className="overflow-x-auto rounded-lg border border-line bg-bg">
           <svg viewBox={`0 0 900 ${H}`} className="block w-full min-w-[640px]" role="group" aria-label="Which wallets won on which tokens">
-            <text x={125} y={16} textAnchor="middle" fontSize="13" fontWeight="700" style={{ fill: "rgb(var(--good))" }}>Wallets</text>
-            <text x={775} y={16} textAnchor="middle" fontSize="13" fontWeight="700" style={{ fill: "rgb(var(--info))" }}>Tokens they won on</text>
+            <text x={125} y={16} textAnchor="middle" fontSize="13" fontWeight="700" style={{ fill: "rgb(var(--good))" }}><T s={"Wallets"} /></text>
+            <text x={775} y={16} textAnchor="middle" fontSize="13" fontWeight="700" style={{ fill: "rgb(var(--info))" }}><T s={"Tokens they won on"} /></text>
             {shown.map((l) => {
               const on = !focus || l.wallet === focus || l.mint === focus;
               const a = y(wallets, l.wallet), b = y(tokens, l.mint);
@@ -82,7 +83,7 @@ export function WinnerMap({ links, devs = [] }: { links: WinnerLink[]; devs?: st
       {selected ? (
         <ul className="text-sm">{links.filter((l) => l.wallet === selected || l.mint === selected).sort((a, b) => (b.roi ?? -Infinity) - (a.roi ?? -Infinity)).slice(0, 20).map((l) => <li key={`${l.wallet}${l.mint}`}>{l.walletLabel} on {l.tokenLabel}: <b className="text-good">{l.roi !== null ? `+${Math.round(l.roi)}%` : "won"}</b></li>)}</ul>
       ) : null}
-      {first ? <Link className="btn" href={`/wallets/${first.walletId}`}>Open {first.walletLabel}</Link> : <p className="text-xs text-muted">The number is how many wins are recorded; a thicker line is a bigger gain. The 20 busiest wallets and tokens are drawn.</p>}
+      {first ? <Link className="btn" href={`/wallets/${first.walletId}`}>Open {first.walletLabel}</Link> : <p className="text-xs text-muted"><T s={"The number is how many wins are recorded; a thicker line is a bigger gain. The 20 busiest wallets and tokens are drawn."} /></p>}
     </div>
   );
 }

@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import { quickAddAction } from "@/app/search/actions";
+import { T } from "@/components/t";
 
 export type QuickAddMode = "token" | "token-analyze" | "wallet" | "wallet-follow";
 
@@ -14,7 +15,7 @@ export function QuickAdd({ chain, address, mode, label, primary = false, expecte
       <input type="hidden" name="address" value={address} />
       <input type="hidden" name="mode" value={mode} />
       {expected ? <input type="hidden" name="expected" value={expected} /> : null}
-      <button type="submit" className={primary ? "btn btn-primary" : "btn"} disabled={pending}>{pending ? "Adding…" : label}</button>
+      <button type="submit" className={primary ? "btn btn-primary" : "btn"} disabled={pending}>{pending ? <T s={"Adding…"} /> : label}</button>
       {state?.message ? <span role="alert" className="text-xs text-bad">{state.message}</span> : null}
     </form>
   );

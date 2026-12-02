@@ -7,6 +7,7 @@ import { ImportWallets } from "@/components/import-wallets";
 import { bulkWalletStatusAction, findWalletNamesAction } from "./actions";
 import { WalletTable } from "@/components/wallet-table";
 import { PageHeader } from "@/components/ui";
+import { T, TOption } from "@/components/t";
 
 export const metadata: Metadata = { title: "Wallet Database" };
 export const dynamic = "force-dynamic";
@@ -24,51 +25,51 @@ export default async function WalletsPage({ searchParams }: { searchParams: Prom
   return (
     <>
       <PageHeader
-        title="Wallet Database"
-        subtitle="One canonical record per chain + address. Every wallet keeps its discovery provenance, tags, notes and score history. Archived or excluded wallets never reactivate automatically."
+        title={<T s={"Wallet Database"} />}
+        subtitle={<T s={"One canonical record per chain + address. Every wallet keeps its discovery provenance, tags, notes and score history. Archived or excluded wallets never reactivate automatically."} />}
       />
       <div className="space-y-4">
         <AddWalletForm />
         <ImportWallets />
 
         <div className="flex flex-wrap gap-2">
-          <a className="btn" href="/api/wallets/export" download>Export CSV</a>
-          <form action={findWalletNamesAction}><button className="btn" type="submit">Find .sns names for saved wallets</button></form>
+          <a className="btn" href="/api/wallets/export" download><T s={"Export CSV"} /></a>
+          <form action={findWalletNamesAction}><button className="btn" type="submit"><T s={"Find .sns names for saved wallets"} /></button></form>
         </div>
 
         <form method="get" className="card card-pad grid gap-3 sm:grid-cols-2 lg:grid-cols-[1.4fr_repeat(4,1fr)_1.5fr_auto] lg:items-end" role="search" aria-label="Filter wallets">
           <div>
-            <label className="label" htmlFor="f-q">Search</label>
+            <label className="label" htmlFor="f-q"><T s={"Search"} /></label>
             <input id="f-q" name="q" defaultValue={q.q} placeholder="Address, label or tag" className="input" />
           </div>
           <div>
-            <label className="label" htmlFor="f-chain">Chain</label>
+            <label className="label" htmlFor="f-chain"><T s={"Chain"} /></label>
             <select id="f-chain" name="chain" defaultValue={q.chain ?? ""} className="input">
-              <option value="">All</option>
+              <TOption value="" s={"All"} />
               {CHAINS.map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
           </div>
           <div>
-            <label className="label" htmlFor="f-status">Status</label>
+            <label className="label" htmlFor="f-status"><T s={"Status"} /></label>
             <select id="f-status" name="status" defaultValue={q.status ?? "active"} className="input">
               {WALLET_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
-              <option value="all">all</option>
+              <TOption value="all" s={"all"} />
             </select>
           </div>
           <div>
-            <label className="label" htmlFor="f-cand">Candidate</label>
+            <label className="label" htmlFor="f-cand"><T s={"Candidate"} /></label>
             <select id="f-cand" name="candidateStatus" defaultValue={q.candidateStatus ?? ""} className="input">
-              <option value="">Default (rejected hidden)</option>
+              <TOption value="" s={"Default (rejected hidden)"} />
               {CANDIDATE_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
-              <option value="none">no candidate</option>
+              <TOption value="none" s={"no candidate"} />
             </select>
           </div>
           <div>
-            <label className="label" htmlFor="f-tag">Tag</label>
+            <label className="label" htmlFor="f-tag"><T s={"Tag"} /></label>
             <input id="f-tag" name="tag" defaultValue={q.tag} placeholder="exact tag" className="input" />
           </div>
           <div>
-            <label className="label" htmlFor="f-sort">Sort</label>
+            <label className="label" htmlFor="f-sort"><T s={"Sort"} /></label>
             <div className="flex gap-1.5">
               <select id="f-sort" name="sort" defaultValue={q.sort ?? "last_seen"} className="input">
                 {WALLET_SORT_KEYS.map((s) => <option key={s} value={s}>{SORT_LABEL[s]}</option>)}
@@ -80,8 +81,8 @@ export default async function WalletsPage({ searchParams }: { searchParams: Prom
             </div>
           </div>
           <div className="flex items-center gap-2 sm:col-span-2 lg:col-span-1">
-            <button className="btn btn-primary" type="submit">Apply</button>
-            <Link href="/wallets" className="btn">Reset</Link>
+            <button className="btn btn-primary" type="submit"><T s={"Apply"} /></button>
+            <Link href="/wallets" className="btn"><T s={"Reset"} /></Link>
           </div>
           <div className="flex flex-wrap gap-4 text-sm sm:col-span-2 lg:col-span-7">
             <label className="flex items-center gap-2"><input type="checkbox" name="watchlisted" value="1" defaultChecked={q.watchlisted} /> Watchlisted only</label>
@@ -92,7 +93,7 @@ export default async function WalletsPage({ searchParams }: { searchParams: Prom
 
         {hidesRejected ? (
           <p className="text-xs text-muted">
-            Wallets whose discovery candidate was rejected are hidden here. <Link className="text-accent hover:underline" href="/wallets?candidateStatus=rejected">Show rejected candidates</Link>
+            Wallets whose discovery candidate was rejected are hidden here. <Link className="text-accent hover:underline" href="/wallets?candidateStatus=rejected"><T s={"Show rejected candidates"} /></Link>
           </p>
         ) : null}
 
@@ -100,12 +101,12 @@ export default async function WalletsPage({ searchParams }: { searchParams: Prom
           <WalletTable data={data} q={q} />
           <div className="flex flex-wrap items-center gap-2">
             <select name="status" className="input w-40" defaultValue="archived" aria-label="Bulk status">
-              <option value="archived">archive selected</option>
-              <option value="excluded">exclude selected</option>
-              <option value="active">reactivate selected</option>
+              <TOption value="archived" s={"archive selected"} />
+              <TOption value="excluded" s={"exclude selected"} />
+              <TOption value="active" s={"reactivate selected"} />
             </select>
             <input name="reason" className="input w-64" placeholder="Optional reason" maxLength={300} />
-            <button type="submit" className="btn">Apply bulk status</button>
+            <button type="submit" className="btn"><T s={"Apply bulk status"} /></button>
           </div>
         </form>
       </div>

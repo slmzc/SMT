@@ -4,6 +4,7 @@ import { availableActions } from "@/lib/candidate-actions";
 import type { CandidateEmptyView, CandidateRow } from "@/lib/candidate-view";
 import { Badge, EmptyState, EvidenceBadge } from "./ui";
 import { CandidateRowActions } from "./candidate-row-actions";
+import { T } from "@/components/t";
 
 /** Candidate list with row actions (M4.9c). The table scrolls inside its own container. */
 export function CandidateTable({ rows, empty }: { rows: CandidateRow[]; empty: CandidateEmptyView }) {
@@ -14,14 +15,14 @@ export function CandidateTable({ rows, empty }: { rows: CandidateRow[]; empty: C
         <table className="w-full min-w-[1240px] text-sm">
           <thead className="border-b border-line bg-raised/50">
             <tr>
-              <th scope="col" className="th">Wallet</th>
-              <th scope="col" className="th">Status</th>
-              <th scope="col" className="th">Priority</th>
-              <th scope="col" className="th">Reason</th>
-              <th scope="col" className="th">Preliminary metrics</th>
-              <th scope="col" className="th">Sources</th>
-              <th scope="col" className="th">Updated</th>
-              <th scope="col" className="th">Actions</th>
+              <th scope="col" className="th"><T s={"Wallet"} /></th>
+              <th scope="col" className="th"><T s={"Status"} /></th>
+              <th scope="col" className="th"><T s={"Priority"} /></th>
+              <th scope="col" className="th"><T s={"Reason"} /></th>
+              <th scope="col" className="th"><T s={"Preliminary metrics"} /></th>
+              <th scope="col" className="th"><T s={"Sources"} /></th>
+              <th scope="col" className="th"><T s={"Updated"} /></th>
+              <th scope="col" className="th"><T s={"Actions"} /></th>
             </tr>
           </thead>
           <tbody className="divide-y divide-line">
@@ -31,7 +32,7 @@ export function CandidateTable({ rows, empty }: { rows: CandidateRow[]; empty: C
                   <Link href={`/wallets/${r.walletId}`} className="font-mono text-accent hover:underline" title={r.address ?? undefined}>
                     {r.addressShort}
                   </Link>
-                  {r.synthetic ? <div className="mt-0.5"><Badge tone="bad" title="Demo data, not a real wallet">synthetic</Badge></div> : null}
+                  {r.synthetic ? <div className="mt-0.5"><Badge tone="bad" title="Demo data, not a real wallet"><T s={"synthetic"} /></Badge></div> : null}
                 </td>
                 <td className="td">
                   <Badge tone={r.statusView.tone} title={r.statusView.note ?? undefined}>{r.statusView.text}</Badge>
@@ -43,7 +44,7 @@ export function CandidateTable({ rows, empty }: { rows: CandidateRow[]; empty: C
                 <td className="td max-w-md text-xs">
                   {r.reasonCode ? <div className="mb-0.5"><Badge tone={r.status === "rejected" ? "warn" : "neutral"}>{r.reasonCode}</Badge></div> : null}
                   <div className="text-fg/90">{r.reason}</div>
-                  <div className="mt-0.5 text-muted">{r.reasonIsDecision ? "Screen / decision reason" : "Discovery reason"}</div>
+                  <div className="mt-0.5 text-muted">{r.reasonIsDecision ? <T s={"Screen / decision reason"} /> : <T s={"Discovery reason"} />}</div>
                   {r.reasonNote ? <div className="mt-1 rounded border border-line px-2 py-1 text-muted">{r.reasonNote}</div> : null}
                 </td>
                 <td className="td text-xs">

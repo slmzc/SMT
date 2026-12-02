@@ -15,6 +15,7 @@ import {
 import { formatDateTime } from "@/lib/format";
 import { RadarNav } from "@/components/radar-nav";
 import { Badge, EmptyState, Notice, PageHeader } from "@/components/ui";
+import { T, TOption } from "@/components/t";
 
 export const metadata: Metadata = { title: "Discovery history" };
 export const dynamic = "force-dynamic";
@@ -43,22 +44,22 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
     <>
       <RadarNav active="history" />
       <PageHeader
-        title="Discovery history"
-        subtitle="Every discovery run with per-source results, the addresses rejected before a wallet record existed, and recent configuration changes."
-        actions={<><Link href="/radar" className="btn">← Radar</Link>{demo ? <Badge tone="bad" title="Demo data, not chain data">Synthetic demo</Badge> : null}</>}
+        title={<T s={"Discovery history"} />}
+        subtitle={<T s={"Every discovery run with per-source results, the addresses rejected before a wallet record existed, and recent configuration changes."} />}
+        actions={<><Link href="/radar" className="btn"><T s={"← Radar"} /></Link>{demo ? <Badge tone="bad" title="Demo data, not chain data"><T s={"Synthetic demo"} /></Badge> : null}</>}
       />
       {"error" in load ? (
-        <Notice tone="bad" title="Could not load history">{load.error}</Notice>
+        <Notice tone="bad" title={<T s={"Could not load history"} />}>{load.error}</Notice>
       ) : (
         <div className="space-y-4">
           <section className="card card-pad" aria-labelledby="runs-h">
             <h2 id="runs-h" className="mb-2 text-sm font-semibold">Runs <span className="font-normal text-muted">· latest {HISTORY_RUNS_LIMIT}</span></h2>
             {load.runs.length === 0 ? (
-              <EmptyState title="No runs yet">A run is recorded each time discovery is started manually or by the scheduled tick.</EmptyState>
+              <EmptyState title={<T s={"No runs yet"} />}><T s={"A run is recorded each time discovery is started manually or by the scheduled tick."} /></EmptyState>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[52rem] text-left text-xs">
-                  <thead className="text-muted"><tr><th className="py-1.5 pr-2">Started</th><th className="py-1.5 pr-2">Finished</th><th className="py-1.5 pr-2">Trigger</th><th className="py-1.5 pr-2">Status</th><th className="py-1.5 pr-2">API calls</th><th className="py-1.5 pr-2">New · dup · rejected</th><th className="py-1.5">Per source and problems</th></tr></thead>
+                  <thead className="text-muted"><tr><th className="py-1.5 pr-2"><T s={"Started"} /></th><th className="py-1.5 pr-2"><T s={"Finished"} /></th><th className="py-1.5 pr-2"><T s={"Trigger"} /></th><th className="py-1.5 pr-2"><T s={"Status"} /></th><th className="py-1.5 pr-2"><T s={"API calls"} /></th><th className="py-1.5 pr-2"><T s={"New · dup · rejected"} /></th><th className="py-1.5"><T s={"Per source and problems"} /></th></tr></thead>
                   <tbody>
                     {load.runs.map((r) => (
                       <tr key={r.id} className="border-t border-line align-top">
@@ -69,7 +70,7 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
                         <td className="py-1.5 pr-2 tabular-nums">{r.apiCalls}</td>
                         <td className="py-1.5 pr-2 whitespace-nowrap tabular-nums">{r.totals.created} · {r.totals.duplicate} · {r.totals.rejected}</td>
                         <td className="py-1.5">
-                          {r.sources.length === 0 ? <span className="text-muted">No source results stored.</span> : (
+                          {r.sources.length === 0 ? <span className="text-muted"><T s={"No source results stored."} /></span> : (
                             <ul className="space-y-1">
                               {r.sources.map((s) => (
                                 <li key={s.source} title={s.note ?? undefined}>
@@ -95,22 +96,22 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
               <h2 id="rej-h" className="text-sm font-semibold">Rejections <span className="font-normal text-muted">· before a wallet record exists · latest {HISTORY_REJECTIONS_LIMIT}</span></h2>
               <form method="get" className="flex items-end gap-2" role="search" aria-label="Filter rejections">
                 <div>
-                  <label className="label" htmlFor="h-reason">Reason code</label>
+                  <label className="label" htmlFor="h-reason"><T s={"Reason code"} /></label>
                   <select id="h-reason" name="reason" defaultValue={filter.reasonCode ?? ""} className="input">
-                    <option value="">All</option>
+                    <TOption value="" s={"All"} />
                     {PRE_WALLET_REJECTION_CODES.map((c) => <option key={c} value={c}>{c}</option>)}
                   </select>
                 </div>
-                <button className="btn btn-primary" type="submit">Apply</button>
-                <Link href="/radar/history" className="btn">Reset</Link>
+                <button className="btn btn-primary" type="submit"><T s={"Apply"} /></button>
+                <Link href="/radar/history" className="btn"><T s={"Reset"} /></Link>
               </form>
             </div>
             {load.rejections.length === 0 ? (
-              <EmptyState title={filter.reasonCode ? "No rejections with this code" : "No rejections yet"}>Invalid addresses, known entities and entries without evidence are logged here with a reason code.</EmptyState>
+              <EmptyState title={filter.reasonCode ? "No rejections with this code" : "No rejections yet"}><T s={"Invalid addresses, known entities and entries without evidence are logged here with a reason code."} /></EmptyState>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[34rem] text-left text-xs">
-                  <thead className="text-muted"><tr><th className="py-1.5 pr-2">When</th><th className="py-1.5 pr-2">Entry</th><th className="py-1.5 pr-2">Source</th><th className="py-1.5 pr-2">Code</th><th className="py-1.5">Reason</th></tr></thead>
+                  <thead className="text-muted"><tr><th className="py-1.5 pr-2"><T s={"When"} /></th><th className="py-1.5 pr-2"><T s={"Entry"} /></th><th className="py-1.5 pr-2"><T s={"Source"} /></th><th className="py-1.5 pr-2"><T s={"Code"} /></th><th className="py-1.5"><T s={"Reason"} /></th></tr></thead>
                   <tbody>
                     {load.rejections.map((r) => (
                       <tr key={r.id} className="border-t border-line align-top">
@@ -130,11 +131,11 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
           <section className="card card-pad" aria-labelledby="aud-h">
             <h2 id="aud-h" className="mb-2 text-sm font-semibold">Configuration changes <span className="font-normal text-muted">· latest {HISTORY_AUDIT_LIMIT}</span></h2>
             {load.audit.length === 0 ? (
-              <EmptyState title="No changes recorded">Enabling automation, pausing, and source configuration changes are recorded here.</EmptyState>
+              <EmptyState title={<T s={"No changes recorded"} />}><T s={"Enabling automation, pausing, and source configuration changes are recorded here."} /></EmptyState>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[32rem] text-left text-xs">
-                  <thead className="text-muted"><tr><th className="py-1.5 pr-2">When</th><th className="py-1.5 pr-2">By</th><th className="py-1.5 pr-2">Action</th><th className="py-1.5">Detail</th></tr></thead>
+                  <thead className="text-muted"><tr><th className="py-1.5 pr-2"><T s={"When"} /></th><th className="py-1.5 pr-2">By</th><th className="py-1.5 pr-2"><T s={"Action"} /></th><th className="py-1.5"><T s={"Detail"} /></th></tr></thead>
                   <tbody>
                     {load.audit.map((a, i) => (
                       <tr key={`${a.at}-${i}`} className="border-t border-line align-top">

@@ -1,5 +1,6 @@
 import type { HealthStatus, ProviderHealthReport } from "@smia/shared";
 import { Badge } from "./ui";
+import { T } from "@/components/t";
 
 const TONE: Record<HealthStatus, "good" | "warn" | "bad" | "neutral" | "info"> = { ok: "good", degraded: "warn", down: "bad", idle: "info", disabled: "neutral", unavailable: "warn" };
 const TEXT: Record<HealthStatus, string> = { ok: "OK", degraded: "Degraded", down: "Down", idle: "Not yet called", disabled: "Disabled", unavailable: "Unavailable" };
@@ -11,13 +12,13 @@ export function ProviderHealthPanel({ report }: { report: ProviderHealthReport }
   return (
     <section className="card card-pad" aria-labelledby="prov-h">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h2 id="prov-h" className="text-sm font-semibold">Provider health <span className="font-normal text-muted">· status since server start, budget, limits</span></h2>
-        <Badge tone={report.overall === "ok" ? "good" : "warn"}>{report.overall === "ok" ? "No problems seen" : "Attention needed"}</Badge>
+        <h2 id="prov-h" className="text-sm font-semibold">Provider health <span className="font-normal text-muted"><T s={"· status since server start, budget, limits"} /></span></h2>
+        <Badge tone={report.overall === "ok" ? "good" : "warn"}>{report.overall === "ok" ? <T s={"No problems seen"} /> : <T s={"Attention needed"} />}</Badge>
       </div>
       <div className="overflow-x-auto">
         <table className="w-full text-left text-xs">
           <thead className="text-muted">
-            <tr><th className="py-1 pr-3">Capability</th><th className="pr-3">Setting</th><th className="pr-3">Adapter</th><th className="pr-3">Status</th><th className="pr-3">Calls / errors</th><th className="pr-3">Cache hits</th><th>Last error</th></tr>
+            <tr><th className="py-1 pr-3"><T s={"Capability"} /></th><th className="pr-3"><T s={"Setting"} /></th><th className="pr-3"><T s={"Adapter"} /></th><th className="pr-3"><T s={"Status"} /></th><th className="pr-3"><T s={"Calls / errors"} /></th><th className="pr-3"><T s={"Cache hits"} /></th><th><T s={"Last error"} /></th></tr>
           </thead>
           <tbody>
             {report.capabilities.map((c) => {
@@ -41,10 +42,10 @@ export function ProviderHealthPanel({ report }: { report: ProviderHealthReport }
         </table>
       </div>
       <dl className="mt-3 grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
-        <div><dt className="text-muted">Daily API budget (resets 05:30 am)</dt><dd className="font-medium tabular-nums">{b.usedToday === null ? "unavailable" : `${b.usedToday} / ${b.dailyCap}`}{pct !== null ? ` (${pct}%)` : ""}</dd></div>
-        <div><dt className="text-muted">Automation share</dt><dd className="font-medium tabular-nums">{b.automationShare}% of cap</dd></div>
-        <div><dt className="text-muted">Request limit / timeout</dt><dd className="font-medium tabular-nums">{report.limits.maxRequestsPerMinute}/min · {report.limits.timeoutMs} ms</dd></div>
-        <div><dt className="text-muted">Cache</dt><dd className="font-medium tabular-nums">{report.limits.cacheEntries} / {report.limits.cacheMaxEntries} entries · TTL {report.limits.cacheTtlSeconds}s</dd></div>
+        <div><dt className="text-muted"><T s={"Daily API budget (resets 05:30 am)"} /></dt><dd className="font-medium tabular-nums">{b.usedToday === null ? "unavailable" : `${b.usedToday} / ${b.dailyCap}`}{pct !== null ? ` (${pct}%)` : ""}</dd></div>
+        <div><dt className="text-muted"><T s={"Automation share"} /></dt><dd className="font-medium tabular-nums">{b.automationShare}% of cap</dd></div>
+        <div><dt className="text-muted"><T s={"Request limit / timeout"} /></dt><dd className="font-medium tabular-nums">{report.limits.maxRequestsPerMinute}/min · {report.limits.timeoutMs} ms</dd></div>
+        <div><dt className="text-muted"><T s={"Cache"} /></dt><dd className="font-medium tabular-nums">{report.limits.cacheEntries} / {report.limits.cacheMaxEntries} entries · TTL {report.limits.cacheTtlSeconds}s</dd></div>
       </dl>
       <p className="mt-2 text-xs text-muted">Counts are per server process and reset on restart; the daily budget is stored in the database. “Not yet called” means health is unknown, not healthy. Limits are set with <code>SMR_*</code> environment variables (never in the browser).</p>
     </section>

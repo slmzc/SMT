@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { formatLKDateTime, type LinkStyle, type Network, type NetworkLink, type TokenVerdict } from "@smia/shared";
 import { usePanZoom, ZoomButtons } from "./viz/pan-zoom";
+import { T } from "@/components/t";
 
 export interface NetworkInfo {
   label: string;
@@ -75,8 +76,8 @@ export function NetworkGraph({ network, info, showLegend = true }: { network: Ne
       <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
         {showLegend ? LEGEND.map(([c, t]) => <span key={t} className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full" style={{ background: `rgb(var(${c}))` }} />{t}</span>)
           : <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full" style={{ background: "rgb(var(--good))" }} />has a winning trade</span>}
-        {network.nodes.some((n) => n.dev) ? <span className="font-semibold text-warn">★ DEV (token creator)</span> : null}
-        <span>◇ shared address</span><span>□ exchange / service</span><span>bigger dot = more SOL moved</span>
+        {network.nodes.some((n) => n.dev) ? <span className="font-semibold text-warn"><T s={"★ DEV (token creator)"} /></span> : null}
+        <span><T s={"◇ shared address"} /></span><span><T s={"□ exchange / service"} /></span><span><T s={"bigger dot = more SOL moved"} /></span>
       </div>
 
       <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -85,7 +86,7 @@ export function NetworkGraph({ network, info, showLegend = true }: { network: Ne
           <button key={s} type="button" aria-pressed={!off.has(s)} className={`btn ${off.has(s) ? "opacity-50 line-through" : ""}`}
             onClick={() => setOff((o) => { const n = new Set(o); if (n.has(s)) n.delete(s); else n.add(s); return n; })}>{STYLE_TEXT[s]}</button>
         ))}
-        <button type="button" aria-pressed={labels} className="btn" onClick={() => setLabels(!labels)}>{labels ? "Hide amounts" : "Show amounts"}</button>
+        <button type="button" aria-pressed={labels} className="btn" onClick={() => setLabels(!labels)}>{labels ? <T s={"Hide amounts"} /> : <T s={"Show amounts"} />}</button>
         {maxSol > 0 ? (
           <label className="flex items-center gap-2 text-xs">
             Min SOL <input type="range" min={0} max={maxSol} step={maxSol / 100} value={minSol} onChange={(e) => setMinSol(Number(e.target.value))} />
@@ -96,7 +97,7 @@ export function NetworkGraph({ network, info, showLegend = true }: { network: Ne
 
       {times.length > 1 ? (
         <div className="flex flex-wrap items-center gap-2 text-xs">
-          <button type="button" className="btn" onClick={() => { if (playing) { setPlaying(false); return; } if (step === null || step >= times.length - 1) setStep(0); setPlaying(true); }}>{playing ? "⏸ Pause" : "▶ Replay money flow"}</button>
+          <button type="button" className="btn" onClick={() => { if (playing) { setPlaying(false); return; } if (step === null || step >= times.length - 1) setStep(0); setPlaying(true); }}>{playing ? <T s={"⏸ Pause"} /> : <T s={"▶ Replay money flow"} />}</button>
           <input type="range" className="min-w-[10rem] flex-1" aria-label="Show transfers up to this time" min={0} max={times.length - 1} value={step ?? times.length - 1}
             aria-valuetext={formatLKDateTime(until ?? times.at(-1))} onChange={(e) => { setPlaying(false); const v = Number(e.target.value); setStep(v >= times.length - 1 ? null : v); }} />
           <span className="tabular-nums text-muted">{until ? `up to ${formatLKDateTime(until)}` : "all transfers"}</span>
@@ -105,7 +106,7 @@ export function NetworkGraph({ network, info, showLegend = true }: { network: Ne
 
       <div ref={pz.box} className="space-y-2 bg-panel">
         <ZoomButtons zoom={pz.zoom} reset={() => { pz.reset(); setMoved({}); }} fullscreen={pz.fullscreen}>
-          <span className="text-xs text-muted">Drag dots or the background. Ctrl/⌘ + wheel zooms.</span>
+          <span className="text-xs text-muted"><T s={"Drag dots or the background. Ctrl/⌘ + wheel zooms."} /></span>
         </ZoomButtons>
         <div className="overflow-x-auto rounded-lg border border-line bg-bg">
           <svg ref={pz.svg} viewBox={`0 0 ${network.width} ${network.height}`} className="block max-h-[80vh] w-full min-w-[680px]" role="group" aria-label="Map of connections between wallets">
@@ -130,7 +131,7 @@ export function NetworkGraph({ network, info, showLegend = true }: { network: Ne
                   </g>
                 );
               })}
-              {unlinked.length && network.unlinked ? <text x={20} y={Math.min(...unlinked.map((n) => n.y)) - 28} fontSize="12" fontWeight="600" style={{ fill: "rgb(var(--muted))" }}>No link found</text> : null}
+              {unlinked.length && network.unlinked ? <text x={20} y={Math.min(...unlinked.map((n) => n.y)) - 28} fontSize="12" fontWeight="600" style={{ fill: "rgb(var(--muted))" }}><T s={"No link found"} /></text> : null}
               {visible.map((l) => {
                 const a = pos.get(l.from), b = pos.get(l.to);
                 if (!a || !b) return null;
@@ -194,7 +195,7 @@ export function NetworkGraph({ network, info, showLegend = true }: { network: Ne
           <div className="space-y-1">
             <div><b>{chosen.label}</b> <span className="break-all font-mono text-xs text-muted">{selected}</span></div>
             <ul className="list-disc pl-5">{chosen.detail.map((t, i) => <li key={i}>{t}</li>)}</ul>
-            {chosen.walletId ? <Link className="btn" href={`/wallets/${chosen.walletId}`}>Open this wallet</Link> : null}
+            {chosen.walletId ? <Link className="btn" href={`/wallets/${chosen.walletId}`}><T s={"Open this wallet"} /></Link> : null}
           </div>
         ) : link ? (
           <div className="space-y-1">
@@ -203,7 +204,7 @@ export function NetworkGraph({ network, info, showLegend = true }: { network: Ne
             {link.firstAt ? <div className="text-muted">First: {formatLKDateTime(link.firstAt)} · Latest: {formatLKDateTime(link.lastAt)}</div> : null}
             {link.note ? <div>{link.note}</div> : null}
           </div>
-        ) : <p className="text-muted">Tap a dot or a line for details, with dates in Sri Lanka time. A connection never proves that one person owns both wallets.</p>}
+        ) : <p className="text-muted"><T s={"Tap a dot or a line for details, with dates in Sri Lanka time. A connection never proves that one person owns both wallets."} /></p>}
       </div>
     </div>
   );

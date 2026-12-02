@@ -15,6 +15,7 @@ import { loadWinnerIntel } from "@/lib/winner-intel";
 import { NetworkGraph } from "@/components/network-graph";
 import { QuickAdd } from "@/components/quick-add";
 import { formatDateTime } from "@/lib/format";
+import { T } from "@/components/t";
 
 export const metadata: Metadata = { title: "Winning wallets" };
 export const dynamic = "force-dynamic";
@@ -57,20 +58,20 @@ export default async function WinnersPage({ searchParams }: { searchParams: Prom
 
   return (
     <>
-      <PageHeader title="Winning wallets" subtitle="Wallets found by analyzing tokens, and the tokens each one made a large realized gain on." actions={<LiveRefresh seconds={60} />} />
+      <PageHeader title={<T s={"Winning wallets"} />} subtitle={<T s={"Wallets found by analyzing tokens, and the tokens each one made a large realized gain on."} />} actions={<LiveRefresh seconds={60} />} />
       <div className="mb-4">
-        <Notice tone="neutral" title="What “winner” means here">
+        <Notice tone="neutral" title={<T s={"What “winner” means here"} />}>
           A sale at least {WINNER_RULE.minRoiPct}% above cost with a gain of at least {WINNER_RULE.minSol} SOL (or ${WINNER_RULE.minUsd}), calculated from partial history without fees. One win can be luck, even a very early buy; look for wins on several tokens, counted together with the main wallet behind them. The badge beside each wallet grades its whole loaded record. Lists run from the largest to the smallest. It is not advice and says nothing about the future.
         </Notice>
       </div>
       {ranked.length === 0 ? (
-        <EmptyState title="No winning wallets yet">Add a token on the <Link className="underline" href="/tokens">Token Intelligence</Link> page; its early buyers are analyzed automatically.</EmptyState>
+        <EmptyState title={<T s={"No winning wallets yet"} />}>Add a token on the <Link className="underline" href="/tokens"><T s={"Token Intelligence"} /></Link> page; its early buyers are analyzed automatically.</EmptyState>
       ) : (
         <div className="space-y-4">
           {next.length ? (
             <section className="card card-pad">
-              <h2 className="text-sm font-semibold">Where to look next</h2>
-              <p className="mb-2 text-xs text-muted">Tokens that two or more winning wallets also bought and that are not analyzed yet. Analyzing them is the quickest way to find more of the same network.</p>
+              <h2 className="text-sm font-semibold"><T s={"Where to look next"} /></h2>
+              <p className="mb-2 text-xs text-muted"><T s={"Tokens that two or more winning wallets also bought and that are not analyzed yet. Analyzing them is the quickest way to find more of the same network."} /></p>
               <ul className="divide-y divide-line">
                 {next.map((n) => (
                   <li key={n.mint} className="flex flex-wrap items-center justify-between gap-2 py-2">
@@ -87,21 +88,18 @@ export default async function WinnersPage({ searchParams }: { searchParams: Prom
           ) : null}
 
           <section className="card card-pad space-y-2">
-            <h2 className="text-sm font-semibold">Main wallets behind the buyers</h2>
-            <p className="text-xs text-muted">
-              Large traders often send money to other wallets and buy from those. A main wallet and the wallets it paid are judged together, and a token two of them won counts once.
-              One win proves little. Watching a main wallet follows every new wallet it pays. Inference from transfers, not proof of one owner.
-            </p>
+            <h2 className="text-sm font-semibold"><T s={"Main wallets behind the buyers"} /></h2>
+            <p className="text-xs text-muted"><T s={"Large traders often send money to other wallets and buy from those. A main wallet and the wallets it paid are judged together, and a token two of them won counts once. One win proves little. Watching a main wallet follows every new wallet it pays. Inference from transfers, not proof of one owner."} /></p>
             <OperatorList operators={ops.operators} watched={ops.watched} byGain />
           </section>
 
           <section className="card card-pad">
-            <h2 className="text-sm font-semibold">Wallets that act as one team</h2>
+            <h2 className="text-sm font-semibold"><T s={"Wallets that act as one team"} /></h2>
             <p className="mb-3 text-xs text-muted">
               Checked {checked} early buyers and winners. A pair is joined when money moved between them or they share a funder or collector, or when they bought two or more tokens within {TEAM_RULE.coBuySeconds} seconds of each other.
               Exchanges and addresses that touch more than {TEAM_RULE.hubWallets} wallets{hubCount ? ` (${hubCount} found)` : ""} link nobody. This is an inference, not proof of one owner.
             </p>
-            {teams.length === 0 ? <p className="text-sm text-muted">No team found in the loaded data.</p> : (
+            {teams.length === 0 ? <p className="text-sm text-muted"><T s={"No team found in the loaded data."} /></p> : (
               <div className="space-y-4">
                 {teams.map((team, i) => (
                   <div key={team.members[0]} className="rounded-lg border border-line p-3">
@@ -112,7 +110,7 @@ export default async function WinnersPage({ searchParams }: { searchParams: Prom
                     </div>
                     <NetworkGraph network={team.view.network} info={team.view.info} showLegend={false} />
                     <details className="mt-2 text-sm">
-                      <summary className="cursor-pointer font-medium">Why are they one team?</summary>
+                      <summary className="cursor-pointer font-medium"><T s={"Why are they one team?"} /></summary>
                       <ul className="mt-2 space-y-2">
                         {team.pairs.slice(0, 12).map((p) => (
                           <li key={`${p.a}${p.b}`}>
@@ -131,11 +129,8 @@ export default async function WinnersPage({ searchParams }: { searchParams: Prom
 
           {stopped.length ? (
             <section className="card card-pad space-y-2" aria-labelledby="quiet-h">
-              <h2 id="quiet-h" className="text-sm font-semibold">Winners with no recent trade: they may have moved</h2>
-              <p className="text-xs text-muted">
-                No stored trade for much longer than usual (“not checked lately” means the history has not been read again since). Traders often leave a wallet and carry on from a new one, so an old record does not mean the wallet is still the one to watch.
-                The button reads its latest history, follows its money up to 3 steps and follows the likely new wallets. It uses provider calls from today&apos;s budget.
-              </p>
+              <h2 id="quiet-h" className="text-sm font-semibold"><T s={"Winners with no recent trade: they may have moved"} /></h2>
+              <p className="text-xs text-muted"><T s={"No stored trade for much longer than usual (“not checked lately” means the history has not been read again since). Traders often leave a wallet and carry on from a new one, so an old record does not mean the wallet is still the one to watch. The button reads its latest history, follows its money up to 3 steps and follows the likely new wallets. It uses provider calls from today's budget."} /></p>
               <ul className="divide-y divide-line">
                 {stopped.slice(0, 20).map((list) => {
                   const w = list[0]!;
@@ -155,13 +150,13 @@ export default async function WinnersPage({ searchParams }: { searchParams: Prom
             </section>
           ) : null}
 
-          <section className="card card-pad"><h2 className="mb-2 text-sm font-semibold">Who won on what</h2><WinnerMap links={links} devs={[...devs.keys()]} /></section>
+          <section className="card card-pad"><h2 className="mb-2 text-sm font-semibold"><T s={"Who won on what"} /></h2><WinnerMap links={links} devs={[...devs.keys()]} /></section>
           <section className="card card-pad">
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-sm font-semibold">{ranked.length} wallets · largest first</h2>
               <nav aria-label="Sort wallets" className="flex flex-wrap gap-1">
                 {(Object.keys(SORTS) as Sort[]).map((k) => <Link key={k} scroll={false} aria-current={k === sort ? "true" : undefined} className={`btn ${k === sort ? "btn-primary" : ""}`} href={`/winners?sort=${k}${hideBots ? "&bots=hide" : ""}`}>{SORTS[k]}</Link>)}
-                <Link scroll={false} aria-pressed={hideBots} className={`btn ${hideBots ? "btn-primary" : ""}`} href={`/winners?sort=${sort}${hideBots ? "" : "&bots=hide"}`} title="Wallets that usually sell within a minute of buying">Hide fast bots</Link>
+                <Link scroll={false} aria-pressed={hideBots} className={`btn ${hideBots ? "btn-primary" : ""}`} href={`/winners?sort=${sort}${hideBots ? "" : "&bots=hide"}`} title="Wallets that usually sell within a minute of buying"><T s={"Hide fast bots"} /></Link>
               </nav>
             </div>
             <ul className="divide-y divide-line">
@@ -179,6 +174,7 @@ export default async function WinnersPage({ searchParams }: { searchParams: Prom
                       {devs.has(w.wallet) ? <Badge tone="warn" title="Created an analyzed token (inferred)">★ DEV</Badge> : null}
                       <ActivityBadge status={activity.get(w.wallet)} />
                       {team ? <Badge tone="warn" title="Its wins may not be independent of the other team members">team {team}</Badge> : null}
+                      <Link className="text-xs underline" href={`/entity/${w.wallet}`}><T s={"profile"} /></Link>
                       <span className="text-xs text-muted">last detected {formatDateTime(found.get(w.wallet)!)}</span>
                     </div>
                     {r && r.closed ? (

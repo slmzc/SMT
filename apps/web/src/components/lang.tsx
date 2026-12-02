@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { createContext, useContext, useMemo, type ReactNode } from "react";
 import { LANG_COOKIE, translator, type Lang } from "@/lib/lang";
 
@@ -15,21 +14,21 @@ export function useT() {
   return useMemo(() => translator(lang), [lang]);
 }
 
-/** The choice is kept in a cookie so the server can draw pages in it. */
+/** One small button showing the language it switches to. The choice is kept in a cookie so the server can draw pages in it. */
 export function LangToggle() {
   const lang = useContext(Context);
-  const router = useRouter();
-  const choose = (next: Lang) => {
-    document.cookie = `${LANG_COOKIE}=${next}; path=/; max-age=31536000; samesite=lax`;
-    router.refresh();
-  };
+  const next: Lang = lang === "ta" ? "en" : "ta";
+  const label = next === "ta" ? "தமிழுக்கு மாற்று" : "Switch to English";
   return (
-    <div role="group" aria-label="Language / மொழி" className="flex gap-1">
-      {(["en", "ta"] as const).map((l) => (
-        <button key={l} type="button" lang={l} aria-pressed={lang === l} className={`btn flex-1 ${lang === l ? "btn-primary" : ""}`} onClick={() => choose(l)}>
-          {l === "en" ? "English" : "தமிழ்"}
-        </button>
-      ))}
-    </div>
+    <button
+      type="button" lang={next} className="btn min-w-10 shrink-0 font-semibold" aria-label={label} title={label}
+      onClick={() => {
+        document.cookie = `${LANG_COOKIE}=${next}; path=/; max-age=31536000; samesite=lax`;
+        // A full reload: an in-place refresh sometimes stayed in the old language until the next timed redraw.
+        window.location.reload();
+      }}
+    >
+      {next === "ta" ? "அ" : "A"}
+    </button>
   );
 }

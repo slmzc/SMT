@@ -4,6 +4,7 @@ import { formatDateTime } from "@/lib/format";
 import { CopyButton } from "./copy-button";
 import { WatchMainButton } from "./watch-main-button";
 import { Badge } from "./ui";
+import { T } from "@/components/t";
 
 const TONE: Record<Proof, "good" | "info" | "neutral" | "warn" | "bad"> = { proven: "good", repeated: "info", "one-off": "warn", losing: "bad", none: "neutral" };
 const short = (a: string) => shortAddress(a, 5, 5);
@@ -12,7 +13,7 @@ const short = (a: string) => shortAddress(a, 5, 5);
 export function OperatorList({ operators, watched, limit = 12, byGain = false }: { operators: Operator[]; watched: ReadonlySet<string>; limit?: number; byGain?: boolean }) {
   const list = operators.filter((o) => o.funded.length);
   if (byGain) list.sort((a, b) => (b.netSol ?? -Infinity) - (a.netSol ?? -Infinity) || b.tokensWon.length - a.tokensWon.length);
-  if (!list.length) return <p className="text-sm text-muted">No main wallet found behind these wallets in the loaded transfers. Money that went through an exchange cannot be followed.</p>;
+  if (!list.length) return <p className="text-sm text-muted"><T s={"No main wallet found behind these wallets in the loaded transfers. Money that went through an exchange cannot be followed."} /></p>;
   const most = Math.max(...list.flatMap((o) => o.funded.map((f) => f.sol)), 0.001);
   return (
     <div className="space-y-3">

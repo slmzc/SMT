@@ -4,6 +4,7 @@ import type { AddressPreview } from "@/lib/address-preview";
 import { formatAmount, formatDateTime, formatSigned, formatSupply } from "@/lib/format";
 import { TokenLabel } from "./token-label";
 import { Badge } from "./ui";
+import { T } from "@/components/t";
 
 const usd = (n: number | null) => (n === null ? "—" : `$${n >= 1 ? new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 2 }).format(n) : n.toPrecision(3)}`);
 
@@ -18,15 +19,15 @@ function Fact({ label, value }: { label: string; value: string }) {
 
 export function PreviewCard({ preview, tokens }: { preview: AddressPreview; tokens: ReadonlyMap<string, TokenIdentity> }) {
   if (preview.kind === "unknown") {
-    return <div className="space-y-1 text-sm"><p>No live details are available for this address.</p>{preview.notes.map((n) => <p key={n} className="text-muted">{n}</p>)}</div>;
+    return <div className="space-y-1 text-sm"><p><T s={"No live details are available for this address."} /></p>{preview.notes.map((n) => <p key={n} className="text-muted">{n}</p>)}</div>;
   }
   if (preview.kind === "token") {
     const total = (preview.buys24h ?? 0) + (preview.sells24h ?? 0);
     return (
       <div className="space-y-3">
         <div className="flex flex-wrap items-center gap-2">
-          <Badge tone="info">token</Badge>
-          {preview.demo ? <Badge tone="bad">synthetic</Badge> : null}
+          <Badge tone="info"><T s={"token"} /></Badge>
+          {preview.demo ? <Badge tone="bad"><T s={"synthetic"} /></Badge> : null}
           <span className="font-semibold">{preview.symbol ?? preview.name ?? "Unnamed token"}</span>
           {preview.name && preview.symbol ? <span className="text-sm text-muted">{preview.name}</span> : null}
         </div>
@@ -58,8 +59,8 @@ export function PreviewCard({ preview, tokens }: { preview: AddressPreview; toke
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
-        <Badge tone="info">wallet</Badge>
-        {preview.demo ? <Badge tone="bad">synthetic</Badge> : null}
+        <Badge tone="info"><T s={"wallet"} /></Badge>
+        {preview.demo ? <Badge tone="bad"><T s={"synthetic"} /></Badge> : null}
         {r ? <Badge tone={r.grade === "consistent" || r.grade === "repeat" ? "good" : r.grade === "fast-bot" || r.grade === "net-loss" ? "bad" : "neutral"} title={GRADE_TEXT[r.grade].help}>{GRADE_TEXT[r.grade].label}</Badge> : null}
       </div>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -80,7 +81,7 @@ export function PreviewCard({ preview, tokens }: { preview: AddressPreview; toke
       ) : null}
       {preview.trades.length ? (
         <div>
-          <h3 className="mb-1 text-xs font-semibold uppercase text-muted">Recent trades</h3>
+          <h3 className="mb-1 text-xs font-semibold uppercase text-muted"><T s={"Recent trades"} /></h3>
           <ul className="divide-y divide-line">
             {preview.trades.map((t) => (
               <li key={`${t.signature}-${t.side}-${t.tokenMint}`} className="flex flex-wrap items-center gap-2 py-1.5 text-sm">
@@ -92,9 +93,9 @@ export function PreviewCard({ preview, tokens }: { preview: AddressPreview; toke
             ))}
           </ul>
         </div>
-      ) : <p className="text-sm text-muted">No recent swaps were recognised.</p>}
+      ) : <p className="text-sm text-muted"><T s={"No recent swaps were recognised."} /></p>}
       {preview.notes.map((n) => <p key={n} className="text-sm text-warn">{n}</p>)}
-      <p className="text-xs text-muted">A quick look at one page of recent swaps, not saved. Add the wallet for a longer history and its connections.</p>
+      <p className="text-xs text-muted"><T s={"A quick look at one page of recent swaps, not saved. Add the wallet for a longer history and its connections."} /></p>
     </div>
   );
 }

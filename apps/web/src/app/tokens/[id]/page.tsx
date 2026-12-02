@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { OperatorList } from "@/components/operator-list";
 import { loadOperators } from "@/lib/operators";
 import type { Metadata } from "next";
@@ -23,10 +24,12 @@ import { buildNetworkView } from "@/lib/network-view";
 import { getTokenNames } from "@/lib/token-names";
 import { getSettingValues } from "@/lib/runtime-settings";
 import { formatDateTime, formatInt, formatSupply } from "@/lib/format";
-import { SOL_MINT, impliedMarketCap } from "@smia/shared";
+import { SOL_MINT, buyerClues, habitClues, impliedMarketCap } from "@smia/shared";
+import { getT } from "@/lib/lang-server";
 import { getQuotes } from "@/lib/market";
 import { getTokenSupplies } from "@/lib/token-supply";
 import { loadActivity } from "@/lib/activity";
+import { T } from "@/components/t";
 
 export const metadata: Metadata = { title: "Token research" };
 export const dynamic = "force-dynamic";
@@ -79,6 +82,14 @@ export default async function TokenDetailPage({ params, searchParams }: { params
       )
     : null;
   const ops = await loadOperators(views.map((v) => v.buyer.walletAddress), new Map(views.map((v) => [v.buyer.walletAddress, v.buyer.firstBuyAt])));
+  const habitWallets = await (await getRepository()).lookupWallets("solana", views.slice(0, 40).map((v) => v.buyer.walletAddress));
+  const habits = habitClues(await Promise.all([...habitWallets].map(async ([address, w]) => ({ address, trades: await (await getRepository()).listTrades(w.id, 500) }))));
+  const devLinked = [...new Set((dev?.insiders ?? []).map((i) => i.address))];
+  const clues = [...(devLinked.length ? [{ kind: "dev-money" as const, strength: "moderate" as const, wallets: devLinked, at: "", sol: null, funder: dev!.record.address }] : []), ...buyerClues(
+    views.map((v) => ({ address: v.buyer.walletAddress, at: v.buyer.firstBuyAt, sol: v.buyer.quoteKind === "SOL" ? v.buyer.quoteAmount : null })),
+    new Map([...ops.trails].map(([a, trail]) => [a, trail.main])),
+  ), ...habits];
+  const t = await getT();
   const supply = token.chain === "solana" ? (await getTokenSupplies([token.address])).get(token.address) : undefined;
   // Market cap implied by each buyer's first buy; SOL is converted at today's price, so it is an estimate.
   const solUsd = (await getQuotes([SOL_MINT])).get(SOL_MINT)?.priceUsd ?? null;
@@ -104,87 +115,106 @@ export default async function TokenDetailPage({ params, searchParams }: { params
       <div className="space-y-4">
         {!shownName || !shownSymbol || shownDecimals === null ? (
           <div className="rounded-lg border border-warn/40 bg-warn/10 px-3 py-2 text-sm text-warn">
-            Token details are not fully resolved yet ({[!shownName && "name", !shownSymbol && "symbol", shownDecimals === null && "decimals"].filter(Boolean).join(", ")} missing). Use <b>Refresh research</b> to retry; unresolved fields are never guessed.
+            Token details are not fully resolved yet ({[!shownName && "name", !shownSymbol && "symbol", shownDecimals === null && "decimals"].filter(Boolean).join(", ")} missing). Use <b><T s={"Refresh research"} /></b> to retry; unresolved fields are never guessed.
           </div>
         ) : null}
         <section aria-label="Token details" className="card card-pad grid grid-cols-2 gap-3 sm:grid-cols-5">
           <div className="col-span-2 sm:col-span-5 flex items-center gap-3">
             {token.logoUrl ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={token.logoUrl} alt="" width={40} height={40} className="h-10 w-10 rounded-full" /> : null}
             <div className="grid flex-1 grid-cols-3 gap-3">
-              <div><div className="label">Name</div><div className="font-medium">{shownName ?? "unresolved"}</div></div>
-              <div><div className="label">Symbol</div><div className="font-medium">{shownSymbol ?? "unresolved"}</div></div>
-              <div><div className="label">Decimals</div><div className="font-medium">{shownDecimals ?? "unresolved"}</div></div>
+              <div><div className="label"><T s={"Name"} /></div><div className="font-medium">{shownName ?? "unresolved"}</div></div>
+              <div><div className="label"><T s={"Symbol"} /></div><div className="font-medium">{shownSymbol ?? "unresolved"}</div></div>
+              <div><div className="label"><T s={"Decimals"} /></div><div className="font-medium">{shownDecimals ?? "unresolved"}</div></div>
             </div>
           </div>
           <div className="col-span-2 sm:col-span-5 break-all font-mono text-xs text-muted">{token.address}</div>
-          <div><div className="label">Total supply</div><div className="font-medium tabular-nums" title={supply ? formatInt(Math.round(supply.supply)) : undefined}>{supply ? formatSupply(supply.supply) : "—"}</div></div>
-          <div><div className="label">Price</div><div className="font-medium">{latestMarket?.priceUsd != null ? `$${latestMarket.priceUsd}` : "—"}</div></div>
-          <div><div className="label">Liquidity</div><div className="font-medium">{latestMarket?.liquidityUsd != null ? `$${Math.round(latestMarket.liquidityUsd).toLocaleString("en-US")}` : "—"}</div></div>
-          <div><div className="label">24h volume</div><div className="font-medium">{latestMarket?.volume24hUsd != null ? `$${Math.round(latestMarket.volume24hUsd).toLocaleString("en-US")}` : "—"}</div></div>
-          <div><div className="label">Market cap</div><div className="font-medium">{latestMarket?.marketCapUsd != null ? `$${Math.round(latestMarket.marketCapUsd).toLocaleString("en-US")}` : "—"}</div></div>
+          <div><div className="label"><T s={"Total supply"} /></div><div className="font-medium tabular-nums" title={supply ? formatInt(Math.round(supply.supply)) : undefined}>{supply ? formatSupply(supply.supply) : "—"}</div></div>
+          <div><div className="label"><T s={"Price"} /></div><div className="font-medium">{latestMarket?.priceUsd != null ? `$${latestMarket.priceUsd}` : "—"}</div></div>
+          <div><div className="label"><T s={"Liquidity"} /></div><div className="font-medium">{latestMarket?.liquidityUsd != null ? `$${Math.round(latestMarket.liquidityUsd).toLocaleString("en-US")}` : "—"}</div></div>
+          <div><div className="label"><T s={"24h volume"} /></div><div className="font-medium">{latestMarket?.volume24hUsd != null ? `$${Math.round(latestMarket.volume24hUsd).toLocaleString("en-US")}` : "—"}</div></div>
+          <div><div className="label"><T s={"Market cap"} /></div><div className="font-medium">{latestMarket?.marketCapUsd != null ? `$${Math.round(latestMarket.marketCapUsd).toLocaleString("en-US")}` : "—"}</div></div>
           <div><div className="label">DEX</div><div className="font-medium">{latestMarket?.dex ?? "—"}</div></div>
         </section>
         <AnalyzeToken tokenId={token.id} autoStart={autoStart} hasBuyers={views.length > 0} topN={topN} />
         {extractionProgress?.lastError ? <p className="text-xs text-warn">Last queue extraction error: {extractionProgress.lastError}</p> : null}
-        {dev ? <DevCard dev={dev} tokens={tokenNames} /> : views.length ? <p className="text-xs text-muted">The creator (dev) has not been identified. Press “Update / continue analysis”; it needs the token&apos;s very first transaction.</p> : null}
+        {dev ? <DevCard dev={dev} tokens={tokenNames} /> : views.length ? <p className="text-xs text-muted"><T s={"The creator (dev) has not been identified. Press “Update / continue analysis”; it needs the token's very first transaction."} /></p> : null}
         {views.length ? (
           <>
+            {clues.length ? (
+              <section className="card card-pad space-y-2 border-2 border-warn/50" aria-labelledby="cl-h">
+                <h2 id="cl-h" className="text-sm font-semibold">{t("Clues of one organiser among the early buyers")}</h2>
+                <ul className="space-y-2 text-sm">
+                  {clues.slice(0, 8).map((c) => (
+                    <li key={`${c.kind}${c.wallets.join()}`}>
+                      <Badge tone={c.strength === "moderate" ? "warn" : "neutral"}>{c.strength === "moderate" ? t("moderate clue") : t("weak clue")}</Badge>{" "}
+                      {c.kind === "dev-money" ? t("{n} early buyers exchanged money directly with the token creator.", { n: c.wallets.length })
+                        : c.kind === "same-hours" ? t("{n} buyers trade in almost the same hours of the day.", { n: c.wallets.length })
+                        : c.kind === "same-second" ? t("{n} wallets bought in the same second ({when}).", { n: c.wallets.length, when: formatDateTime(c.at) })
+                        : c.kind === "same-size" ? t("{n} wallets bought almost the same amount ({sol} SOL) within a minute.", { n: c.wallets.length, sol: Number(c.sol!.toFixed(3)) })
+                        : t("{n} wallets were paid by the same wallet ({funder}).", { n: c.wallets.length, funder: shortAddress(c.funder!, 5, 5) })}
+                      <span className="mt-0.5 block text-xs">{c.wallets.slice(0, 10).map((a) => <Link key={a} className="mr-2 font-mono underline" href={`/entity/${a}`}>{shortAddress(a, 4, 4)}</Link>)}</span>
+                    </li>
+                  ))}
+                </ul>
+                <p className="text-xs text-muted">{t("Launch bots can produce the same patterns by chance. None of these proves one owner.")}</p>
+              </section>
+            ) : null}
             <section className="card card-pad space-y-3" aria-labelledby="eb-h">
               <h2 id="eb-h" className="text-sm font-semibold">Early buyers <span className="font-normal text-muted">({buyerCounts.ranked} ranked, {buyerCounts.excluded} pools/services left out)</span></h2>
-              {views.some((v) => !v.buyer.launchReached) ? <p className="text-xs text-warn">Some ranks mean “earliest observed”, not “first ever”.</p> : null}
+              {views.some((v) => !v.buyer.launchReached) ? <p className="text-xs text-warn"><T s={"Some ranks mean “earliest observed”, not “first ever”."} /></p> : null}
               <BuyerSummary views={views} />
               <BuyerTable entryCaps={entryCaps} activity={activity} views={views} tokens={tokenNames} dev={dev?.record.address} trails={ops.trails} repeatOperators={new Set([...ops.operatorOf].filter(([, o]) => o.proof === "proven" || o.proof === "repeated").map(([a]) => a))} />
             </section>
             <section className="card card-pad space-y-2" aria-labelledby="mw-h">
-              <h2 id="mw-h" className="text-sm font-semibold">Main wallets behind these buyers</h2>
-              <p className="text-xs text-muted">Who paid the buying wallets shortly before they bought. Their record is counted together. A very early buy alone does not show skill.</p>
+              <h2 id="mw-h" className="text-sm font-semibold"><T s={"Main wallets behind these buyers"} /></h2>
+              <p className="text-xs text-muted"><T s={"Who paid the buying wallets shortly before they bought. Their record is counted together. A very early buy alone does not show skill."} /></p>
               <OperatorList operators={ops.operators} watched={ops.watched} />
             </section>
             <section className="card card-pad space-y-2" aria-labelledby="tl-h">
-              <h2 id="tl-h" className="text-sm font-semibold">Who bought and sold, and when</h2>
+              <h2 id="tl-h" className="text-sm font-semibold"><T s={"Who bought and sold, and when"} /></h2>
               <TradeTimeline title="Early buyers' trades of this token" points={timeline} />
             </section>
             {net ? (
               <section className="card card-pad space-y-3" aria-labelledby="net-h">
-                <h2 id="net-h" className="text-sm font-semibold">How these buyers are connected</h2>
+                <h2 id="net-h" className="text-sm font-semibold"><T s={"How these buyers are connected"} /></h2>
                 {net.network.groups.length ? (
                   <ul className="space-y-1 text-sm">
                     {net.network.groups.map((g) => <li key={g.index}><b>Group {g.index + 1}</b> ({g.members.length} wallets): {g.sentences.join(" ")}</li>)}
                   </ul>
-                ) : <p className="text-sm text-muted">No money link between these buyers has been found in the transfers loaded so far.</p>}
+                ) : <p className="text-sm text-muted"><T s={"No money link between these buyers has been found in the transfers loaded so far."} /></p>}
                 <NetworkGraph network={net.network} info={net.info} />
               </section>
             ) : null}
           </>
         ) : null}
         <div className="card card-pad">
-          <h2 className="text-sm font-semibold">Metadata snapshots</h2>
-          {meta.length === 0 ? <EmptyState title="No metadata snapshots yet">Run research to fetch provider metadata.</EmptyState> : (
+          <h2 className="text-sm font-semibold"><T s={"Metadata snapshots"} /></h2>
+          {meta.length === 0 ? <EmptyState title={<T s={"No metadata snapshots yet"} />}><T s={"Run research to fetch provider metadata."} /></EmptyState> : (
             <ul className="mt-2 space-y-2 text-xs">
               {meta.map((m) => <li key={m.id} className="flex items-center justify-between gap-3 border-t border-line pt-2"><span>{m.source}{" — "}{[m.symbol, m.name, m.decimals != null ? `${m.decimals} decimals` : null].filter(Boolean).join(" · ") || "no identity fields"}</span><span className="text-muted">{formatDateTime(m.fetchedAt)}</span></li>)}
             </ul>
           )}
         </div>
         <div className="card card-pad">
-          <h2 className="text-sm font-semibold">Market snapshots</h2>
-          {market.length === 0 ? <EmptyState title="No market snapshots yet">Run research to fetch market and liquidity data.</EmptyState> : (
+          <h2 className="text-sm font-semibold"><T s={"Market snapshots"} /></h2>
+          {market.length === 0 ? <EmptyState title={<T s={"No market snapshots yet"} />}><T s={"Run research to fetch market and liquidity data."} /></EmptyState> : (
             <ul className="mt-2 space-y-2 text-xs">
               {market.map((m) => <li key={m.id} className="flex items-center justify-between gap-3 border-t border-line pt-2"><span>{m.source}</span><span className="text-muted">{formatDateTime(m.fetchedAt)}</span></li>)}
             </ul>
           )}
         </div>
         <div className="card card-pad">
-          <h2 className="text-sm font-semibold">Preliminary qualification</h2>
+          <h2 className="text-sm font-semibold"><T s={"Preliminary qualification"} /></h2>
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <Badge tone={effective.status === "pass" && (qualification || overrides.length) ? "good" : effective.status === "fail" ? "bad" : "neutral"}>{qualification || overrides.length ? effective.status : "not evaluated"}{effective.source === "override" ? " (override)" : ""}</Badge>
             <Badge tone={tier === "priority" || tier === "investigate" ? "good" : tier === "reject" ? "bad" : "neutral"}>tier: {tier}</Badge>
-            <span className="text-xs text-muted">{qualification ? `${qualification.version} • ${formatDateTime(qualification.evaluatedAt)}` : "Run qualification after refreshing research."}</span>
+            <span className="text-xs text-muted">{qualification ? `${qualification.version} • ${formatDateTime(qualification.evaluatedAt)}` : <T s={"Run qualification after refreshing research."} />}</span>
           </div>
           {effective.source === "override" ? <p className="mt-2 text-xs text-warn">Manual override active: <b>{effective.status}</b> (automated result: {effective.computedStatus ?? "none"}). Note: {effective.override?.note}</p> : null}
           {qualification?.reasons?.length ? <ul className="mt-2 space-y-1 text-xs text-muted">{qualification.reasons.map((r, i) => <li key={i}>• {r}</li>)}</ul> : null}
           {Array.isArray(qualification?.checks) && qualification.checks.length ? (
             <table className="mt-3 w-full text-xs">
-              <thead><tr className="text-left text-muted"><th className="py-1">Check</th><th>Result</th><th>Observed</th><th>Threshold</th></tr></thead>
+              <thead><tr className="text-left text-muted"><th className="py-1"><T s={"Check"} /></th><th><T s={"Result"} /></th><th><T s={"Observed"} /></th><th><T s={"Threshold"} /></th></tr></thead>
               <tbody>
                 {(qualification.checks as Array<{ id: string; label: string; status: string; observed: string; threshold: string }>).map((c) => (
                   <tr key={c.id} className="border-t border-line"><td className="py-1">{c.label}</td><td><Badge tone={c.status === "pass" ? "good" : c.status === "fail" ? "bad" : "neutral"}>{c.status}</Badge></td><td>{c.observed}</td><td className="text-muted">{c.threshold}</td></tr>
@@ -192,13 +222,13 @@ export default async function TokenDetailPage({ params, searchParams }: { params
               </tbody>
             </table>
           ) : null}
-          <p className="mt-2 text-xs text-muted">Unknown means evidence is missing; it is never treated as safe. Risk checks are observed on-chain fields, not a honeypot or safety verdict.</p>
-          <h3 className="mt-4 text-sm font-semibold">Manual override</h3>
+          <p className="mt-2 text-xs text-muted"><T s={"Unknown means evidence is missing; it is never treated as safe. Risk checks are observed on-chain fields, not a honeypot or safety verdict."} /></p>
+          <h3 className="mt-4 text-sm font-semibold"><T s={"Manual override"} /></h3>
           <TokenOverrideForm tokenId={token.id} hasActiveOverride={effective.source === "override"} />
           {overrides.length ? <ul className="mt-3 space-y-1 text-xs text-muted">{overrides.map((o) => <li key={o.id}>{formatDateTime(o.createdAt)} — {o.status} (auto: {o.computedStatus ?? "none"}){o.revokedAt ? " — cleared" : ""}: {o.note}</li>)}</ul> : null}
         </div>
         <div className="card card-pad">
-          <h2 className="text-sm font-semibold">Status</h2>
+          <h2 className="text-sm font-semibold"><T s={"Status"} /></h2>
           <div className="mt-2"><Badge tone={token.status === "active" ? "good" : "neutral"}>{token.status}</Badge></div>
         </div>
       </div>

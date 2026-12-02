@@ -9,6 +9,7 @@ import { getConsensusSettings } from "@/lib/runtime-settings";
 import { formatDateTime } from "@/lib/format";
 import { Badge, EmptyState, Notice, PageHeader } from "@/components/ui";
 import { recomputeSignalsAction } from "./actions";
+import { T } from "@/components/t";
 
 export const metadata: Metadata = { title: "Signals" };
 export const dynamic = "force-dynamic";
@@ -23,23 +24,23 @@ export default async function SignalsPage() {
   return (
     <>
       <PageHeader
-        title="Signals"
+        title={<T s={"Signals"} />}
         subtitle={`Independent Qualified and Elite wallets buying the same token within ${Number((consensus.windowMinutes / 60).toFixed(2))} hours. Wallets in one cluster count once. Research input only, not a recommendation.`}
         actions={
           <>
             <LiveRefresh />
             <form action={recomputeSignalsAction}>
-              <button type="submit" className="btn btn-primary">Recalculate</button>
+              <button type="submit" className="btn btn-primary"><T s={"Recalculate"} /></button>
             </form>
           </>
         }
       />
       <div className="space-y-4">
         {control.paused ? (
-          <Notice tone="warn" title="Monitoring is paused">Signals are built from monitored activity. <Link href="/activity" className="underline">Start monitoring</Link> to collect new buys.</Notice>
+          <Notice tone="warn" title={<T s={"Monitoring is paused"} />}>Signals are built from monitored activity. <Link href="/activity" className="underline"><T s={"Start monitoring"} /></Link> to collect new buys.</Notice>
         ) : null}
         {ordered.length === 0 ? (
-          <EmptyState title="No signals">A signal needs at least {consensus.minGroups} independent qualified buyers of one token.</EmptyState>
+          <EmptyState title={<T s={"No signals"} />}>A signal needs at least {consensus.minGroups} independent qualified buyers of one token.</EmptyState>
         ) : (
           ordered.map((s) => {
             const stale = s.status === "active" && s.expiresAt <= now;
@@ -48,7 +49,7 @@ export default async function SignalsPage() {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="flex items-center gap-2">
                     <TokenLabel mint={s.mint} tokens={tokens} />
-                    <a href={`https://solscan.io/token/${encodeURIComponent(s.mint)}`} target="_blank" rel="noreferrer" className="text-xs underline">explorer ↗</a>
+                    <a href={`https://solscan.io/token/${encodeURIComponent(s.mint)}`} target="_blank" rel="noreferrer" className="text-xs underline"><T s={"explorer ↗"} /></a>
                   </span>
                   <div className="flex gap-2">
                     <Badge tone={s.level === "strong" ? "good" : "neutral"}>{s.level}</Badge>
@@ -66,7 +67,7 @@ export default async function SignalsPage() {
                     <li key={e.walletId}>
                       <Link href={`/wallets/${e.walletId}`} className="font-mono underline">{shortAddress(e.address)}</Link> {e.tier}, {e.buys} buy(s), {e.sells} sell(s), first {formatDateTime(e.firstBuyAt)}
                       {e.clusterKey ? " • clustered" : ""}{e.counted ? "" : " • not counted"} •{" "}
-                      {e.signatures[0] ? <a href={`https://solscan.io/tx/${encodeURIComponent(e.signatures[0])}`} target="_blank" rel="noreferrer" className="underline">transaction</a> : null}
+                      {e.signatures[0] ? <a href={`https://solscan.io/tx/${encodeURIComponent(e.signatures[0])}`} target="_blank" rel="noreferrer" className="underline"><T s={"transaction"} /></a> : null}
                     </li>
                   ))}
                 </ul>

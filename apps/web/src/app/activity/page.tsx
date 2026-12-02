@@ -11,6 +11,7 @@ import { describeEvent, summarizeMonitor } from "@/lib/activity-view";
 import { formatDateTime, timeAgo } from "@/lib/format";
 import { Badge, EmptyState, Notice, PageHeader, Stat } from "@/components/ui";
 import { muteWalletAction, retryWalletAction, runMonitorNowAction, setMonitoringPausedAction } from "./actions";
+import { T } from "@/components/t";
 
 export const metadata: Metadata = { title: "Live activity" };
 export const dynamic = "force-dynamic";
@@ -41,32 +42,32 @@ export default async function ActivityPage({ searchParams }: { searchParams?: Pr
   return (
     <>
       <PageHeader
-        title="Live activity"
-        subtitle="New buys and sells by followed, Qualified and Elite wallets, found by polling or pushed by webhook. Research only: nothing here places a trade, and an observed buy is not a recommendation."
+        title={<T s={"Live activity"} />}
+        subtitle={<T s={"New buys and sells by followed, Qualified and Elite wallets, found by polling or pushed by webhook. Research only: nothing here places a trade, and an observed buy is not a recommendation."} />}
         actions={
           <>
             <LiveRefresh />
             <form action={setMonitoringPausedAction}>
               <input type="hidden" name="paused" value={control.paused ? "false" : "true"} />
-              <button type="submit" className={`btn ${control.paused ? "btn-primary" : ""}`}>{control.paused ? "Start monitoring" : "Pause monitoring"}</button>
+              <button type="submit" className={`btn ${control.paused ? "btn-primary" : ""}`}>{control.paused ? <T s={"Start monitoring"} /> : <T s={"Pause monitoring"} />}</button>
             </form>
             <form action={runMonitorNowAction}>
-              <button type="submit" className="btn" disabled={!live}>Run now</button>
+              <button type="submit" className="btn" disabled={!live}><T s={"Run now"} /></button>
             </form>
           </>
         }
       />
       <div className="space-y-4">
-        {!live ? <Notice tone="warn" title="Live monitoring is not available">It needs a connected database and HELIUS_API_KEY. This page is empty in demo mode.</Notice> : null}
+        {!live ? <Notice tone="warn" title={<T s={"Live monitoring is not available"} />}>It needs a connected database and HELIUS_API_KEY. This page is empty in demo mode.</Notice> : null}
         {control.paused ? (
-          <Notice tone="info" title="Monitoring is paused">Scheduled runs do nothing while paused, and spend no provider calls. A wallet is only watched from the moment monitoring first sees it; earlier trades are history, not live activity.</Notice>
+          <Notice tone="info" title={<T s={"Monitoring is paused"} />}><T s={"Scheduled runs do nothing while paused, and spend no provider calls. A wallet is only watched from the moment monitoring first sees it; earlier trades are history, not live activity."} /></Notice>
         ) : null}
 
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <Stat label="Eligible wallets" value={eligible.length} hint={`Elite and Qualified${mcfg.lowTierEnabled ? " + Emerging / Watch" : ""}`} />
-          <Stat label="Being watched" value={summary.enrolled} hint={`${summary.byTier.priority} priority · ${summary.byTier.standard} standard · ${summary.byTier.low} low`} />
-          <Stat label="Need attention" value={summary.byHealth.failing + summary.byHealth.suspended + summary.byHealth.gap} hint={`${summary.byHealth.suspended} suspended · ${summary.byHealth.failing} failing · ${summary.byHealth.gap} with gaps`} />
-          <Stat label="Last run" value={last ? timeAgo(last.finishedAt ?? last.startedAt) : "never"} hint={last ? `${last.status} · ${last.newEvents} new · ${last.callsUsed} calls` : undefined} />
+          <Stat label={<T s={"Eligible wallets"} />} value={eligible.length} hint={`Elite and Qualified${mcfg.lowTierEnabled ? " + Emerging / Watch" : ""}`} />
+          <Stat label={<T s={"Being watched"} />} value={summary.enrolled} hint={`${summary.byTier.priority} priority · ${summary.byTier.standard} standard · ${summary.byTier.low} low`} />
+          <Stat label={<T s={"Need attention"} />} value={summary.byHealth.failing + summary.byHealth.suspended + summary.byHealth.gap} hint={`${summary.byHealth.suspended} suspended · ${summary.byHealth.failing} failing · ${summary.byHealth.gap} with gaps`} />
+          <Stat label={<T s={"Last run"} />} value={last ? timeAgo(last.finishedAt ?? last.startedAt) : "never"} hint={last ? `${last.status} · ${last.newEvents} new · ${last.callsUsed} calls` : undefined} />
         </div>
 
         <div className="card card-pad text-sm text-muted">
@@ -76,11 +77,11 @@ export default async function ActivityPage({ searchParams }: { searchParams?: Pr
 
         <section className="space-y-2">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-base font-semibold">Activity feed</h2>
+            <h2 className="text-base font-semibold"><T s={"Activity feed"} /></h2>
             <div className="flex gap-2 text-sm">
-              <Link className={`btn ${!side ? "btn-primary" : ""}`} href="/activity">All</Link>
-              <Link className={`btn ${side === "buy" ? "btn-primary" : ""}`} href="/activity?side=buy">Buys</Link>
-              <Link className={`btn ${side === "sell" ? "btn-primary" : ""}`} href="/activity?side=sell">Sells</Link>
+              <Link className={`btn ${!side ? "btn-primary" : ""}`} href="/activity"><T s={"All"} /></Link>
+              <Link className={`btn ${side === "buy" ? "btn-primary" : ""}`} href="/activity?side=buy"><T s={"Buys"} /></Link>
+              <Link className={`btn ${side === "sell" ? "btn-primary" : ""}`} href="/activity?side=sell"><T s={"Sells"} /></Link>
             </div>
           </div>
           {events.length ? (
@@ -89,12 +90,12 @@ export default async function ActivityPage({ searchParams }: { searchParams?: Pr
             </div>
           ) : null}
           {rows.length === 0 ? (
-            <EmptyState title="No activity recorded yet">Events appear after monitoring has enrolled a Qualified or Elite wallet and that wallet trades.</EmptyState>
+            <EmptyState title={<T s={"No activity recorded yet"} />}><T s={"Events appear after monitoring has enrolled a Qualified or Elite wallet and that wallet trades."} /></EmptyState>
           ) : (
             <div className="card overflow-x-auto">
               <table className="w-full text-sm">
                 <thead className="text-left text-xs uppercase tracking-wide text-muted">
-                  <tr><th className="p-2">Time (swap)</th><th className="p-2">Wallet</th><th className="p-2">Side</th><th className="p-2">Token</th><th className="p-2">Paid / received</th><th className="p-2">Source</th><th className="p-2">Seen after</th></tr>
+                  <tr><th className="p-2"><T s={"Time (swap)"} /></th><th className="p-2"><T s={"Wallet"} /></th><th className="p-2"><T s={"Side"} /></th><th className="p-2"><T s={"Token"} /></th><th className="p-2"><T s={"Paid / received"} /></th><th className="p-2"><T s={"Source"} /></th><th className="p-2"><T s={"Seen after"} /></th></tr>
                 </thead>
                 <tbody>
                   {rows.map((r) => (
@@ -103,9 +104,9 @@ export default async function ActivityPage({ searchParams }: { searchParams?: Pr
                       <td className="p-2"><Link className="underline" href={`/wallets/${r.walletId}`}>{r.walletShort}</Link></td>
                       <td className="p-2"><Badge tone={r.side === "buy" ? "good" : "warn"}>{r.side}</Badge></td>
                       <td className="p-2"><TokenLabel mint={r.tokenMint} tokens={tokens} compact /></td>
-                      <td className="p-2">{r.priced ? r.quoteText : <Badge tone="neutral" title="Token-for-token swap: no SOL or USD price">unpriced</Badge>}</td>
+                      <td className="p-2">{r.priced ? r.quoteText : <Badge tone="neutral" title="Token-for-token swap: no SOL or USD price"><T s={"unpriced"} /></Badge>}</td>
                       <td className="p-2 text-muted">{r.source}</td>
-                      <td className="p-2 whitespace-nowrap">{r.delay} {r.late ? <Badge tone="warn" title="Detected much later than it happened: not fresh">late</Badge> : null}</td>
+                      <td className="p-2 whitespace-nowrap">{r.delay} {r.late ? <Badge tone="warn" title="Detected much later than it happened: not fresh"><T s={"late"} /></Badge> : null}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -115,9 +116,9 @@ export default async function ActivityPage({ searchParams }: { searchParams?: Pr
         </section>
 
         <section className="space-y-2">
-          <h2 className="text-base font-semibold">Wallets needing attention</h2>
+          <h2 className="text-base font-semibold"><T s={"Wallets needing attention"} /></h2>
           {problems.length === 0 ? (
-            <div className="text-sm text-muted">No suspended, failing or muted wallets, and no recorded gaps.</div>
+            <div className="text-sm text-muted"><T s={"No suspended, failing or muted wallets, and no recorded gaps."} /></div>
           ) : (
             <div className="space-y-2">
               {problems.map((s) => {
@@ -138,12 +139,12 @@ export default async function ActivityPage({ searchParams }: { searchParams?: Pr
                     </div>
                     <div className="flex gap-2">
                       {s.suspended || s.consecutiveFailures > 0 ? (
-                        <form action={retryWalletAction}><input type="hidden" name="walletId" value={s.walletId} /><button type="submit" className="btn">Retry</button></form>
+                        <form action={retryWalletAction}><input type="hidden" name="walletId" value={s.walletId} /><button type="submit" className="btn"><T s={"Retry"} /></button></form>
                       ) : null}
                       <form action={muteWalletAction}>
                         <input type="hidden" name="walletId" value={s.walletId} />
                         <input type="hidden" name="muted" value={s.muted ? "false" : "true"} />
-                        <button type="submit" className="btn">{s.muted ? "Unmute" : "Mute"}</button>
+                        <button type="submit" className="btn">{s.muted ? <T s={"Unmute"} /> : <T s={"Mute"} />}</button>
                       </form>
                     </div>
                   </div>
@@ -154,14 +155,14 @@ export default async function ActivityPage({ searchParams }: { searchParams?: Pr
         </section>
 
         <section className="space-y-2">
-          <h2 className="text-base font-semibold">Recent runs</h2>
+          <h2 className="text-base font-semibold"><T s={"Recent runs"} /></h2>
           {runs.length === 0 ? (
-            <div className="text-sm text-muted">No runs yet.</div>
+            <div className="text-sm text-muted"><T s={"No runs yet."} /></div>
           ) : (
             <div className="card overflow-x-auto">
               <table className="w-full text-sm">
                 <thead className="text-left text-xs uppercase tracking-wide text-muted">
-                  <tr><th className="p-2">Started</th><th className="p-2">Trigger</th><th className="p-2">Status</th><th className="p-2">Due</th><th className="p-2">Polled</th><th className="p-2">Enrolled</th><th className="p-2">New</th><th className="p-2">Gaps</th><th className="p-2">Failed</th><th className="p-2">Calls</th><th className="p-2">Note</th></tr>
+                  <tr><th className="p-2"><T s={"Started"} /></th><th className="p-2"><T s={"Trigger"} /></th><th className="p-2"><T s={"Status"} /></th><th className="p-2"><T s={"Due"} /></th><th className="p-2"><T s={"Polled"} /></th><th className="p-2"><T s={"Enrolled"} /></th><th className="p-2"><T s={"New"} /></th><th className="p-2"><T s={"Gaps"} /></th><th className="p-2"><T s={"Failed"} /></th><th className="p-2"><T s={"Calls"} /></th><th className="p-2"><T s={"Note"} /></th></tr>
                 </thead>
                 <tbody>
                   {runs.map((r) => (

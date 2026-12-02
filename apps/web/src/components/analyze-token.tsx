@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { analyzeTokenAction } from "@/app/tokens/analyze-actions";
+import { T } from "@/components/t";
 
 /** Runs the analysis step by step until finished. Leaving the page stops it; pressing the button again continues. */
 export function AnalyzeToken({ tokenId, autoStart, hasBuyers, topN }: { tokenId: string; autoStart: boolean; hasBuyers: boolean; topN: number }) {
@@ -50,9 +51,9 @@ export function AnalyzeToken({ tokenId, autoStart, hasBuyers, topN }: { tokenId:
     <div className="card card-pad space-y-3 border-accent/40">
       <div className="flex flex-wrap items-center gap-3">
         <button type="button" className="btn btn-primary" onClick={() => void run()} disabled={running}>
-          {running ? "Analyzing…" : hasBuyers ? "Update / continue analysis" : "Find early buyers & winners"}
+          {running ? <T s={"Analyzing…"} /> : hasBuyers ? <T s={"Update / continue analysis"} /> : <T s={"Find early buyers & winners"} />}
         </button>
-        {running ? <button type="button" className="btn" onClick={() => (stop.current = true)}>Stop</button> : null}
+        {running ? <button type="button" className="btn" onClick={() => (stop.current = true)}><T s={"Stop"} /></button> : null}
         <p className="text-xs text-muted">Reads the first {topN} buyers, then each one&apos;s trades and money transfers, then follows the money back up to 3 steps. Uses up to {10 + topN * 5} provider calls, plus up to {topN * 4} for the money paths, from today&apos;s budget. Keep this page open.</p>
       </div>
       {progress ? (

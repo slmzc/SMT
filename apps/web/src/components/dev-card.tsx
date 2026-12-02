@@ -7,6 +7,7 @@ import { CopyButton } from "./copy-button";
 import { TokenLabel } from "./token-label";
 import { Badge } from "./ui";
 import { TradeTimeline } from "./viz/trade-timeline";
+import { T } from "@/components/t";
 
 /** The token's likely creator, kept apart from the buyers. */
 export function DevCard({ dev, tokens }: { dev: DevView; tokens: ReadonlyMap<string, TokenIdentity> }) {
@@ -21,28 +22,28 @@ export function DevCard({ dev, tokens }: { dev: DevView; tokens: ReadonlyMap<str
           <Badge tone="warn">★ DEV</Badge> Likely creator of this token
           <Link href={`/wallets/${dev.walletId}`} className="font-mono underline">{name}</Link> <CopyButton value={dev.record.address} />
         </h2>
-        {dev.followed ? <Badge tone="good">followed: its buys and sells show on the front page</Badge> : (
-          <form action={followWalletAction}><input type="hidden" name="id" value={dev.walletId} /><button className="btn btn-primary" type="submit">Follow this dev</button></form>
+        {dev.followed ? <Badge tone="good"><T s={"followed: its buys and sells show on the front page"} /></Badge> : (
+          <form action={followWalletAction}><input type="hidden" name="id" value={dev.walletId} /><button className="btn btn-primary" type="submit"><T s={"Follow this dev"} /></button></form>
         )}
       </div>
       <p className="text-xs text-muted">Inference: it {DEV_BASIS_TEXT[dev.record.basis]} on {formatDateTime(dev.record.createdAt)}. A launch service can pay on someone else&apos;s behalf.</p>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div><div className="label">Dev bought</div><div className="font-semibold tabular-nums text-good">{sum("buy", "quote").toFixed(2)} SOL</div></div>
-        <div><div className="label">Dev sold</div><div className="font-semibold tabular-nums text-bad">{sum("sell", "quote").toFixed(2)} SOL</div></div>
-        <div><div className="label">Direct money with buyers</div><div className="font-semibold tabular-nums">{new Set(dev.insiders.map((i) => i.address)).size}</div></div>
-        <div><div className="label">Other tokens by this dev</div><div className="font-semibold tabular-nums">{dev.otherTokens.length}</div></div>
+        <div><div className="label"><T s={"Dev bought"} /></div><div className="font-semibold tabular-nums text-good">{sum("buy", "quote").toFixed(2)} SOL</div></div>
+        <div><div className="label"><T s={"Dev sold"} /></div><div className="font-semibold tabular-nums text-bad">{sum("sell", "quote").toFixed(2)} SOL</div></div>
+        <div><div className="label"><T s={"Direct money with buyers"} /></div><div className="font-semibold tabular-nums">{new Set(dev.insiders.map((i) => i.address)).size}</div></div>
+        <div><div className="label"><T s={"Other tokens by this dev"} /></div><div className="font-semibold tabular-nums">{dev.otherTokens.length}</div></div>
       </div>
       {soldShare !== null ? (
         <div>
           <div className="h-3 overflow-hidden rounded-full bg-good/30" role="img" aria-label={`Dev sold ${Math.round(soldShare)}% of what it was seen buying`}><div className="h-full bg-bad" style={{ width: `${soldShare}%` }} /></div>
-          <p className="mt-1 text-xs">Sold <b>{Math.round(soldShare)}%</b> of the amount it was seen buying <span className="text-muted">(loaded trades only; tokens received at creation without a swap are not counted)</span></p>
+          <p className="mt-1 text-xs">Sold <b>{Math.round(soldShare)}%</b> of the amount it was seen buying <span className="text-muted"><T s={"(loaded trades only; tokens received at creation without a swap are not counted)"} /></span></p>
         </div>
       ) : null}
       {dev.trades.length ? <TradeTimeline title="Creator's trades of this token" points={dev.trades.map((t) => ({ at: t.blockTime, side: t.side, sol: t.quoteKind === "SOL" ? t.quoteAmount : null, label: name, dev: true }))} />
-        : <p className="text-sm text-muted">{dev.analyzed ? "No swap of this token by the dev was found in the loaded history." : "The dev's history has not been read yet. Press “Update / continue analysis”."}</p>}
+        : <p className="text-sm text-muted">{dev.analyzed ? <T s={"No swap of this token by the dev was found in the loaded history."} /> : <T s={"The dev's history has not been read yet. Press “Update / continue analysis”."} />}</p>}
       {dev.insiders.length ? (
         <div>
-          <h3 className="text-sm font-semibold text-warn">Possible insiders: early buyers with direct money to or from the dev</h3>
+          <h3 className="text-sm font-semibold text-warn"><T s={"Possible insiders: early buyers with direct money to or from the dev"} /></h3>
           <ul className="mt-1 divide-y divide-line text-sm">
             {dev.insiders.map((i) => (
               <li key={`${i.address}:${i.direction}`} className="flex flex-wrap gap-x-2 py-1">
@@ -57,7 +58,7 @@ export function DevCard({ dev, tokens }: { dev: DevView; tokens: ReadonlyMap<str
       ) : null}
       {dev.otherTokens.length ? (
         <div className="text-sm">
-          <h3 className="font-semibold">Also created</h3>
+          <h3 className="font-semibold"><T s={"Also created"} /></h3>
           <ul className="mt-1 flex flex-wrap gap-3">{dev.otherTokens.slice(0, 12).map((t) => <li key={t.mint} className="flex items-center gap-1"><TokenLabel mint={t.mint} tokens={tokens} compact /><span className="text-xs text-muted">{formatDateTime(t.createdAt)}</span></li>)}</ul>
         </div>
       ) : null}

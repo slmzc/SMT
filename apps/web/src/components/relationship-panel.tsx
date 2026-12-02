@@ -13,6 +13,7 @@ import { Badge, EmptyState, Notice } from "./ui";
 import { AddressChip, EdgeList } from "./relationships";
 import { TraceForm } from "./trace-form";
 import { FlowSection } from "./flow-section";
+import { T } from "@/components/t";
 
 type FundingStat = { wallet: string; funder: string; funderLabel: string | null; funderKind: keyof typeof ENTITY_KIND_LABEL | null; signature: string; blockTime: string; amountSol: number; isFirstEver: boolean; note: string };
 type CovStat = { address: string; fetched: boolean; historyComplete: boolean; error?: string };
@@ -39,7 +40,7 @@ export function RelationshipPanel({
     <section className="card card-pad lg:col-span-3" aria-labelledby="rel-h">
       <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
         <div className="max-w-xl">
-          <h2 id="rel-h" className="text-sm font-semibold">Who is this wallet connected to?</h2>
+          <h2 id="rel-h" className="text-sm font-semibold"><T s={"Who is this wallet connected to?"} /></h2>
           <p className="mt-0.5 text-xs text-muted">
             Bounded tracing of transfers, first funding and shared counterparties. Every relationship lists the transactions behind it.
             {last ? ` Last trace ${formatDateTime(last.finishedAt)}.` : ""}
@@ -49,10 +50,8 @@ export function RelationshipPanel({
       </div>
 
       <div className="mb-3 space-y-2">
-        <Notice tone="warn" title="A transfer is not proof of common ownership">
-          Funding and shared counterparties also occur between unrelated wallets. Confidence measures evidence strength for the relationship, never ownership.
-        </Notice>
-        {synthetic ? <Notice tone="bad" title="These relationships are SYNTHETIC demo data">Generated for evaluating the interface; the transaction references are not real.</Notice> : null}
+        <Notice tone="warn" title={<T s={"A transfer is not proof of common ownership"} />}><T s={"Funding and shared counterparties also occur between unrelated wallets. Confidence measures evidence strength for the relationship, never ownership."} /></Notice>
+        {synthetic ? <Notice tone="bad" title={<T s={"These relationships are SYNTHETIC demo data"} />}><T s={"Generated for evaluating the interface; the transaction references are not real."} /></Notice> : null}
         {last && last.status !== "complete" ? (
           <Notice tone={last.status === "failed" ? "bad" : "warn"} title={last.status === "failed" ? "The last trace failed" : "The last trace is PARTIAL — results may be missing older or wider activity"}>
             <ul className="list-disc pl-4">
@@ -63,13 +62,13 @@ export function RelationshipPanel({
       </div>
 
       {wallet.chain !== "solana" ? (
-        <EmptyState title="Relationship tracing is Solana-only for now">Other chains arrive in M12.</EmptyState>
+        <EmptyState title={<T s={"Relationship tracing is Solana-only for now"} />}><T s={"Other chains arrive in M12."} /></EmptyState>
       ) : (
         <>
           {funding ? (
             <div className="mb-3 rounded-lg border border-line px-3 py-2.5 text-sm" data-testid="funding-finding">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="font-medium">{funding.isFirstEver ? "First funding source" : "Earliest observed funding"}</span>
+                <span className="font-medium">{funding.isFirstEver ? <T s={"First funding source"} /> : <T s={"Earliest observed funding"} />}</span>
                 <Badge tone={funding.isFirstEver ? "good" : "warn"}>{funding.isFirstEver ? "history complete" : "history incomplete"}</Badge>
                 <AddressChip address={funding.funder} lookup={lookup.get(funding.funder)} entities={entities} />
                 <span className="text-muted">{funding.amountSol.toFixed(3)} SOL · {formatDateTime(funding.blockTime)}</span>
@@ -79,8 +78,8 @@ export function RelationshipPanel({
           ) : null}
 
           {edges.length === 0 ? (
-            <EmptyState title="No relationships stored yet">
-              {last ? "The last trace found no transfers above the thresholds (dust and one-off tiny transfers are ignored)." : "Run “Trace relationships” to look for funding sources and counterparties. Nothing is inferred before then."}
+            <EmptyState title={<T s={"No relationships stored yet"} />}>
+              {last ? <T s={"The last trace found no transfers above the thresholds (dust and one-off tiny transfers are ignored)."} /> : <T s={"Run “Trace relationships” to look for funding sources and counterparties. Nothing is inferred before then."} />}
             </EmptyState>
           ) : (
             <>
@@ -114,11 +113,11 @@ export function RelationshipPanel({
 }
 
 export function RunLog({ runs }: { runs: TraceRunRecord[] }) {
-  if (runs.length === 0) return <p className="text-sm text-muted">No trace runs yet.</p>;
+  if (runs.length === 0) return <p className="text-sm text-muted"><T s={"No trace runs yet."} /></p>;
   return (
     <div className="mt-2 overflow-x-auto">
       <table className="w-full min-w-[520px] text-xs">
-        <thead><tr className="border-b border-line"><th className="th">Finished</th><th className="th">Status</th><th className="th">Hops</th><th className="th text-right">Wallets</th><th className="th text-right">API calls</th><th className="th text-right">Edges</th><th className="th">By</th></tr></thead>
+        <thead><tr className="border-b border-line"><th className="th"><T s={"Finished"} /></th><th className="th"><T s={"Status"} /></th><th className="th"><T s={"Hops"} /></th><th className="th text-right"><T s={"Wallets"} /></th><th className="th text-right"><T s={"API calls"} /></th><th className="th text-right"><T s={"Edges"} /></th><th className="th">By</th></tr></thead>
         <tbody className="divide-y divide-line">
           {runs.map((r) => (
             <tr key={r.id}>

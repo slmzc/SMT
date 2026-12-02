@@ -6,6 +6,7 @@ import { AddTokenForm } from "@/components/add-token-form";
 import { Badge, EmptyState, PageHeader } from "@/components/ui";
 import { formatDateTime, formatSupply } from "@/lib/format";
 import { getTokenSupplies } from "@/lib/token-supply";
+import { T, TOption } from "@/components/t";
 
 export const metadata: Metadata = { title: "Token Intelligence" };
 export const dynamic = "force-dynamic";
@@ -28,44 +29,44 @@ export default async function TokensPage({ searchParams }: { searchParams: Promi
   return (
     <>
       <PageHeader
-        title="Token Intelligence"
-        subtitle="Manual token intake creates a persistent Token/Asset research record. A contract or mint address is never stored as a wallet."
+        title={<T s={"Token Intelligence"} />}
+        subtitle={<T s={"Manual token intake creates a persistent Token/Asset research record. A contract or mint address is never stored as a wallet."} />}
       />
       <div className="space-y-4">
         <AddTokenForm />
         <form method="get" className="card card-pad grid gap-3 sm:grid-cols-[1.5fr_160px_160px_auto] sm:items-end" role="search">
           <div>
-            <label className="label" htmlFor="t-q">Search</label>
+            <label className="label" htmlFor="t-q"><T s={"Search"} /></label>
             <input id="t-q" name="q" defaultValue={q.q} className="input" placeholder="Address, symbol or name" />
           </div>
           <div>
-            <label className="label" htmlFor="t-chain">Chain</label>
+            <label className="label" htmlFor="t-chain"><T s={"Chain"} /></label>
             <select id="t-chain" name="chain" defaultValue={q.chain ?? ""} className="input">
-              <option value="">All</option>
-              <option value="solana">Solana</option>
-              <option value="base">Base</option>
-              <option value="ethereum">Ethereum</option>
+              <TOption value="" s={"All"} />
+              <TOption value="solana" s={"Solana"} />
+              <TOption value="base" s={"Base"} />
+              <TOption value="ethereum" s={"Ethereum"} />
               <option value="bnb">BNB</option>
             </select>
           </div>
           <div>
-            <label className="label" htmlFor="t-status">Status</label>
+            <label className="label" htmlFor="t-status"><T s={"Status"} /></label>
             <select id="t-status" name="status" defaultValue={q.status} className="input">
-              <option value="active">active</option>
-              <option value="archived">archived</option>
-              <option value="excluded">excluded</option>
-              <option value="all">all</option>
+              <TOption value="active" s={"active"} />
+              <TOption value="archived" s={"archived"} />
+              <TOption value="excluded" s={"excluded"} />
+              <TOption value="all" s={"all"} />
             </select>
           </div>
-          <button className="btn btn-primary" type="submit">Apply</button>
+          <button className="btn btn-primary" type="submit"><T s={"Apply"} /></button>
         </form>
         {data.items.length === 0 ? (
-          <EmptyState title="No token research records yet">Add a token contract or Solana mint address to begin research.</EmptyState>
+          <EmptyState title={<T s={"No token research records yet"} />}><T s={"Add a token contract or Solana mint address to begin research."} /></EmptyState>
         ) : (
           <div className="overflow-x-auto rounded-lg border border-line">
             <table className="w-full min-w-[42rem] text-left text-xs">
               <thead className="bg-raised text-muted">
-                <tr><th className="px-2 py-1.5">Token</th><th className="px-2 py-1.5">Total supply</th><th className="px-2 py-1.5">Chain</th><th className="px-2 py-1.5">Status</th><th className="px-2 py-1.5">Intakes</th><th className="px-2 py-1.5">Last seen</th></tr>
+                <tr><th className="px-2 py-1.5"><T s={"Token"} /></th><th className="px-2 py-1.5"><T s={"Total supply"} /></th><th className="px-2 py-1.5"><T s={"Chain"} /></th><th className="px-2 py-1.5"><T s={"Status"} /></th><th className="px-2 py-1.5"><T s={"Intakes"} /></th><th className="px-2 py-1.5"><T s={"Last seen"} /></th></tr>
               </thead>
               <tbody>
                 {data.items.map((t: TokenRecord) => (

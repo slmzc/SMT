@@ -4,6 +4,7 @@ import { useActionState } from "react";
 import { updateSourceAction, type SourceConfigState } from "@/app/radar/actions";
 import { EDITABLE_FIELDS, FIELD_LABEL, type EditableField, type FieldLimits } from "@/lib/source-settings";
 import { Badge } from "./ui";
+import { T } from "@/components/t";
 
 export interface SourceConfigFormProps {
   id: string;
@@ -30,8 +31,8 @@ export function SourceConfigForm(p: SourceConfigFormProps) {
           <div className="text-xs text-muted">{p.description}</div>
         </div>
         <div className="flex items-center gap-2">
-          {!p.registered ? <Badge title="Created on first save">defaults</Badge> : null}
-          {locked ? <Badge tone="neutral">Available after M6</Badge> : null}
+          {!p.registered ? <Badge title="Created on first save"><T s={"defaults"} /></Badge> : null}
+          {locked ? <Badge tone="neutral"><T s={"Available after M6"} /></Badge> : null}
         </div>
       </div>
       {locked ? (
@@ -51,7 +52,7 @@ export function SourceConfigForm(p: SourceConfigFormProps) {
                 return (
                   <div key={f}>
                     <div className="label">{FIELD_LABEL[f]}</div>
-                    <div className="text-xs text-muted">None — this source makes 0 provider calls.</div>
+                    <div className="text-xs text-muted"><T s={"None — this source makes 0 provider calls."} /></div>
                   </div>
                 );
               }
@@ -78,7 +79,7 @@ export function SourceConfigForm(p: SourceConfigFormProps) {
             })}
           </div>
           <div className="mt-3 flex flex-wrap items-center gap-3">
-            <button type="submit" className="btn btn-primary min-h-11" disabled={pending}>{pending ? "Saving…" : "Save"}</button>
+            <button type="submit" className="btn btn-primary min-h-11" disabled={pending}>{pending ? <T s={"Saving…"} /> : <T s={"Save"} />}</button>
             {state ? <span role="status" className={`text-sm ${state.ok ? "text-good" : "text-bad"}`}>{state.errors?.form ?? state.message}</span> : null}
           </div>
         </>

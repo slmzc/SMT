@@ -9,6 +9,7 @@ import { formatDateTime } from "@/lib/format";
 import { VERDICT, pct } from "./buyer-results";
 import { Badge } from "./ui";
 import { TokenLabel } from "./token-label";
+import { T } from "@/components/t";
 
 type Key = "verdict" | "rank" | "roi" | "pnl" | "time" | "size" | "wins";
 const ORDER: Record<TokenVerdict, number> = { winner: 0, gain: 1, holding: 2, loss: 3, unknown: 4 };
@@ -41,7 +42,7 @@ export function BuyerTable({ views, tokens, dev, trails, repeatOperators, activi
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-1 text-sm">
         {(["all", ...Object.keys(VERDICT)] as (TokenVerdict | "all")[]).map((f) => (
-          <button key={f} type="button" aria-pressed={filter === f} className={`btn ${filter === f ? "btn-primary" : ""}`} onClick={() => setFilter(f)}>{f === "all" ? "All" : VERDICT[f].text}</button>
+          <button key={f} type="button" aria-pressed={filter === f} className={`btn ${filter === f ? "btn-primary" : ""}`} onClick={() => setFilter(f)}>{f === "all" ? <T s={"All"} /> : VERDICT[f].text}</button>
         ))}
         <input className="input w-44" type="search" placeholder="Find a wallet" aria-label="Find a wallet in the table" value={query} onChange={(e) => setQuery(e.target.value)} />
         <span className="text-xs text-muted">{rows.length} of {views.length}</span>
@@ -49,7 +50,7 @@ export function BuyerTable({ views, tokens, dev, trails, repeatOperators, activi
       <div className="max-h-[34rem] overflow-auto">
         <table className="w-full min-w-[52rem] text-sm">
           <thead className="sticky top-0 bg-panel"><tr>
-            <th className="th">{head("rank", "Buyer #")}</th><th className="th">Wallet</th><th className="th">{head("time", "First buy")} · {head("size", "size")}</th>
+            <th className="th">{head("rank", "Buyer #")}</th><th className="th"><T s={"Wallet"} /></th><th className="th">{head("time", "First buy")} · {head("size", "size")}</th>
             <th className="th">{head("verdict", "Result")} · {head("roi", "%")} · {head("pnl", "SOL")}</th><th className="th">{head("wins", "Also won on")}</th>
           </tr></thead>
           <tbody>
@@ -63,11 +64,11 @@ export function BuyerTable({ views, tokens, dev, trails, repeatOperators, activi
                     {walletId ? <Link href={`/wallets/${walletId}`} className="font-mono underline">{shortAddress(buyer.walletAddress, 5, 5)}</Link> : <span className="font-mono">{shortAddress(buyer.walletAddress, 5, 5)}</span>}
                     {dev === buyer.walletAddress ? <> <Badge tone="warn">★ DEV</Badge></> : null}
                     {tier === "qualified" || tier === "elite" ? <> <Badge tone="good">{tier}</Badge></> : null}
-                    {otherWins.length && here?.verdict === "winner" ? <> <Badge tone="accent">repeat winner</Badge></> : null}
+                    {otherWins.length && here?.verdict === "winner" ? <> <Badge tone="accent"><T s={"repeat winner"} /></Badge></> : null}
                     {!otherWins.length && here?.verdict === "winner" ? (
                       repeatOperators?.has(buyer.walletAddress)
-                        ? <> <Badge tone="info" title="This wallet has one win, but the main wallet behind it and the wallets it paid won on several tokens">same owner? won repeatedly</Badge></>
-                        : <> <Badge tone="warn" title="A single win can easily be chance, even for a very early buy">one win: may be luck</Badge></>
+                        ? <> <Badge tone="info" title="This wallet has one win, but the main wallet behind it and the wallets it paid won on several tokens"><T s={"same owner? won repeatedly"} /></Badge></>
+                        : <> <Badge tone="warn" title="A single win can easily be chance, even for a very early buy"><T s={"one win: may be luck"} /></Badge></>
                     ) : null}
                     {activity?.[buyer.walletAddress] ? <> <ActivityBadge status={activity[buyer.walletAddress]} /></> : null}
                     {trails?.has(buyer.walletAddress) ? (
@@ -82,7 +83,7 @@ export function BuyerTable({ views, tokens, dev, trails, repeatOperators, activi
                     {entryCaps?.[buyer.id] ? <div title="Estimated from the price paid and total supply; SOL at today’s price">mcap ≈ ${new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(entryCaps[buyer.id]!)}</div> : null}
                   </td>
                   <td className="td">
-                    {analyzed ? <Badge tone={v.tone}>{v.text}</Badge> : <Badge tone="neutral">not analyzed yet</Badge>}
+                    {analyzed ? <Badge tone={v.tone}>{v.text}</Badge> : <Badge tone="neutral"><T s={"not analyzed yet"} /></Badge>}
                     {roi != null ? <span className="ml-1 tabular-nums">{pct(roi)}</span> : null}
                     {here?.pnlSol != null ? <span className="ml-1 text-xs text-muted">{here.pnlSol >= 0 ? "+" : ""}{here.pnlSol.toFixed(2)} SOL</span> : null}
                     {roi != null ? <div className="mt-1 h-1.5 w-32 overflow-hidden rounded-full bg-raised" aria-hidden><div className={`h-full ${roi >= 0 ? "bg-good" : "bg-bad"}`} style={{ width: `${(Math.abs(roi) / maxRoi) * 100}%` }} /></div> : null}

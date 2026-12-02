@@ -23,6 +23,7 @@ import { QualificationForm } from "@/components/qualification-form";
 import { TokenTargetsPanel } from "@/components/token-targets-panel";
 import { withTokenNames } from "@/lib/token-names";
 import { SeedListForm } from "@/components/seed-list-form";
+import { T } from "@/components/t";
 
 export const metadata: Metadata = { title: "Radar settings" };
 export const dynamic = "force-dynamic";
@@ -70,30 +71,30 @@ export default async function RadarSettingsPage() {
     <>
       <RadarNav active="settings" />
       <PageHeader
-        title="Radar settings"
-        subtitle="Enable or disable each discovery source and set its cadence and limits. Values stay inside hard maxima; every change is recorded in the audit log (see History)."
-        actions={<><Link href="/radar" className="btn">← Radar</Link><Link href="/radar/history" className="btn">History →</Link>{!live ? <Badge tone="bad" title="Demo data, not chain data">Synthetic demo</Badge> : null}</>}
+        title={<T s={"Radar settings"} />}
+        subtitle={<T s={"Enable or disable each discovery source and set its cadence and limits. Values stay inside hard maxima; every change is recorded in the audit log (see History)."} />}
+        actions={<><Link href="/radar" className="btn"><T s={"← Radar"} /></Link><Link href="/radar/history" className="btn"><T s={"History →"} /></Link>{!live ? <Badge tone="bad" title="Demo data, not chain data"><T s={"Synthetic demo"} /></Badge> : null}</>}
       />
       <div className="mb-4">
-        <Notice tone="info" title="Limits protect your provider budget">
+        <Notice tone="info" title={<T s={"Limits protect your provider budget"} />}>
           Sources that call a provider are also bounded by the daily API cap ({cfg.dailyApiCap}/day) and the automation share. A blank number restores the default. Fields this form does not edit keep their stored values.
         </Notice>
       </div>
       {"error" in load ? (
-        <Notice tone="bad" title="Could not load settings">{load.error}</Notice>
+        <Notice tone="bad" title={<T s={"Could not load settings"} />}>{load.error}</Notice>
       ) : (
         <div className="space-y-4">
           <ProviderHealthPanel report={health} />
           <section aria-labelledby="src-h" className="space-y-3">
-            <h2 id="src-h" className="text-sm font-semibold">Sources</h2>
+            <h2 id="src-h" className="text-sm font-semibold"><T s={"Sources"} /></h2>
             {load.forms.map((f) => <SourceConfigForm key={f.id} {...f} />)}
           </section>
           <section aria-labelledby="qual-h" className="space-y-3">
-            <h2 id="qual-h" className="text-sm font-semibold">Qualification rules</h2>
+            <h2 id="qual-h" className="text-sm font-semibold"><T s={"Qualification rules"} /></h2>
             <QualificationForm values={load.qualification} version={QUALIFICATION_VERSION} />
           </section>
           <section aria-labelledby="tokqual-h" className="space-y-3">
-            <h2 id="tokqual-h" className="text-sm font-semibold">Token qualification rules</h2>
+            <h2 id="tokqual-h" className="text-sm font-semibold"><T s={"Token qualification rules"} /></h2>
             <TokenQualificationForm values={load.tokenSettings} version={TOKEN_QUALIFICATION_VERSION} />
           </section>
           <TokenTargetsPanel targets={await withTokenNames(load.targets)} liveMode={live} hasProvider={Boolean(cfg.heliusKey)} />

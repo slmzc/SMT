@@ -1,5 +1,10 @@
 # SMR_PROGRESS.md — SMR 2.0 checkpoint (resume file)
 
+## Status after v0.7.22 (profiles, clues, measured score, Tamil, 2026-12-02)
+- `entity-intel.ts`, `lib/entity.ts`, `lib/holdings.ts`, `components/expand-graph.tsx`, `components/t.tsx`. No migration; next free: 0031.
+- Profile grouping and every buyer clue are inference. Holdings are not stored (5 minute cache).
+- Still English: composed sentences, server messages. Verify live: holdings, prices.
+
 ## Status after v0.7.19 (alerts and signal results, 2026-12-02)
 - Built: M16 Telegram alerts (default OFF), signal log with 1h/24h/7d outcomes, sell/move panel, status card, entry market cap, radar risk warnings, bot filter, weak exchange matching. See `docs/alerts.md`.
 - Migration 0030 added. Next free migration: 0031.

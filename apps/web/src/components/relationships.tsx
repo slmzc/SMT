@@ -13,6 +13,7 @@ import Link from "next/link";
 import { formatAmount, formatDateTime, formatPct } from "@/lib/format";
 import { addCounterpartyAction } from "@/app/wallets/actions";
 import { Badge, EvidenceBadge } from "./ui";
+import { T } from "@/components/t";
 
 const TYPE_LABEL: Record<RelationshipEdge["type"], string> = {
   transfer: "Transfer",
@@ -26,7 +27,7 @@ const isSynthSig = (s: string) => s.startsWith("synthetic-");
 export function AddressChip({ address, lookup, entities, perspective }: { address: string; lookup?: WalletLookup; entities: EntityIndex; perspective?: string }) {
   const ent = entities.get("solana", address);
   const short = shortAddress(address, 5, 5);
-  if (address === perspective) return <span className="rounded-md bg-accent/10 px-1.5 py-0.5 text-xs font-medium text-accent">this wallet</span>;
+  if (address === perspective) return <span className="rounded-md bg-accent/10 px-1.5 py-0.5 text-xs font-medium text-accent"><T s={"this wallet"} /></span>;
   return (
     <span className="inline-flex flex-wrap items-center gap-1.5">
       {ent ? <Badge tone="warn" title={`Known ${ENTITY_KIND_LABEL[ent.kind]} — treated as shared infrastructure`}>{ent.label}</Badge> : null}
@@ -49,7 +50,7 @@ function EvidenceTable({ edge, tokens }: { edge: RelationshipEdge; tokens?: Read
       <table className="w-full min-w-[520px] text-xs">
         <thead>
           <tr className="border-b border-line">
-            <th className="th">When</th><th className="th">Transaction</th><th className="th">Asset</th><th className="th text-right">Amount</th><th className="th">Role</th>
+            <th className="th"><T s={"When"} /></th><th className="th"><T s={"Transaction"} /></th><th className="th"><T s={"Asset"} /></th><th className="th text-right"><T s={"Amount"} /></th><th className="th"><T s={"Role"} /></th>
           </tr>
         </thead>
         <tbody className="divide-y divide-line">
@@ -99,7 +100,7 @@ export function EdgeList({
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-sm">
               <Badge tone={e.type === "funding" ? "accent" : "neutral"}>{TYPE_LABEL[e.type]}</Badge>
               <EvidenceBadge kind={e.isSynthetic ? "synthetic" : e.basis === "observed" ? "observed" : "inference"} />
-              {e.viaInfrastructure ? <Badge tone="warn" title="An endpoint is a known entity or a detected hub; confidence is cut and this edge can never seed a cluster">shared infrastructure</Badge> : null}
+              {e.viaInfrastructure ? <Badge tone="warn" title="An endpoint is a known entity or a detected hub; confidence is cut and this edge can never seed a cluster"><T s={"shared infrastructure"} /></Badge> : null}
               <span className="inline-flex flex-wrap items-center gap-1.5">
                 <AddressChip address={e.from} lookup={lookup.get(e.from)} entities={entities} perspective={perspective} />
                 <span aria-label={e.directed ? "to" : "and"} className="text-muted">{e.directed ? "→" : "↔"}</span>
@@ -115,14 +116,14 @@ export function EdgeList({
             <details className="mt-1.5">
               <summary className="cursor-pointer text-xs text-accent">Evidence ({e.evidenceCount}) & caveat</summary>
               <div className="mt-2 space-y-2">
-                <p className="rounded-md bg-warn/10 px-2 py-1.5 text-xs text-fg/85"><span className="font-medium">Caveat: </span>{CAVEATS[e.type]}</p>
+                <p className="rounded-md bg-warn/10 px-2 py-1.5 text-xs text-fg/85"><span className="font-medium"><T s={"Caveat:"} />{" "}</span>{CAVEATS[e.type]}</p>
                 <EvidenceTable edge={e} tokens={tokens} />
                 {addable ? (
                   <form action={addCounterpartyAction} className="flex items-center gap-2">
                     <input type="hidden" name="address" value={other!} />
                     <input type="hidden" name="from" value={perspective} />
-                    <button className="btn text-xs">Add counterparty to wallet database</button>
-                    <span className="text-[11px] text-muted">Recorded as a discovery with provenance — never as proof of common ownership.</span>
+                    <button className="btn text-xs"><T s={"Add counterparty to wallet database"} /></button>
+                    <span className="text-[11px] text-muted"><T s={"Recorded as a discovery with provenance — never as proof of common ownership."} /></span>
                   </form>
                 ) : null}
               </div>

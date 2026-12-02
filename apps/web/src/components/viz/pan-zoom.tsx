@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { T } from "@/components/t";
 
 export interface View { x: number; y: number; k: number }
 const HOME: View = { x: 0, y: 0, k: 1 };
@@ -74,8 +75,8 @@ export function ZoomButtons({ zoom, reset, fullscreen, children }: { zoom: (f: n
     <div className="flex flex-wrap items-center gap-1">
       <button type="button" className="btn" onClick={() => zoom(1.25)} aria-label="Zoom in">＋</button>
       <button type="button" className="btn" onClick={() => zoom(1 / 1.25)} aria-label="Zoom out">－</button>
-      <button type="button" className="btn" onClick={reset}>Reset</button>
-      <button type="button" className="btn" onClick={fullscreen}>Full screen</button>
+      <button type="button" className="btn" onClick={reset}><T s={"Reset"} /></button>
+      <button type="button" className="btn" onClick={fullscreen}><T s={"Full screen"} /></button>
       {children}
     </div>
   );

@@ -27,6 +27,7 @@ import { describeEvent } from "@/lib/activity-view";
 import { getWalletMonitorRepository } from "@/lib/repository";
 import { getTokenNames } from "@/lib/token-names";
 import { getMonitorSettings } from "@/lib/runtime-settings";
+import { T } from "@/components/t";
 
 export const dynamic = "force-dynamic";
 
@@ -179,8 +180,8 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
       <div className="mt-3 grid gap-3 lg:grid-cols-3">
         <section className="card card-pad lg:col-span-2" aria-labelledby="cands-h">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h2 id="cands-h" className="text-sm font-semibold">Wallet candidate queue</h2>
-            <Link href="/radar/candidates" className="btn">Review candidates →</Link>
+            <h2 id="cands-h" className="text-sm font-semibold"><T s={"Wallet candidate queue"} /></h2>
+            <Link href="/radar/candidates" className="btn"><T s={"Review candidates →"} /></Link>
           </div>
           {candidates.ok ? (
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
@@ -192,19 +193,19 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
               ))}
             </div>
           ) : (
-            <p className="text-sm text-muted">Candidate counts are unavailable.</p>
+            <p className="text-sm text-muted"><T s={"Candidate counts are unavailable."} /></p>
           )}
           <p className="mt-3 text-xs text-muted">Last discovery run: {lastRun ? timeAgo(lastRun) : "none yet"}. A candidate is a lead to investigate, never a recommendation.</p>
           <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <Stat label="Campaigns" value={num(campaigns, (c) => c.length)} hint="reverse discovery" />
-            <Stat label="Wallets" value={num(walletStats, (s) => s.total)} hint={walletStats.ok ? `${walletStats.value.scored} scored` : "unavailable"} />
-            <Stat label="Watchlisted" value={num(walletStats, (s) => s.watchlisted)} />
-            <Stat label="Archived" value={num(walletStats, (s) => s.archived)} />
+            <Stat label={<T s={"Campaigns"} />} value={num(campaigns, (c) => c.length)} hint={<T s={"reverse discovery"} />} />
+            <Stat label={<T s={"Wallets"} />} value={num(walletStats, (s) => s.total)} hint={walletStats.ok ? `${walletStats.value.scored} scored` : "unavailable"} />
+            <Stat label={<T s={"Watchlisted"} />} value={num(walletStats, (s) => s.watchlisted)} />
+            <Stat label={<T s={"Archived"} />} value={num(walletStats, (s) => s.archived)} />
           </div>
         </section>
 
         <section className="card card-pad" aria-labelledby="sys-h">
-          <h2 id="sys-h" className="mb-3 text-sm font-semibold">System status</h2>
+          <h2 id="sys-h" className="mb-3 text-sm font-semibold"><T s={"System status"} /></h2>
           <dl className="space-y-2 text-sm">
             <Row k="Product"><Badge tone="accent">{PRODUCT} · {v.fullLabel}</Badge></Row>
             <Row k="Data mode"><Badge tone={cfg.mode === "live" ? "good" : cfg.mode === "demo" ? "bad" : "warn"}>{cfg.mode}</Badge></Row>
@@ -216,13 +217,13 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
             <Row k="Health">{/* eslint-disable-next-line @next/next/no-html-link-for-pages -- API route, not a page */}
 <a className="text-accent underline" href="/api/health">/api/health</a></Row>
           </dl>
-          <p className="mt-3 text-xs text-muted">Provider adapters are fixture-tested only; verify against live APIs before relying on them.</p>
+          <p className="mt-3 text-xs text-muted"><T s={"Provider adapters are fixture-tested only; verify against live APIs before relying on them."} /></p>
         </section>
       </div>
 
       <section className="card card-pad mt-3" aria-labelledby="ms-h">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h2 id="ms-h" className="text-sm font-semibold">SMR 2.0 milestones (M0–M18)</h2>
+          <h2 id="ms-h" className="text-sm font-semibold"><T s={"SMR 2.0 milestones (M0–M18)"} /></h2>
           <div className="flex flex-wrap gap-2 text-xs">
             <Badge tone="good">{sum.done} implemented</Badge>
             <Badge tone="warn">{sum.partial} partial</Badge>

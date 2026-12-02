@@ -7,6 +7,7 @@ import { formatInt } from "@/lib/format";
 import { CandidateTable } from "@/components/candidate-table";
 import { RadarNav } from "@/components/radar-nav";
 import { Badge, Notice, PageHeader } from "@/components/ui";
+import { T, TOption } from "@/components/t";
 
 export const metadata: Metadata = { title: "Radar candidates" };
 export const dynamic = "force-dynamic";
@@ -41,44 +42,44 @@ export default async function CandidatesPage({ searchParams }: { searchParams: P
     <>
       <RadarNav active="candidates" />
       <PageHeader
-        title="Radar candidates"
-        subtitle="Every discovered wallet with the reason it was found and the source that found it. Requeue, reject, archive, restore or watch a candidate; every manual move is written to its status history."
-        actions={<><Link href="/radar" className="btn">← Radar</Link>{demo ? <Badge tone="bad" title="Demo data, not chain data">Synthetic demo</Badge> : null}</>}
+        title={<T s={"Radar candidates"} />}
+        subtitle={<T s={"Every discovered wallet with the reason it was found and the source that found it. Requeue, reject, archive, restore or watch a candidate; every manual move is written to its status history."} />}
+        actions={<><Link href="/radar" className="btn"><T s={"← Radar"} /></Link>{demo ? <Badge tone="bad" title="Demo data, not chain data"><T s={"Synthetic demo"} /></Badge> : null}</>}
       />
       <div className="mb-4 space-y-3">
-        <Notice tone="warn" title="A candidate is a lead, not a recommendation">
-          Priority is a processing order only. <strong>Qualified</strong> means a preliminary screen was passed — it is not a score (scoring is M5).
+        <Notice tone="warn" title={<T s={"A candidate is a lead, not a recommendation"} />}>
+          Priority is a processing order only. <strong><T s={"Qualified"} /></strong> means a preliminary screen was passed — it is not a score (scoring is M5).
         </Notice>
-        {demo ? <Notice tone="info" title="Synthetic demo">Demo mode: everything below is synthetic data, not real chain data.</Notice> : null}
+        {demo ? <Notice tone="info" title={<T s={"Synthetic demo"} />}><T s={"Demo mode: everything below is synthetic data, not real chain data."} /></Notice> : null}
       </div>
 
       <form method="get" className="card card-pad mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-[repeat(3,1fr)_auto] lg:items-end" role="search" aria-label="Filter candidates">
         <div>
-          <label className="label" htmlFor="c-status">Status</label>
+          <label className="label" htmlFor="c-status"><T s={"Status"} /></label>
           <select id="c-status" name="status" defaultValue={q.status ?? ""} className="input">
-            <option value="">All</option>
+            <TOption value="" s={"All"} />
             {CANDIDATE_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
           </select>
         </div>
         <div>
-          <label className="label" htmlFor="c-source">Source</label>
+          <label className="label" htmlFor="c-source"><T s={"Source"} /></label>
           <input id="c-source" name="source" list="c-sources" defaultValue={q.source ?? ""} placeholder="e.g. early-buyers" className="input" />
           <datalist id="c-sources">{"sourceIds" in load ? load.sourceIds.map((id) => <option key={id} value={id} />) : null}</datalist>
         </div>
         <div>
-          <label className="label" htmlFor="c-sort">Sort</label>
+          <label className="label" htmlFor="c-sort"><T s={"Sort"} /></label>
           <select id="c-sort" name="sort" defaultValue={q.sort} className="input">
             {CANDIDATE_SORT_KEYS.map((s) => <option key={s} value={s}>{SORT_LABEL[s]}</option>)}
           </select>
         </div>
         <div className="flex items-center gap-2">
-          <button className="btn btn-primary" type="submit">Apply</button>
-          <Link href="/radar/candidates" className="btn">Reset</Link>
+          <button className="btn btn-primary" type="submit"><T s={"Apply"} /></button>
+          <Link href="/radar/candidates" className="btn"><T s={"Reset"} /></Link>
         </div>
       </form>
 
       {"error" in load ? (
-        <Notice tone="bad" title="Could not load candidates">{load.error}</Notice>
+        <Notice tone="bad" title={<T s={"Could not load candidates"} />}>{load.error}</Notice>
       ) : (
         <>
           <p className="mb-2 text-xs text-muted">{formatInt(load.total)} candidate{load.total === 1 ? "" : "s"}{filtered ? " match the filters" : ""} · page {q.page} of {totalPages}</p>
@@ -89,7 +90,7 @@ export default async function CandidatesPage({ searchParams }: { searchParams: P
                   <h2 className="mb-1 flex flex-wrap items-center gap-2 text-sm font-semibold">
                     <Badge tone="warn">{g.code}</Badge>
                     <span className="font-normal text-muted">{g.rows.length} on this page</span>
-                    {g.separate ? <Badge tone="info" title="Shown separately (D5)">retry exhausted — one-click requeue</Badge> : null}
+                    {g.separate ? <Badge tone="info" title="Shown separately (D5)"><T s={"retry exhausted — one-click requeue"} /></Badge> : null}
                   </h2>
                   {reasonNote(g.code === "unspecified" ? null : g.code) ? <p className="mb-2 text-xs text-muted">{reasonNote(g.code)}</p> : null}
                   <CandidateTable rows={g.rows} empty={candidateEmptyView(filtered)} />
@@ -101,8 +102,8 @@ export default async function CandidatesPage({ searchParams }: { searchParams: P
           )}
           {totalPages > 1 ? (
             <nav className="mt-3 flex items-center justify-between text-sm" aria-label="Pagination">
-              {q.page > 1 ? <Link className="btn" href={href({ page: q.page - 1 })}>← Previous</Link> : <span />}
-              {q.page < totalPages ? <Link className="btn" href={href({ page: q.page + 1 })}>Next →</Link> : <span />}
+              {q.page > 1 ? <Link className="btn" href={href({ page: q.page - 1 })}><T s={"← Previous"} /></Link> : <span />}
+              {q.page < totalPages ? <Link className="btn" href={href({ page: q.page + 1 })}><T s={"Next →"} /></Link> : <span />}
             </nav>
           ) : null}
         </>

@@ -7,6 +7,7 @@ import { getBacktrackRepository, getConfig } from "@/lib/repository";
 import { addBudgetAction, runBacktrackAction } from "../actions";
 import { Badge, EmptyState, Notice, PageHeader, Stat } from "@/components/ui";
 import { formatDateTime } from "@/lib/format";
+import { T } from "@/components/t";
 
 export const metadata: Metadata = { title: "Backtracking campaign" };
 export const dynamic = "force-dynamic";
@@ -32,40 +33,40 @@ export default async function CampaignPage({ params, searchParams }: { params: P
     <>
       <PageHeader
         title={campaign.name}
-        subtitle="Each run processes up to 3 steps (a source token or a wallet) and saves progress. States come from the wallet qualification gates only."
+        subtitle={<T s={"Each run processes up to 3 steps (a source token or a wallet) and saves progress. States come from the wallet qualification gates only."} />}
         actions={
           <form action={runBacktrackAction}>
             <input type="hidden" name="id" value={id} />
             <button type="submit" className="btn btn-primary" disabled={!live || done || campaign.status === "budget_exhausted"}>
-              {campaign.status === "draft" ? "Start" : "Resume"}
+              {campaign.status === "draft" ? <T s={"Start"} /> : <T s={"Resume"} />}
             </button>
           </form>
         }
       />
       <div className="space-y-4">
-        <Link href="/campaigns" className="text-sm underline">All campaigns</Link>
-        {!live ? <Notice tone="warn" title="Runs are not available">A connected database and HELIUS_API_KEY are needed.</Notice> : null}
+        <Link href="/campaigns" className="text-sm underline"><T s={"All campaigns"} /></Link>
+        {!live ? <Notice tone="warn" title={<T s={"Runs are not available"} />}>A connected database and HELIUS_API_KEY are needed.</Notice> : null}
         {message ?? campaign.note ? <Notice tone="info" title={campaign.status.replace("_", " ")}>{message ?? campaign.note}</Notice> : null}
         {campaign.status === "budget_exhausted" && campaign.settings.maxApiCalls < BACKTRACK_LIMITS.maxApiCalls ? (
           <form action={addBudgetAction} className="card card-pad flex flex-wrap items-end gap-3">
             <input type="hidden" name="id" value={id} />
             <div>
-              <label className="label" htmlFor="extra">Extra API calls</label>
+              <label className="label" htmlFor="extra"><T s={"Extra API calls"} /></label>
               <input id="extra" name="extra" type="number" min={1} max={BACKTRACK_LIMITS.maxApiCalls - campaign.settings.maxApiCalls} defaultValue={Math.min(50, BACKTRACK_LIMITS.maxApiCalls - campaign.settings.maxApiCalls)} className="input" />
             </div>
-            <button type="submit" className="btn">Add budget</button>
+            <button type="submit" className="btn"><T s={"Add budget"} /></button>
           </form>
         ) : null}
 
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <Stat label="Source tokens done" value={`${s.tokens.done}/${s.tokens.total}`} hint={`${s.tokens.partial} partial history, ${s.tokens.failed} failed`} />
-          <Stat label="Wallets investigated" value={`${s.wallets.done}/${s.wallets.total}`} hint={`${s.wallets.pending} pending, ${s.wallets.failed} failed, ${s.wallets.skipped} skipped`} />
-          <Stat label="Repeat early buyers" value={s.wallets.repeat} hint={`${campaign.belowMinimum} below minimum, ${campaign.overCap} over wallet cap`} />
-          <Stat label="API calls" value={`${campaign.apiCallsUsed}/${campaign.settings.maxApiCalls}`} />
+          <Stat label={<T s={"Source tokens done"} />} value={`${s.tokens.done}/${s.tokens.total}`} hint={`${s.tokens.partial} partial history, ${s.tokens.failed} failed`} />
+          <Stat label={<T s={"Wallets investigated"} />} value={`${s.wallets.done}/${s.wallets.total}`} hint={`${s.wallets.pending} pending, ${s.wallets.failed} failed, ${s.wallets.skipped} skipped`} />
+          <Stat label={<T s={"Repeat early buyers"} />} value={s.wallets.repeat} hint={`${campaign.belowMinimum} below minimum, ${campaign.overCap} over wallet cap`} />
+          <Stat label={<T s={"API calls"} />} value={`${campaign.apiCallsUsed}/${campaign.settings.maxApiCalls}`} />
         </div>
 
         <section className="card card-pad space-y-2">
-          <h2 className="font-medium">Source tokens</h2>
+          <h2 className="font-medium"><T s={"Source tokens"} /></h2>
           {tokens.map((t) => (
             <div key={t.tokenId} className="flex flex-wrap items-center justify-between gap-2 text-sm">
               <div>
@@ -78,7 +79,7 @@ export default async function CampaignPage({ params, searchParams }: { params: P
         </section>
 
         {wallets.length === 0 ? (
-          <EmptyState title="No candidate wallets yet">{done ? "No wallet met the repeat minimum." : "Wallets appear after all source tokens are processed."}</EmptyState>
+          <EmptyState title={<T s={"No candidate wallets yet"} />}>{done ? <T s={"No wallet met the repeat minimum."} /> : <T s={"Wallets appear after all source tokens are processed."} />}</EmptyState>
         ) : (
           wallets.map((w) => (
             <section key={w.address} className="card card-pad space-y-2 text-sm">
@@ -99,7 +100,7 @@ export default async function CampaignPage({ params, searchParams }: { params: P
                 {w.evidence.map((e) => (
                   <li key={e.tokenId}>
                     <span title={e.mint}>{nameOf(e.mint, e.symbol)}</span>: bought {when(e.firstBuyAt)}{e.rank ? `, #${e.rank} ${e.launchReached ? "from launch" : "earliest observed"}` : ""} •{" "}
-                    <a className="underline" href={`https://solscan.io/tx/${encodeURIComponent(e.signature)}`} target="_blank" rel="noreferrer">transaction</a>
+                    <a className="underline" href={`https://solscan.io/tx/${encodeURIComponent(e.signature)}`} target="_blank" rel="noreferrer"><T s={"transaction"} /></a>
                   </li>
                 ))}
               </ul>
