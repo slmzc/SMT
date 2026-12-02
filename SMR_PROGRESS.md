@@ -221,3 +221,5 @@ Done: instant address preview, direct add, team detection, wallet record grades,
 - No migration, no new environment variables.
 - Limits: money through exchanges cannot be traced; a successor is an inference; supply, 3-step reads and successor search are not verified against live Helius. Demo data has no moved wallet (covered by a unit test only).
 
+## Checkpoint 2026-12-02 — v0.7.18
+- Done: sorting fix in the winner map list, map boxes and funded wallet list. No migration, no new environment variables.

@@ -31,7 +31,7 @@ export function OperatorList({ operators, watched, limit = 12, byGain = false }:
             <WatchMainButton address={o.main} watched={watched.has(o.main)} />
           </div>
           <ul className="mt-2 space-y-1.5 border-l-2 border-accent/50 pl-3 text-sm">
-            {o.funded.slice(0, 15).map((f) => (
+            {[...o.funded].sort((a, b) => b.sol - a.sol).slice(0, 15).map((f) => (
               <li key={f.address} className="flex flex-wrap items-center gap-x-2">
                 <span aria-hidden className="h-1.5 rounded-full bg-accent" style={{ width: `${12 + (f.sol / most) * 68}px` }} />
                 <span className="tabular-nums">{f.sol.toFixed(2)} SOL →</span>

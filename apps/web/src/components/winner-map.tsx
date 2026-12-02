@@ -25,8 +25,13 @@ export function WinnerMap({ links, devs = [] }: { links: WinnerLink[]; devs?: st
     && (!q || [l.wallet, l.mint, l.walletLabel, l.tokenLabel].some((v) => v.toLowerCase().includes(q))));
   const count = (key: "wallet" | "mint") => {
     const m = new Map<string, number>();
-    for (const l of kept) m.set(l[key], (m.get(l[key]) ?? 0) + 1);
-    return [...m].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+    const best = new Map<string, number>();
+    for (const l of kept) {
+      m.set(l[key], (m.get(l[key]) ?? 0) + 1);
+      best.set(l[key], Math.max(best.get(l[key]) ?? 0, l.roi ?? 0));
+    }
+    // Most wins first; equal counts by the biggest gain.
+    return [...m].sort((a, b) => b[1] - a[1] || best.get(b[0])! - best.get(a[0])! || a[0].localeCompare(b[0]));
   };
   const wallets = count("wallet").slice(0, 20);
   const tokens = count("mint").slice(0, 20);
@@ -75,7 +80,7 @@ export function WinnerMap({ links, devs = [] }: { links: WinnerLink[]; devs?: st
         </div>
       )}
       {selected ? (
-        <ul className="text-sm">{links.filter((l) => l.wallet === selected || l.mint === selected).slice(0, 20).map((l) => <li key={`${l.wallet}${l.mint}`}>{l.walletLabel} on {l.tokenLabel}: <b className="text-good">{l.roi !== null ? `+${Math.round(l.roi)}%` : "won"}</b></li>)}</ul>
+        <ul className="text-sm">{links.filter((l) => l.wallet === selected || l.mint === selected).sort((a, b) => (b.roi ?? -Infinity) - (a.roi ?? -Infinity)).slice(0, 20).map((l) => <li key={`${l.wallet}${l.mint}`}>{l.walletLabel} on {l.tokenLabel}: <b className="text-good">{l.roi !== null ? `+${Math.round(l.roi)}%` : "won"}</b></li>)}</ul>
       ) : null}
       {first ? <Link className="btn" href={`/wallets/${first.walletId}`}>Open {first.walletLabel}</Link> : <p className="text-xs text-muted">The number is how many wins are recorded; a thicker line is a bigger gain. The 20 busiest wallets and tokens are drawn.</p>}
     </div>

@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.7.18] - 2026-12-02
+### Fixed
+- Winning Wallets: the list under "Who won on what" now runs from the largest gain to the smallest. Boxes with equal win counts are ordered by biggest gain, and the wallets paid by a main wallet by amount.
+
 ## [0.7.17] - 2026-12-02
 ### Added
 - Main wallet search now goes up to 3 steps back. Token analysis reads the pass-through wallets behind buyers (only wallets that do not trade are stepped over; an earlier payment must cover at least 80% of what was passed on).
