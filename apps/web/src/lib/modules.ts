@@ -22,6 +22,7 @@ export const MODULES: ModuleDef[] = [
     planned: ["Discovery sources: early buyers, top traders, large holders, launch participants", "Candidate queue with workflow: new → queued → investigating → qualified / rejected / archived", "Discovery reason + provenance for every candidate; rejection reasons recorded", "Per-source limits, retry and backoff"],
     guardrails: ["Candidates attach to the canonical wallet record (no duplicates)", "Provider limits are respected"],
   },
+  { slug: "winners", title: "Winning Wallets", group: "Intelligence", milestone: "M7", status: "live", purpose: "Wallets with large realized gains and the tokens they gained on.", planned: [], guardrails: [] },
   { slug: "wallets", title: "Wallet Database", group: "Intelligence", milestone: "M1", status: "live", purpose: "Permanent, deduplicated wallet records with provenance, tags, notes and history.", planned: [], guardrails: [] },
   {
     slug: "clusters", title: "Clusters", group: "Intelligence", milestone: "M10", status: "live",

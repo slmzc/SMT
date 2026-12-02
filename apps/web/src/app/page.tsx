@@ -37,7 +37,7 @@ const STATUS_TEXT: Record<SmrStatus, string> = { done: "implemented", partial: "
 
 const TASKS = [
   { href: "/wallets", icon: "👛", title: "Check a wallet", text: "Add an address, load its trades and see its connections as a picture." },
-  { href: "/tokens", icon: "🪙", title: "Check a token", text: "Add a token and run its safety and liquidity checks." },
+  { href: "/tokens", icon: "🪙", title: "Check a token", text: "Add a token: its early buyers and winning wallets are found for you." },
   { href: "/relationships", icon: "🕸️", title: "See who is connected", text: "A map of which address sent money to which." },
   { href: "/activity", icon: "📡", title: "Follow live trades", text: "Watch what your chosen wallets buy and sell." },
 ];

@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.7.12] - 2026-12-02
+
+### Early buyers, winning wallets and connection maps
+
+- Fixed "early buyers never appear": a button on the token page (started automatically after adding a Solana token) reads the mint's first transactions oldest-first, without needing the qualification queue. Buys without a provider swap summary are now read from balance changes.
+- Each buyer's trades and money transfers are loaded in bounded steps; results per token, winners saved with the tokens they won on (new `/winners` page and tag `token-winner`).
+- Bubble map of connections on the token page and on each cluster, with reasons in words and tokens members share. Clusters are rebuilt after an analysis.
+- Demo mode shows the whole flow with synthetic data. No migration. Oldest-first paging and balance parsing are NOT verified against the live provider.
+
 ## [0.7.11] - 2026-12-02
 
 ### Easier to use: token names, connection picture, search

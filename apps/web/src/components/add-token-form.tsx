@@ -1,10 +1,16 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { intakeTokenAction, type TokenIntakeState } from "@/app/tokens/actions";
 
 export function AddTokenForm() {
   const [state, action, pending] = useActionState<TokenIntakeState | null, FormData>(intakeTokenAction, null);
+  const router = useRouter();
+  // A newly added Solana token goes straight to its page, which starts finding early buyers.
+  useEffect(() => {
+    if (state?.ok && state.tokenId && state.analyze) router.push(`/tokens/${state.tokenId}?analyze=1`);
+  }, [state, router]);
   return (
     <form action={action} className="card card-pad grid gap-3 sm:grid-cols-2 lg:grid-cols-[160px_1.4fr_120px_120px_1fr_auto] lg:items-end">
       <div>
@@ -32,7 +38,7 @@ export function AddTokenForm() {
         <label className="label" htmlFor="token-name">Name</label>
         <input id="token-name" name="name" maxLength={120} className="input" placeholder="Optional" />
       </div>
-      <button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : "Add token"}</button>
+      <button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : "Add & analyze"}</button>
       {state ? <p role="status" className={`sm:col-span-2 lg:col-span-7 text-sm ${state.ok ? "text-good" : "text-bad"}`}>{state.message}</p> : null}
     </form>
   );

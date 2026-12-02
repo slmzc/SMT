@@ -1,4 +1,5 @@
 import { SOL_MINT, quoteKindOf, type Trade } from "./analytics";
+import { swapFromBalances } from "./swap-balance";
 
 /**
  * Normalizes Helius "enhanced transactions" (type SWAP) into Trade rows for ONE wallet.
@@ -65,7 +66,12 @@ export function normalizeHeliusSwap(tx: unknown, wallet: string): NormalizeOutco
   if (!Number.isFinite(ts) || ts <= 0) return { status: "unparsed", reason: "missing timestamp" };
   const events = isRec(tx.events) ? tx.events : null;
   const swap = events && isRec(events.swap) ? events.swap : null;
-  if (!swap) return { status: "unparsed", reason: "no swap event" };
+  if (!swap) {
+    const b = swapFromBalances(tx, wallet);
+    if (!b) return { status: "unparsed", reason: "no swap event" };
+    const { wallet: _wallet, ...legsOf } = b;
+    return { status: "parsed", trades: [{ ...legsOf, signature, blockTime: new Date(ts * 1000).toISOString(), source: typeof tx.source === "string" && tx.source ? tx.source : "UNKNOWN", quoteKind: quoteKindOf(b.quoteMint) }] };
+  }
 
   const ins = legs(swap.nativeInput, swap.tokenInputs, wallet);
   const outs = legs(swap.nativeOutput, swap.tokenOutputs, wallet);

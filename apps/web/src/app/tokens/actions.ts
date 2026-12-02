@@ -11,6 +11,8 @@ export interface TokenIntakeState {
   ok: boolean;
   message: string;
   tokenId?: string;
+  /** true = open the token page and start the buyer analysis. */
+  analyze?: boolean;
 }
 
 export async function intakeTokenAction(_prev: TokenIntakeState | null, formData: FormData): Promise<TokenIntakeState> {
@@ -51,6 +53,7 @@ export async function intakeTokenAction(_prev: TokenIntakeState | null, formData
     return {
       ok: true,
       tokenId: res.token.id,
+      analyze: res.token.chain === "solana",
       message: (res.tokenCreated
         ? `Token research record created for ${res.token.symbol ?? res.token.address}.`
         : `Token already registered — intake history ${res.eventAdded ? "updated" : "unchanged"}.`) + resolved,

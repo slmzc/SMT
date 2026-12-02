@@ -1,4 +1,5 @@
 import { quoteKindOf, type QuoteKind } from "./analytics";
+import { swapFromBalances } from "./swap-balance";
 import { emptyIngestStats, ingestCandidates, type IngestContext, type IngestStats } from "./discovery-ingest";
 import { validateDiscoveryTargetMint, type DiscoveryRepository } from "./discovery-repository";
 import type { CandidateEvidence, DiscoveryReasonCode, RawCandidate } from "./discovery-types";
@@ -180,18 +181,25 @@ export function normalizeTokenBuyers(txs: readonly unknown[], mint: string): Nor
       summary.ignored++;
       continue;
     }
-    if (tx.type !== "SWAP") {
-      summary.ignored++;
-      continue;
-    }
     const ts = Number(tx.timestamp);
     if (!Number.isFinite(ts) || ts <= 0) {
       bad("missing timestamp");
       continue;
     }
     const events = isRec(tx.events) ? tx.events : null;
-    const swap = events && isRec(events.swap) ? events.swap : null;
+    const swap = tx.type === "SWAP" && events && isRec(events.swap) ? events.swap : null;
     if (!swap) {
+      // No swap summary: the fee payer's own balance changes can still show a clear buy or sell of this token.
+      const b = swapFromBalances(tx, nonEmpty(tx.feePayer) ?? "");
+      if (b && b.tokenMint === mint && Number.isFinite(ts) && ts > 0) {
+        summary.parsed++;
+        summary.events.push({ ...b, quoteKind: quoteKindOf(b.quoteMint), blockTime: new Date(ts * 1000).toISOString(), signature, source: nonEmpty(tx.source) ?? "UNKNOWN" });
+        continue;
+      }
+      if (tx.type !== "SWAP") {
+        summary.ignored++;
+        continue;
+      }
       bad("no swap event");
       continue;
     }

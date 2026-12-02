@@ -47,6 +47,49 @@ export class HeliusProvider implements TradeHistoryProvider, TransferHistoryProv
   }
 
   /**
+   * Oldest transactions of a mint first (`sort-order=asc`, `after-signature` paging), so early buyers are in the first pages.
+   * No `type` filter: bonding-curve buys are not always labelled SWAP. Not exercised against the live service.
+   */
+  async fetchTokenEarliestHistory(mint: string, opts: { maxPages: number }): Promise<RawHistoryPage> {
+    const transactions: unknown[] = [];
+    let after: string | undefined;
+    let pagesFetched = 0;
+    let reachedEnd = false;
+    let rateLimited = false;
+    while (pagesFetched < opts.maxPages) {
+      const url = new URL(`${BASE}/${encodeURIComponent(mint)}/transactions`);
+      url.searchParams.set("api-key", this.apiKey);
+      url.searchParams.set("sort-order", "asc");
+      url.searchParams.set("limit", String(PAGE_SIZE));
+      if (after) url.searchParams.set("after-signature", after);
+      let res: Response;
+      try {
+        res = await this.fetchImpl(url, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(15_000), cache: "no-store" });
+      } catch {
+        throw new ProviderError("Could not reach Helius (network error or timeout).");
+      }
+      if (res.status === 429) {
+        rateLimited = true;
+        break;
+      }
+      if (res.status === 401 || res.status === 403) throw new ProviderError("Helius rejected the API key (check HELIUS_API_KEY).", res.status);
+      if (!res.ok) throw new ProviderError(`Helius returned HTTP ${res.status}.`, res.status);
+      const page: unknown = await res.json().catch(() => null);
+      if (!Array.isArray(page)) throw new ProviderError("Helius returned an unexpected response shape.");
+      pagesFetched++;
+      transactions.push(...page);
+      const last = page[page.length - 1] as { signature?: unknown } | undefined;
+      if (page.length < PAGE_SIZE) {
+        reachedEnd = true;
+        break;
+      }
+      if (typeof last?.signature !== "string") break;
+      after = last.signature;
+    }
+    return { transactions, pagesFetched, reachedEnd, rateLimited, nextCursor: null };
+  }
+
+  /**
    * M4.5: Top holders for a token mint via Helius DAS `getTokenAccounts`.
    * UNVERIFIED ASSUMPTION: `getTokenAccounts` on `mainnet.helius-rpc.com` is assumed to accept `{ mint, limit }`
    * and return `{ result: { total, limit, token_accounts: [{ address, owner, amount, ... }] } }`.

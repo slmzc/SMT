@@ -1,5 +1,10 @@
 # SMR_PROGRESS.md — SMR 2.0 checkpoint (resume file)
 
+## Status after v0.7.12 (token analysis, 2026-12-02)
+- `token-analysis.ts`, `network-graph.ts`, `swap-balance.ts`, `/winners`, bubble maps. No new migration; next free: 0030 (0029 still required).
+- Verify live first: Helius `/v0/addresses/{mint}/transactions?sort-order=asc` and the balance-change parser. Helius documents "Parsed Events" as the successor of the Enhanced Transactions API: plan a migration.
+- The analysis is button/intake driven, not a scheduled job.
+
 ## Status after v0.7.11 (ease of use, 2026-12-02)
 - Token names (`token-identity.ts`, `lib/token-names.ts`), connection picture (`flow-graph.ts`, `relationship-graph.tsx`), `/search`, new home page. Migration **0029**. Next free migration: 0030.
 - Apply 0029 on a live database; without it addresses are shown instead of names.

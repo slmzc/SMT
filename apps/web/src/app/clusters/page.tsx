@@ -5,6 +5,9 @@ import { getClusterRepository } from "@/lib/repository";
 import { buildClusterRows, REVIEW_BADGE } from "@/lib/cluster-view";
 import { ClusterReviewForm, RebuildClustersForm } from "@/components/cluster-forms";
 import { Badge, EmptyState, Notice, PageHeader } from "@/components/ui";
+import { NetworkGraph } from "@/components/network-graph";
+import { TokenLabel } from "@/components/token-label";
+import { describeCluster } from "@/lib/cluster-picture";
 
 export const metadata: Metadata = { title: "Cluster intelligence" };
 export const dynamic = "force-dynamic";
@@ -30,6 +33,8 @@ export default async function ClustersPage({ searchParams }: { searchParams: Pro
 
   const view = "error" in load ? null : buildClusterRows(load.clusters, load.feedback, { showDismissed });
   const latest = "error" in load ? undefined : load.runs[0];
+  // Pictures for the first dozen clusters; the rest keep the text summary (bounded database reads).
+  const pictures = new Map(await Promise.all((view?.rows.slice(0, 12) ?? []).map(async (r) => [r.cluster.id, await describeCluster(r.cluster).catch(() => null)] as const)));
 
   return (
     <>
@@ -79,10 +84,31 @@ export default async function ClustersPage({ searchParams }: { searchParams: Pro
                     </div>
                   </div>
                   <p className="mt-1 text-xs text-muted">{evidenceLine}</p>
-                  <div className="mt-2 flex flex-wrap gap-1 text-xs">
+                  {(() => {
+                    const p = pictures.get(c.id);
+                    return p ? (
+                      <div className="mt-3 space-y-3">
+                        <div>
+                          <div className="label">Why are these grouped?</div>
+                          <ul className="list-disc pl-5 text-sm">{p.reasons.map((x) => <li key={x}>{x}</li>)}</ul>
+                        </div>
+                        {p.shared.length ? (
+                          <div>
+                            <div className="label">Tokens more than one of them traded</div>
+                            <ul className="mt-1 flex flex-wrap gap-2">
+                              {p.shared.map((t) => <li key={t.mint} className="flex items-center gap-2 rounded-lg border border-line px-2.5 py-1.5 text-sm"><TokenLabel mint={t.mint} tokens={p.tokens} compact /><span className="text-xs text-muted">{t.traders} wallets{t.winners ? `, ${t.winners} won` : ""}</span></li>)}
+                            </ul>
+                          </div>
+                        ) : null}
+                        <NetworkGraph network={p.network} info={p.info} showLegend={false} />
+                      </div>
+                    ) : (
+                      <div className="mt-2 flex flex-wrap gap-1 text-xs">
                     {c.members.slice(0, 12).map((m) => <span key={m} className="rounded bg-raised px-2 py-1 font-mono" title={m}>{m.slice(0, 8)}…</span>)}
                     {c.members.length > 12 ? <span className="text-muted">+{c.members.length - 12} more</span> : null}
                   </div>
+                    );
+                  })()}
                   {review.feedback ? (
                     <p className="mt-2 text-xs text-muted">
                       {review.status === "changed" ? `Earlier decision on a ${Math.round((review.overlap ?? 0) * 100)}% overlapping member set (${review.feedback.verdict}) — not applied. ` : "Decision: "}

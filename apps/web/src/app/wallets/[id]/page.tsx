@@ -381,7 +381,7 @@ export default async function WalletProfilePage({ params }: { params: Promise<{ 
                   <div className="text-xs text-muted">{formatDateTime(m.capturedAt)} · {m.source}</div>
                   <pre className="mt-1 overflow-x-auto font-mono text-xs">{JSON.stringify(m.metrics, null, 1)}</pre>
                   {Object.keys(m.coverage).length > 0 ? (
-                    <p className="mt-1 text-xs text-warn">Coverage: {JSON.stringify(m.coverage)}</p>
+                    <p className="mt-1 break-all text-xs text-warn">Coverage: {JSON.stringify(m.coverage)}</p>
                   ) : null}
                 </li>
               ))}
