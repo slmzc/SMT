@@ -62,6 +62,7 @@ export async function extractNextQueuedToken(): Promise<QueuedTokenExtractionRes
   ]);
 
   let item: TokenQueueItem | null = await queue.claimNext();
+  const item: TokenQueueItem | null = await queue.claimNext();
   let target: { tokenId: string; chain: TokenQueueItem["chain"]; mint: string } | null = item ? { tokenId: item.tokenId, chain: item.chain, mint: item.address } : null;
   if (!target) {
     const [resumable] = await progress.listResumable(1);
