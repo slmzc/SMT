@@ -221,6 +221,8 @@ export function judgeTrader(trades: readonly Trade[]): TraderRecord {
   if (holds.length >= 3 && median !== null && median < 1) grade = "fast-bot";
   else if (wins === 0) grade = "thin";
   else if (netSol !== null && netSol < 0) grade = "net-loss";
+  // EVM trades have no SOL figure; the chain coin's net result decides instead.
+  else if (netSol === null && done.reduce((n, r) => n + (r.pnlNative ?? 0), 0) < 0) grade = "net-loss";
   else if (wins >= 2 && done.length >= 5 && winRate! >= 50) grade = "consistent";
   else grade = wins >= 2 ? "repeat" : "single";
 

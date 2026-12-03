@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.7.30] - 2026-12-03
+
+### Added
+- Clusters: every cluster lists the coins it is connected to (icon, name, chain, how many members won, bought early, created, traded or moved it) and the coins work as a filter.
+- Winning Wallets: EVM winners per chain (Ethereum, Base, BNB, Robinhood), chain filter, winner map and sorting.
+
+### Fixed
+- An EVM wallet that lost more of the chain coin than it won is graded as a net loss.
+
+### Limitations
+- EVM winners need stored trade history. Main-wallet grouping and teams on that page remain Solana only.
+- Wallet histories for cluster coins are read for the first 12 clusters. Not verified against live providers.
+
 ## [0.7.29] - 2026-12-03
 
 ### Fixed

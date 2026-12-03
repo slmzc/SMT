@@ -7,10 +7,12 @@ import { loadDevs } from "@/lib/dev-intel";
 import { LiveRefresh } from "@/components/live-refresh";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { GRADE_TEXT, TEAM_RULE, WINNER_RULE, shortAddress, type TraderGrade } from "@smia/shared";
+import { CHAINS, CHAIN_NAMES, GRADE_TEXT, TEAM_RULE, WINNER_RULE, isEvmChain, shortAddress, type Chain, type TraderGrade } from "@smia/shared";
 import { WinnerMap, type WinnerLink } from "@/components/winner-map";
 import { TokenCard } from "@/components/token-card";
-import { ChainTag } from "@/components/chain-tag";
+import { ChainMark, ChainTag } from "@/components/chain-tag";
+import { EvmWinnerSection } from "@/components/evm-winners";
+import { loadEvmWinners } from "@/lib/evm-winners";
 import { Badge, EmptyState, Notice, PageHeader } from "@/components/ui";
 import { loadWinnerIntel } from "@/lib/winner-intel";
 import { NetworkGraph } from "@/components/network-graph";
@@ -27,8 +29,9 @@ const TONE: Record<TraderGrade, "good" | "info" | "neutral" | "bad"> = { consist
 const SORTS = { sol: "Most SOL gained", wins: "Most tokens won", roi: "Biggest % gain" } as const;
 type Sort = keyof typeof SORTS;
 
-export default async function WinnersPage({ searchParams }: { searchParams: Promise<{ sort?: string; bots?: string }> }) {
-  const { sort: asked, bots } = await searchParams;
+export default async function WinnersPage({ searchParams }: { searchParams: Promise<{ sort?: string; bots?: string; chain?: string }> }) {
+  const { sort: asked, bots, chain: askedChain } = await searchParams;
+  const chain = CHAINS.find((c) => c === askedChain) as Chain | undefined;
   const hideBots = bots === "hide";
   const sort: Sort = asked && Object.hasOwn(SORTS, asked) ? (asked as Sort) : "sol";
   const { winnerEvents: events, lookup, names: tokens, records, teams, teamOf, next, nameOf, hubCount, checked } = await loadWinnerIntel();
@@ -56,18 +59,32 @@ export default async function WinnersPage({ searchParams }: { searchParams: Prom
   const devs = (await loadDevs()).byAddress;
   const ops = await loadOperators([...lookup.keys()]);
   const found = new Map(events.map((e) => [e.address, e.event.seenAt]));
+  const evm = await loadEvmWinners();
+  const showSolana = !chain || chain === "solana";
+  // "All" lists EVM chains that have wallets to judge; a chosen chain is shown even when empty.
+  const evmShown = evm.filter((d) => (chain ? d.chain === chain : d.checked > 0 || d.failed));
+  const counts = new Map<Chain, number>([["solana", ranked.length], ...evm.map((d) => [d.chain, d.rows.length] as const)]);
+  const keep = `${hideBots ? "&bots=hide" : ""}${chain ? `&chain=${chain}` : ""}`;
 
   return (
     <>
-      <PageHeader title={<T s={"Winning wallets"} />} subtitle={<T s={"Wallets found by analyzing tokens, and the tokens each one made a large realized gain on."} />} actions={<LiveRefresh seconds={60} />} />
+      <PageHeader title={<T s={"Winning wallets"} />} subtitle={<T s={"Wallets with a large realized gain, on every chain, and the tokens each one made it on."} />} actions={<LiveRefresh seconds={60} />} />
       <div className="mb-4">
         <Notice tone="neutral" title={<T s={"What “winner” means here"} />}>
-          A sale at least {WINNER_RULE.minRoiPct}% above cost with a gain of at least {WINNER_RULE.minSol} SOL (or ${WINNER_RULE.minUsd}), calculated from partial history without fees. One win can be luck, even a very early buy; look for wins on several tokens, counted together with the main wallet behind them. The badge beside each wallet grades its whole loaded record. Lists run from the largest to the smallest. It is not advice and says nothing about the future.
+          A sale at least {WINNER_RULE.minRoiPct}% above cost with a gain of at least {WINNER_RULE.minSol} SOL (or ${WINNER_RULE.minUsd}; on EVM chains {WINNER_RULE.minNative} ETH / BNB), calculated from partial history without fees. One win can be luck, even a very early buy; look for wins on several tokens, counted together with the main wallet behind them. The badge beside each wallet grades its whole loaded record. Lists run from the largest to the smallest. It is not advice and says nothing about the future.
         </Notice>
       </div>
-      {ranked.length === 0 ? (
+      <nav aria-label="Filter by chain" className="mb-4 flex flex-wrap gap-1.5">
+        <Link scroll={false} aria-current={chain ? undefined : "true"} className={`btn ${chain ? "" : "btn-primary"}`} href={`/winners?sort=${sort}${hideBots ? "&bots=hide" : ""}`}><T s={"All"} /> <span className="text-xs opacity-70">{[...counts.values()].reduce((a, b) => a + b, 0)}</span></Link>
+        {CHAINS.map((c) => (
+          <Link key={c} scroll={false} aria-current={c === chain ? "true" : undefined} className={`btn gap-1.5 ${c === chain ? "btn-primary" : ""}`} href={`/winners?sort=${sort}&chain=${c}${hideBots ? "&bots=hide" : ""}`}>
+            <ChainMark chain={c} />{CHAIN_NAMES[c]} <span className="text-xs opacity-70">{counts.get(c) ?? 0}</span>
+          </Link>
+        ))}
+      </nav>
+      {showSolana && ranked.length === 0 && (chain || evmShown.length === 0) ? (
         <EmptyState title={<T s={"No winning wallets yet"} />}>Add a token on the <Link className="underline" href="/tokens"><T s={"Token Intelligence"} /></Link> page; its early buyers are analyzed automatically.</EmptyState>
-      ) : (
+      ) : showSolana && ranked.length ? (
         <div className="space-y-4">
           {next.length ? (
             <section className="card card-pad">
@@ -154,10 +171,10 @@ export default async function WinnersPage({ searchParams }: { searchParams: Prom
           <section className="card card-pad"><h2 className="mb-2 text-sm font-semibold"><T s={"Who won on what"} /></h2><WinnerMap links={links} devs={[...devs.keys()]} /></section>
           <section className="card card-pad">
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold">{ranked.length} wallets · largest first</h2>
+              <h2 className="flex items-center gap-2 text-sm font-semibold">{ranked.length} wallets · largest first <ChainTag chain="solana" /></h2>
               <nav aria-label="Sort wallets" className="flex flex-wrap gap-1">
-                {(Object.keys(SORTS) as Sort[]).map((k) => <Link key={k} scroll={false} aria-current={k === sort ? "true" : undefined} className={`btn ${k === sort ? "btn-primary" : ""}`} href={`/winners?sort=${k}${hideBots ? "&bots=hide" : ""}`}>{SORTS[k]}</Link>)}
-                <Link scroll={false} aria-pressed={hideBots} className={`btn ${hideBots ? "btn-primary" : ""}`} href={`/winners?sort=${sort}${hideBots ? "" : "&bots=hide"}`} title="Wallets that usually sell within a minute of buying"><T s={"Hide fast bots"} /></Link>
+                {(Object.keys(SORTS) as Sort[]).map((k) => <Link key={k} scroll={false} aria-current={k === sort ? "true" : undefined} className={`btn ${k === sort ? "btn-primary" : ""}`} href={`/winners?sort=${k}${keep}`}>{SORTS[k]}</Link>)}
+                <Link scroll={false} aria-pressed={hideBots} className={`btn ${hideBots ? "btn-primary" : ""}`} href={`/winners?sort=${sort}${hideBots ? "" : "&bots=hide"}${chain ? `&chain=${chain}` : ""}`} title="Wallets that usually sell within a minute of buying"><T s={"Hide fast bots"} /></Link>
               </nav>
             </div>
             <ul className="divide-y divide-line">
@@ -199,7 +216,21 @@ export default async function WinnersPage({ searchParams }: { searchParams: Prom
             </ul>
           </section>
         </div>
-      )}
+      ) : null}
+      {evmShown.length ? (
+        <div className="mt-4 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs text-muted"><T s={"EVM winners come from the stored trades of your EVM wallets (added by you, or checked as early buyers). Main-wallet grouping and teams on this page are Solana only; see Clusters for EVM."} /></p>
+            {showSolana && ranked.length ? null : (
+              <nav aria-label="Sort EVM wallets" className="flex flex-wrap gap-1">
+                {([["sol", "Most coin gained"], ["wins", "Most tokens won"], ["roi", "Biggest % gain"]] as const).map(([k, label]) => <Link key={k} scroll={false} aria-current={k === sort ? "true" : undefined} className={`btn ${k === sort ? "btn-primary" : ""}`} href={`/winners?sort=${k}${keep}`}>{label}</Link>)}
+                <Link scroll={false} aria-pressed={hideBots} className={`btn ${hideBots ? "btn-primary" : ""}`} href={`/winners?sort=${sort}${hideBots ? "" : "&bots=hide"}${chain ? `&chain=${chain}` : ""}`}><T s={"Hide fast bots"} /></Link>
+              </nav>
+            )}
+          </div>
+          {evmShown.map((d) => <EvmWinnerSection key={d.chain} data={d} sort={sort} hideBots={hideBots} />)}
+        </div>
+      ) : null}
     </>
   );
 }

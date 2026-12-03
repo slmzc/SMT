@@ -9,7 +9,7 @@ export interface WinnerLink { wallet: string; walletLabel: string; walletId: str
 const ROW = 40;
 
 /** Wallets on the left, tokens on the right, a line for every win. Thicker = bigger gain. Hover or tap to follow lines. */
-export function WinnerMap({ links, devs = [] }: { links: WinnerLink[]; devs?: string[] }) {
+export function WinnerMap({ links, devs = [], chainName = "Solana" }: { links: WinnerLink[]; devs?: string[]; chainName?: string }) {
   const [selected, setSelected] = useState<string | null>(null);
   const [hover, setHover] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -53,7 +53,7 @@ export function WinnerMap({ links, devs = [] }: { links: WinnerLink[]; devs?: st
           // The letter stays underneath, so a token without a working icon still has a mark.
           <g aria-hidden>
             <circle cx={x + 18} cy={top} r={10} style={{ fill: "rgb(var(--raised))" }} />
-            <text x={x + 18} y={top + 4} textAnchor="middle" fontSize="11" fontWeight="700" style={{ fill: "rgb(var(--accent))" }}>{Array.from(label.get(key)!)[0]?.toUpperCase()}</text>
+            <text x={x + 18} y={top + 4} textAnchor="middle" fontSize="11" fontWeight="700" style={{ fill: "rgb(var(--accent))" }}>{label.get(key)!.startsWith("0x") ? "?" : Array.from(label.get(key)!)[0]?.toUpperCase()}</text>
             {logo.get(key) ? <image href={logo.get(key)!} x={x + 8} y={top - 10} width={20} height={20} preserveAspectRatio="xMidYMid slice" style={{ clipPath: "circle(50%)" }} onError={(e) => { e.currentTarget.style.display = "none"; }} /> : null}
           </g>
         ) : null}
@@ -75,7 +75,7 @@ export function WinnerMap({ links, devs = [] }: { links: WinnerLink[]; devs?: st
           <svg viewBox={`0 0 900 ${H}`} className="block w-full min-w-[640px]" role="group" aria-label="Which wallets won on which tokens">
             <text x={125} y={16} textAnchor="middle" fontSize="13" fontWeight="700" style={{ fill: "rgb(var(--good))" }}><T s={"Wallets"} /></text>
             <text x={775} y={16} textAnchor="middle" fontSize="13" fontWeight="700" style={{ fill: "rgb(var(--info))" }}><T s={"Tokens they won on"} /></text>
-            <text x={890} y={16} textAnchor="end" fontSize="11" style={{ fill: "rgb(var(--muted))" }}>Solana</text>
+            <text x={890} y={16} textAnchor="end" fontSize="11" style={{ fill: "rgb(var(--muted))" }}>{chainName}</text>
             {shown.map((l) => {
               const on = !focus || l.wallet === focus || l.mint === focus;
               const a = y(wallets, l.wallet), b = y(tokens, l.mint);

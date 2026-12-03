@@ -1,6 +1,6 @@
 # EVM chains (Ethereum, Base, BNB, Robinhood Chain)
 
-## What works where (v0.7.29)
+## What works where (v0.7.30)
 | Feature | Solana | EVM |
 |---|---|---|
 | Add wallet / token, search, details, supply | yes | yes |
@@ -10,8 +10,9 @@
 | Clusters | yes | yes, one set of runs per chain |
 | Buy radar | yes | basic: stored trades of followed wallets |
 | Live monitoring, Telegram | yes (webhook and polling) | basic: 3 wallets per scheduled run |
-| Early buyers, dev, winners | yes | basic: first 20 buyers; first 5 results; not on the Winners page |
+| Early buyers, dev, winners | yes | basic: first 20 buyers; first 5 results |
 | Token risk checks | yes | basic contract facts; no honeypot or holder test |
+| Winning Wallets page | yes | yes, per chain, from stored trades of added / checked wallets; no main-wallet grouping or teams |
 | Wallet profile page | yes | yes: one wallet per chain, no main-wallet grouping |
 | Expandable graph | yes | no |
 | Token icons | yes | when Alchemy or DexScreener has one, else a letter |
@@ -70,3 +71,10 @@ Native-coin results are kept as `NATIVE` (ETH or BNB), never summed with SOL, an
   api.mainnet-beta.solana.com). They are rate limited with no guarantee; not verified from the deployment.
 - Removing a wallet or token is permanent. Wallet rows cascade; relationship evidence keyed by address stays. A token held by a
   reverse-trace campaign is kept. Discovery can add a removed entry again.
+
+## Winners and cluster coins (v0.7.30)
+- EVM winners are calculated on the page from the stored trades of up to 200 active wallets per chain (50 listed). No
+  records are written; a wallet appears only after its trade history has been read.
+- Cluster coins come from token analyses (up to 2,000 discovery records per kind; saved EVM early buyers of up to 50
+  tokens per chain) and, for the first 12 clusters, members' stored trades and token links. A tie is a stored record,
+  not evidence that the members acted together.

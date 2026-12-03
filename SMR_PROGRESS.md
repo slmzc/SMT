@@ -262,3 +262,7 @@ EVM gaps audited (table in docs/evm-chains.md). Still Solana only: early buyers,
 - Done: EVM token icons and stored names, saved early buyers / result check / risk (`analysis_snapshots`, `lib/evm-snapshot.ts`), EVM wallet profile (`lib/evm-entity.ts`, `components/evm-profile.tsx`), NATIVE trade verdicts. Migration 0033; next free: 0034.
 - Demo-mode browser check only; nothing verified against live providers or Supabase.
 - `components/token-card.tsx`, `components/chain-tag.tsx`: token rows on Token Intelligence and Winning Wallets. Winners are still Solana only.
+
+## Checkpoint v0.7.30 (2026-12-03)
+- Cluster coins (`shared/cluster-coins.ts`, `lib/cluster-coins.ts`, `components/cluster-coins.tsx`) and EVM winners (`shared/evm-winners.ts`, `lib/evm-winners.ts`, `components/evm-winners.tsx`). No migration; next free: 0034.
+- Demo-mode checks only.

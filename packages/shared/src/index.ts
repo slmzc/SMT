@@ -87,3 +87,5 @@ export * from "./signal-tracking";
 export * from "./exchange-match";
 export * from "./entity-intel";
 export * from "./analysis-snapshots";
+export * from "./cluster-coins";
+export * from "./evm-winners";
