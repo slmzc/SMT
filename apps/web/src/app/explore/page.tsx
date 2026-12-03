@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import {
-  CHAIN_NAMES, EVM_CHAINS, VERIFIED_COINS, exploreHref, explorerUrl, isEvmChain, isValidAddress, normalizeAddress, parseDomain, parseTrail, shortAddress, trailWith, verifiedCoin,
+  CHAIN_NAMES, EVM_CHAINS, exploreHref, explorerUrl, isEvmChain, isValidAddress, normalizeAddress, parseDomain, parseTrail, shortAddress, trailWith, verifiedCoin,
   type Chain, type ExploreRef,
 } from "@smia/shared";
 import { ChainTag } from "@/components/chain-tag";
 import { CopyButton } from "@/components/copy-button";
+import { ExploreHistory, RememberVisit } from "@/components/explore-history";
 import { ExploreToken } from "@/components/explore-token";
 import { ExploreWallet } from "@/components/explore-wallet";
 import { namesFor } from "@/components/explore-links";
@@ -15,7 +16,6 @@ import { QuickAdd } from "@/components/quick-add";
 import { TokenIcon } from "@/components/token-icon";
 import { Badge, PageHeader } from "@/components/ui";
 import { VerifiedBadge } from "@/components/verified-badge";
-import { VerifiedList } from "@/components/verified-list";
 import { T } from "@/components/t";
 import { previewAddress } from "@/lib/address-preview";
 import { evmKind, evmPresence, firstUsed, type ChainPresence } from "@/lib/explore";
@@ -55,10 +55,7 @@ function Start({ message }: { message?: React.ReactNode }) {
       <PageHeader title={<T s={"Explore"} />} subtitle={<T s={"Open any wallet or token without saving it, and follow its links from one address to the next."} />} />
       <Form initial="" />
       {message}
-      <section className="card card-pad">
-        <h2 className="mb-2 font-semibold"><T s={"Verified coins"} /></h2>
-        <VerifiedList coins={VERIFIED_COINS} href={(c) => exploreHref(c)} />
-      </section>
+      <ExploreHistory />
     </div>
   );
 }
@@ -123,6 +120,7 @@ export default async function ExplorePage({ searchParams }: { searchParams?: Pro
   return (
     <div className="min-w-0 space-y-4 [&>*]:min-w-0">
       <Form initial={address} />
+      <RememberVisit chain={chain} address={address} kind={kind} label={identity?.symbol ?? wallet?.displayLabel ?? null} />
       <Trail stops={here.next} />
       <header className="card card-pad space-y-3">
         <div className="flex flex-wrap items-start gap-3">

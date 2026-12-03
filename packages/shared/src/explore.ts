@@ -79,3 +79,24 @@ export function linkedAddresses(chain: Chain, wallet: string, transfers: readonl
     .sort((a, b) => Number(a.dust) - Number(b.dust) || b.coinIn + b.coinOut - (a.coinIn + a.coinOut) || b.coins.length - a.coins.length || b.transactions - a.transactions)
     .slice(0, limit);
 }
+
+/** One movement into or out of the explored wallet, as observed. */
+export interface HistoryEntry { signature: string; at: string; out: boolean; other: string; mint: string; amount: number }
+export const HISTORY_KEPT = 100;
+
+/** The chain's own coin or a verified contract. Anything else is only a token that calls itself something. */
+export const isKnownCoin = (chain: Chain, mint: string) => isCoin(mint) || Boolean(verifiedCoin(chain, mint));
+
+/**
+ * Newest movements first. Known coins and other tokens are limited separately, so a flood of unwanted tokens cannot
+ * push the money movements out of the list.
+ */
+export function transferHistory(chain: Chain, wallet: string, transfers: readonly Transfer[], limit = HISTORY_KEPT): HistoryEntry[] {
+  const rows = transfers
+    .filter((t) => (t.from === wallet) !== (t.to === wallet) && t.amount > 0)
+    .map((t) => ({ signature: t.signature, at: t.blockTime, out: t.from === wallet, other: t.from === wallet ? t.to : t.from, mint: t.mint, amount: t.amount }))
+    .sort((a, b) => b.at.localeCompare(a.at));
+  const known = rows.filter((r) => isKnownCoin(chain, r.mint)).slice(0, limit);
+  const rest = rows.filter((r) => !isKnownCoin(chain, r.mint)).slice(0, limit);
+  return [...known, ...rest].sort((a, b) => b.at.localeCompare(a.at));
+}

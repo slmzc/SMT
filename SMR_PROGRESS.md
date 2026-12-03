@@ -280,3 +280,6 @@ v0.7.33 Explore page done: 878 shared + 201 web tests, demo browser check (deskt
 
 ## Checkpoint v0.7.34 (2026-12-03)
 v0.7.34 trend detection done: 885 shared + 204 web tests, demo browser check. Thresholds not backtested, nothing verified live. Apply migrations 0035 and 0036.
+
+## Checkpoint v0.7.35 (2026-12-03)
+v0.7.35: Explore history instead of coin list. Tests and demo browser check pass; not verified live. No new migration.

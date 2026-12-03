@@ -1,5 +1,6 @@
-import { SOL_MINT, isNativeAsset, quoteKindOf, type Trade } from "./analytics";
-import { EVM_NATIVE, EVM_STABLES, isEvmChain, nativeSymbol } from "./evm";
+import { SOL_MINT, isNativeAsset, type Trade } from "./analytics";
+import { isMoneyAsset } from "./cluster-coins";
+import { EVM_NATIVE, nativeSymbol } from "./evm";
 import { normalizeHeliusTransfers, type Transfer } from "./helius-transfers";
 import type { EntityIndex } from "./known-entities";
 import { ProviderError, type TransferHistoryProvider } from "./providers";
@@ -453,7 +454,8 @@ export function sharedTokenEdges(
   for (const [addr, trades] of tradesByAddress) {
     const m = new Map<string, Trade>();
     for (const t of trades) {
-      if (quoteKindOf(t.tokenMint) !== "OTHER" || (isEvmChain(chain) && EVM_STABLES[chain][t.tokenMint])) continue;
+      // Sharing a coin that is used as money says nothing about two wallets.
+      if (isMoneyAsset(chain, t.tokenMint)) continue;
       const prev = m.get(t.tokenMint);
       if (!prev || t.blockTime < prev.blockTime) m.set(t.tokenMint, t);
     }

@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.7.35] - 2026-12-03
+
+### Changed
+- Explore no longer shows the verified-coin list. Verified contracts are used to identify coins while tracing.
+- Relationship tracing no longer treats sharing a money coin (verified coins included) as a link.
+
+### Added
+- Explore: recently explored addresses (kept in the browser) and a transfer history for wallets, with verified coins identified and other tokens kept apart.
+
 ## [0.7.34] - 2026-12-03
 
 ### Added

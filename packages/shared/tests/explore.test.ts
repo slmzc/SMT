@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SOL_MINT, TRAIL_MAX, USDC_MINT, exploreHref, linkedAddresses, parseTrail, trailWith, type Transfer } from "../src";
+import { SOL_MINT, TRAIL_MAX, USDC_MINT, exploreHref, isKnownCoin, transferHistory, linkedAddresses, parseTrail, trailWith, type Transfer } from "../src";
 
 const A = "0x1111111111111111111111111111111111111111";
 const B = "0x2222222222222222222222222222222222222222";
@@ -43,5 +43,25 @@ describe("linked addresses", () => {
     expect(rows[0]).toMatchObject({ coinOut: 2, coinIn: 0.5, transactions: 2, dust: false, lastAt: "2026-02-01T00:00:00.000Z", coins: [{ mint: USDC_MINT, in: 10, out: 0 }], tokens: [] });
     expect(rows[1]).toMatchObject({ tokens: ["SomeUnknownMint"], dust: false });
     expect(rows[2]!.dust).toBe(true);
+  });
+});
+
+describe("transfer history", () => {
+  const t = (signature: string, from: string, to: string, mint: string, blockTime: string): Transfer => ({ signature, from, to, mint, amount: 1, blockTime });
+
+  it("lists newest first with direction, and tells known coins from look-alikes", () => {
+    const rows = transferHistory("solana", "me", [t("1", "me", "a", SOL_MINT, "2026-01-01"), t("2", "b", "me", USDC_MINT, "2026-02-01"), t("3", "x", "y", SOL_MINT, "2026-03-01")]);
+    expect(rows.map((r) => [r.signature, r.out, r.other])).toEqual([["2", false, "b"], ["1", true, "a"]]);
+    expect(isKnownCoin("solana", USDC_MINT)).toBe(true);
+    expect(isKnownCoin("solana", "FakeUsdcMint")).toBe(false);
+    // A verified address is verified on its own chain only.
+    expect(isKnownCoin("base", USDC_MINT)).toBe(false);
+  });
+
+  it("does not let unwanted tokens push money movements out", () => {
+    const spam = Array.from({ length: 10 }, (_, i) => t(`s${i}`, "spam", "me", "Junk", "2026-05-01"));
+    const rows = transferHistory("solana", "me", [...spam, t("old", "friend", "me", SOL_MINT, "2026-01-01")], 3);
+    expect(rows.map((r) => r.signature)).toContain("old");
+    expect(rows).toHaveLength(4);
   });
 });

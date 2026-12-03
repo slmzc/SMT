@@ -1,8 +1,8 @@
 import "server-only";
 import {
   EVM_CHAINS, EVM_NATIVE, SyntheticTokenProvider, WRAPPED_NATIVE, buildEntityIndex, extractEarlyBuyerObservations, leaseBudget, linkedAddresses,
-  normalizeEvmBatch, normalizeHeliusTransfers, normalizeTokenBuyers, syntheticAddress, utcDay, verifiedCoin,
-  type Chain, type EvmChain, type LinkedAddress, type Trade, type Transfer,
+  normalizeEvmBatch, normalizeHeliusTransfers, normalizeTokenBuyers, syntheticAddress, transferHistory, utcDay, verifiedCoin, verifiedOnChain,
+  type Chain, type EvmChain, type HistoryEntry, type LinkedAddress, type Trade, type Transfer,
 } from "@smia/shared";
 import { AlchemyProvider } from "./alchemy";
 import { transfers } from "./evm-intel";
@@ -16,7 +16,8 @@ import { getRepository } from "./repository";
 import { getRuntimeConfig } from "./runtime-settings";
 
 /** Reads behind the Explore pages. Nothing here saves a wallet or token to the user's lists. */
-export interface LinksData { parties: LinkedAddress[]; read: number; truncated: boolean; contracts: string[] }
+/** `history` is absent in results stored before it was added. */
+export interface LinksData { parties: LinkedAddress[]; read: number; truncated: boolean; contracts: string[]; history?: HistoryEntry[] }
 export interface TradesData { trades: Trade[]; truncated: boolean }
 export interface BuyersData { buyers: { address: string; at: string; amount: number | null; paid: number | null; paidIn: string | null }[]; launchReached: boolean; read: number }
 
@@ -60,7 +61,11 @@ function demoLinks(chain: Chain, address: string): LinksData {
   const mine = [0, 1, 2, 3].map((i) => fake(chain, i)).filter((a) => a !== address);
   const mint = chain === "solana" ? "So11111111111111111111111111111111111111112" : EVM_NATIVE;
   const list: Transfer[] = mine.map((other, i) => ({ signature: `demo${i}`, blockTime: `2026-01-0${i + 1}T10:00:00.000Z`, from: i % 2 ? other : address, to: i % 2 ? address : other, mint, amount: 3 - i * 0.5 }));
-  return { parties: linkedAddresses(chain, address, list), read: list.length, truncated: false, contracts: [] };
+  // One verified coin and one unknown token, so both ways of naming a coin can be seen.
+  const usdc = verifiedOnChain(chain).find((c) => c.symbol === "USDC" || c.symbol === "USDG")?.address;
+  const junk = chain === "solana" ? syntheticAddress("demo-junk") : `0x${"d".repeat(40)}`;
+  for (const [i, token] of [usdc, junk].entries()) if (token && mine[0]) list.push({ signature: `demot${i}`, blockTime: `2026-01-0${i + 6}T10:00:00.000Z`, from: mine[0], to: address, mint: token, amount: 25 });
+  return { parties: linkedAddresses(chain, address, list), history: transferHistory(chain, address, list), read: list.length, truncated: false, contracts: [] };
 }
 
 const demoStored = <T>(data: T): Stored<T> => ({ data, observedAt: new Date().toISOString(), saved: false });
@@ -82,11 +87,12 @@ export async function readEvmLinks(rpc: AlchemyProvider["rpc"], batch: AlchemyPr
     }
   }
   const zero = /^0x0{36}(0000|dead)$/;
-  const parties = linkedAddresses(chain, address, list.filter((t) => !zero.test(t.from) && !zero.test(t.to) && t.from !== WRAPPED_NATIVE[chain] && t.to !== WRAPPED_NATIVE[chain]));
+  const between = list.filter((t) => !zero.test(t.from) && !zero.test(t.to) && t.from !== WRAPPED_NATIVE[chain] && t.to !== WRAPPED_NATIVE[chain]);
+  const parties = linkedAddresses(chain, address, between);
   const checked = parties.slice(0, 20);
   const codes = await batch(checked.map((p) => ["eth_getCode", [p.address, "latest"]]));
   const contracts = checked.filter((_, i) => { const c = codes[i]; return typeof c === "string" && c.length > 2 && !c.toLowerCase().startsWith("0xef0100"); }).map((p) => p.address);
-  return { parties, read: list.length, truncated, contracts };
+  return { parties, history: transferHistory(chain, address, between), read: list.length, truncated, contracts };
 }
 
 async function readSolanaLinks(address: string, key: string): Promise<LinksData | null> {
@@ -98,7 +104,7 @@ async function readSolanaLinks(address: string, key: string): Promise<LinksData 
     await lease.wallets(repo).addProviderUsage(HELIUS, utcDay(new Date()), Math.max(1, page.pagesFetched));
     if (page.rateLimited && !page.pagesFetched) return null;
     const { transfers: list } = normalizeHeliusTransfers(page.transactions, address);
-    return { parties: linkedAddresses("solana", address, list), read: list.length, truncated: !page.reachedEnd, contracts: [] };
+    return { parties: linkedAddresses("solana", address, list), history: transferHistory("solana", address, list), read: list.length, truncated: !page.reachedEnd, contracts: [] };
   } catch (e) {
     logger.warn("explore: connections unavailable", { error: e instanceof Error ? e.message : "error" });
     return null;
