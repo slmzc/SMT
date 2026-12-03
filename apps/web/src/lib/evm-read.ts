@@ -1,5 +1,5 @@
 import "server-only";
-import { WRAPPED_NATIVE, leaseBudget, safeLogoUrl, utcDay, type EvmChain } from "@smia/shared";
+import { WRAPPED_NATIVE, leaseBudget, safeLogoUrl, utcDay, type EvmChain, type MarketSource } from "@smia/shared";
 import { AlchemyProvider } from "./alchemy";
 import { PUBLIC_RPC, MIN_LIQUIDITY_USD, getEvmMarket, type EvmMarket } from "./evm-market";
 import { logger } from "./logger";
@@ -10,14 +10,15 @@ import { getRuntimeConfig } from "./runtime-settings";
 const MAX_TOKENS = 30;
 const PAGES = 2;
 export { MIN_LIQUIDITY_USD };
-export interface EvmToken { address: string; symbol: string | null; name: string | null; amount: number; priceUsd: number | null; valueUsd: number | null; logoUrl: string | null }
+export interface EvmToken { address: string; symbol: string | null; name: string | null; amount: number; priceUsd: number | null; valueUsd: number | null; logoUrl: string | null; priceSource?: MarketSource }
 export interface EvmBalances { native: number; nativeUsd: number | null; sent: number; tokens: EvmToken[]; tokenCount: number | null; /** More tokens exist than were checked. */ more: boolean }
 export interface EvmSupply { supply: number; decimals: number }
 
 const cache = new Map<string, { at: number; value: unknown }>();
 const hex = (v: unknown) => (typeof v === "string" && /^0x[0-9a-fA-F]+$/.test(v) ? BigInt(v) : null);
 const units = (raw: bigint, decimals: number) => Number(raw) / 10 ** decimals;
-const priceOf = (m: EvmMarket | undefined) => (m?.priceUsd && (m.liquidityUsd ?? 0) >= MIN_LIQUIDITY_USD ? m.priceUsd : null);
+// Alchemy gives no liquidity figure; such a price is labelled and left out of totals.
+const priceOf = (m: EvmMarket | undefined) => (m?.priceUsd && (m.source === "alchemy" || (m.liquidityUsd ?? 0) >= MIN_LIQUIDITY_USD) ? m.priceUsd : null);
 
 export async function readBalances(
   rpc: AlchemyProvider["rpc"],
@@ -63,6 +64,7 @@ export async function readBalances(
         name: (listed?.name || meta.name)?.slice(0, 48) || null,
         amount, priceUsd, valueUsd: priceUsd === null ? null : amount * priceUsd,
         logoUrl: listed?.logoUrl ?? safeLogoUrl(meta.logo),
+        ...(priceUsd === null || !listed ? {} : { priceSource: listed.source }),
       }];
     }).sort((a, b) => (b.valueUsd ?? -1) - (a.valueUsd ?? -1));
   } catch (e) {
@@ -143,3 +145,6 @@ export const getEvmMetadata = (chain: EvmChain, addresses: readonly string[]) =>
       return m ? [[a, { symbol: m.symbol || null, name: m.name || null, logoUrl: m.logo || null }] as const] : [];
     }));
   });
+
+/** Estimated USD of a wallet's listed holdings. Prices with unknown liquidity are not added: spam could inflate the sum. */
+export const countedUsd = (b: EvmBalances) => (b.nativeUsd ?? 0) + b.tokens.reduce((n, t) => n + (t.priceSource === "alchemy" ? 0 : t.valueUsd ?? 0), 0);

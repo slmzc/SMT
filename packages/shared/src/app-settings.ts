@@ -14,6 +14,7 @@ export const SETTING_GROUPS = [
   { id: "lifecycle", title: "Wallet qualification thresholds" },
   { id: "consensus", title: "Consensus signals" },
   { id: "alerts", title: "Alert rules" },
+  { id: "providers", title: "Data providers" },
 ] as const;
 export type SettingGroupId = (typeof SETTING_GROUPS)[number]["id"];
 
@@ -48,6 +49,10 @@ export const SETTING_DEFS: readonly SettingDef[] = [
   def("alerts", "alertMinBuyers", "Alert when this many independent wallets are buying", 2, 10),
   def("alerts", "alertMinSellers", "Alert when this many independent wallets are selling (0 = no sell alerts)", 0, 10),
   def("alerts", "alertSkipBots", "Leave fast bots out of signals and alerts (0 = no, 1 = yes)", 0, 1),
+  def("providers", "useDexScreener", "DexScreener: prices, pools, icons (0 = off, 1 = on)", 0, 1),
+  def("providers", "useGeckoTerminal", "GeckoTerminal: fills what DexScreener lacks (0 = off, 1 = on)", 0, 1, "No key. A low request limit, so some tokens fill in on a later visit."),
+  def("providers", "useAlchemyPrices", "Alchemy prices: EVM tokens with no listing (0 = off, 1 = on)", 0, 1, "Uses your Alchemy keys and daily budget."),
+  def("providers", "useGoPlus", "GoPlus: EVM token risk report (0 = off, 1 = on)", 0, 1, "No key. Sends the token address to GoPlus."),
 ];
 
 export type SettingValues = Record<string, number>;

@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.7.31] - 2026-12-03
+
+### Added
+- GeckoTerminal and Alchemy Prices as fallbacks to DexScreener, with the source shown beside EVM prices.
+- GoPlus risk report on EVM token pages. Migration `0034_goplus_snapshots.sql`.
+- Settings → Data providers: switch each service on or off.
+
+### Limitations
+- Not verified against live GeckoTerminal, Alchemy Prices or GoPlus. GeckoTerminal has a low keyless request limit.
+- Prices from Alchemy have no liquidity figure and are not added to totals.
+
 ## [0.7.30] - 2026-12-03
 
 ### Added

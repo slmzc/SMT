@@ -1,6 +1,6 @@
 import "server-only";
 import { SOL_MINT, isValidAddress } from "@smia/shared";
-import { DexScreenerMarketProvider } from "./dexscreener-market";
+import { FallbackMarketProvider } from "./market-fallback";
 import { logger } from "./logger";
 import { getConfig } from "./repository";
 
@@ -30,7 +30,7 @@ export async function getQuotes(mints: readonly string[], limit = 20): Promise<M
     } else missing.push(m);
   }
   if (!missing.length || getConfig().marketProvider === "none") return out;
-  const provider = new DexScreenerMarketProvider();
+  const provider = new FallbackMarketProvider();
   await Promise.all(missing.slice(0, limit).map(async (m) => {
     try {
       const pair = await provider.fetchPair("solana", m);

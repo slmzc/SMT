@@ -1,3 +1,4 @@
+import { countedUsd } from "@/lib/evm-read";
 import Link from "next/link";
 import {
   CHAIN_NAMES, EVM_CHAINS, GRADE_TEXT, NATIVE_SYMBOL, explorerTxUrl, explorerUrl, shortAddress, type EvmChain,
@@ -31,7 +32,7 @@ export async function EvmProfile({ chain, address, money }: { chain: EvmChain; a
   const refreshOff = cfg.mode !== "live" ? "Demo mode: no live provider is connected, so history cannot be fetched."
     : !cfg.alchemyKeys[chain] ? "The live data key is not set on the server." : w?.status === "excluded" ? "Excluded wallets are not scanned. Change its status first." : null;
   const counts = (Object.keys(VERDICT) as (keyof typeof VERDICT)[]).map((v) => [v, e.results.filter((x) => x.verdict === v).length] as const);
-  const value = e.balances ? (e.balances.nativeUsd ?? 0) + e.balances.tokens.reduce((n, t) => n + (t.valueUsd ?? 0), 0) : null;
+  const value = e.balances ? countedUsd(e.balances) : null;
   const maxHour = Math.max(1, ...e.hours);
   const hidden = (name: string, v: string) => <input type="hidden" name={name} value={v} />;
   return (

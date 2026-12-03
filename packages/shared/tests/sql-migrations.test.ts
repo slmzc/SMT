@@ -910,3 +910,11 @@ describe("Stored chain reads (0033)", () => {
     await expect(db.query(save, ["other", "{}"])).rejects.toThrow(/check constraint/);
   });
 });
+
+describe("GoPlus snapshots (0034)", () => {
+  it("accepts the new kind and still rejects unknown ones", async () => {
+    const save = "insert into analysis_snapshots (kind, chain, address, data, observed_at) values ($1, 'base', '0xg', '{}', now())";
+    await db.query(save, ["goplus"]);
+    await expect(db.query(save, ["nonsense"])).rejects.toThrow(/check constraint/);
+  });
+});

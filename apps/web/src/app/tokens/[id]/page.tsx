@@ -31,6 +31,7 @@ import { getTokenSupplies } from "@/lib/token-supply";
 import { getEvmSupply } from "@/lib/evm-read";
 import { TokenIcon } from "@/components/token-icon";
 import { EvmLaunchPanel, EvmRiskCard } from "@/components/evm-intel";
+import { GoPlusCard } from "@/components/goplus-card";
 import { loadActivity } from "@/lib/activity";
 import { T } from "@/components/t";
 import { ManageEntry } from "@/components/manage-entry";
@@ -40,7 +41,7 @@ export const dynamic = "force-dynamic";
 /** The analyze action runs in steps; each may take a while. */
 export const maxDuration = 60;
 
-export default async function TokenDetailPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ analyze?: string; buyers?: string; risk?: string }> }) {
+export default async function TokenDetailPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ analyze?: string; buyers?: string; risk?: string; goplus?: string }> }) {
   const { id } = await params;
   const repo = await getTokenRepository();
   const research = await getTokenResearchRepository();
@@ -136,7 +137,7 @@ export default async function TokenDetailPage({ params, searchParams }: { params
           </div>
           <div className="col-span-2 sm:col-span-5 break-all font-mono text-xs text-muted">{token.address}</div>
           <div><div className="label"><T s={"Total supply"} /></div><div className="font-medium tabular-nums" title={supply ? formatInt(Math.round(supply.supply)) : undefined}>{supply ? formatSupply(supply.supply) : "—"}</div></div>
-          <div><div className="label"><T s={"Price"} /></div><div className="font-medium">{latestMarket?.priceUsd != null ? `$${latestMarket.priceUsd}` : "—"}</div></div>
+          <div><div className="label"><T s={"Price"} /></div><div className="font-medium">{latestMarket?.priceUsd != null ? `$${latestMarket.priceUsd}` : "—"}</div>{latestMarket?.priceUsd != null ? <div className="text-[11px] text-muted">{latestMarket.source}</div> : null}</div>
           <div><div className="label"><T s={"Liquidity"} /></div><div className="font-medium">{latestMarket?.liquidityUsd != null ? `$${Math.round(latestMarket.liquidityUsd).toLocaleString("en-US")}` : "—"}</div></div>
           <div><div className="label"><T s={"24h volume"} /></div><div className="font-medium">{latestMarket?.volume24hUsd != null ? `$${Math.round(latestMarket.volume24hUsd).toLocaleString("en-US")}` : "—"}</div></div>
           <div><div className="label"><T s={"Market cap"} /></div><div className="font-medium">{latestMarket?.marketCapUsd != null ? `$${Math.round(latestMarket.marketCapUsd).toLocaleString("en-US")}` : "—"}</div></div>
@@ -145,6 +146,7 @@ export default async function TokenDetailPage({ params, searchParams }: { params
         {isEvmChain(token.chain) ? (
           <>
             <EvmRiskCard chain={token.chain} tokenId={token.id} token={token.address} again={sp.risk === "again"} />
+            <GoPlusCard chain={token.chain} tokenId={token.id} token={token.address} again={sp.goplus === "again"} />
             <EvmLaunchPanel chain={token.chain} tokenId={token.id} token={token.address} show={showBuyers} again={sp.buyers === "again"} />
           </>
         ) : <AnalyzeToken tokenId={token.id} autoStart={autoStart} hasBuyers={views.length > 0} topN={topN} />}

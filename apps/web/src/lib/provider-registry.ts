@@ -17,7 +17,8 @@ import {
   type WalletBalanceProvider,
 } from "@smia/shared";
 import type { AppConfig } from "./env";
-import { CompositeMetadataProvider, DexScreenerMarketProvider, DexScreenerMetadataProvider, SolanaOnChainMetadataProvider } from "./dexscreener-market";
+import { CompositeMetadataProvider, DexScreenerMetadataProvider, SolanaOnChainMetadataProvider } from "./dexscreener-market";
+import { FallbackMarketProvider } from "./market-fallback";
 import { HeliusBalanceProvider } from "./helius-balance";
 
 /**
@@ -39,7 +40,7 @@ const live = (cfg: AppConfig) => cfg.mode === "live";
 
 export function buildProviders(cfg: AppConfig, runtime: ProviderRuntime, opts: { extraEntities?: Parameters<typeof buildEntityIndex>[0] } = {}): ProviderSet {
   // Market data: DexScreener (keyless). Needs live mode so demo data never calls outside services.
-  const market = live(cfg) && cfg.marketProvider !== "none" ? new DexScreenerMarketProvider() : null;
+  const market = live(cfg) && cfg.marketProvider !== "none" ? new FallbackMarketProvider() : null;
 
   // Token metadata: on-chain (RPC / Helius DAS) first, DexScreener as fallback identity. Selection "helius" = on-chain only.
   const metaAdapters: TokenMetadataProvider[] = [];

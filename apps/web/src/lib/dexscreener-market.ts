@@ -1,7 +1,7 @@
 import "server-only";
 import { ProviderError, type Chain, type MarketLiquidityProvider, type MarketLiquiditySnapshot, type TokenMetadata, type TokenMetadataProvider } from "@smia/shared";
 
-interface DexPair {
+export interface DexPair {
   chainId?: string;
   dexId?: string;
   pairAddress?: string;
@@ -15,6 +15,8 @@ interface DexPair {
   baseToken?: { address?: string; name?: string; symbol?: string };
   quoteToken?: { address?: string; name?: string; symbol?: string };
   info?: { imageUrl?: string };
+  /** Set when the figures did not come from DexScreener. */
+  source?: "geckoterminal";
 }
 
 const CHAIN_MAP: Record<string, Chain> = { solana: "solana", base: "base", ethereum: "ethereum", bnb: "bnb", bsc: "bnb", robinhood: "robinhood" };
@@ -56,7 +58,7 @@ export class DexScreenerMarketProvider implements MarketLiquidityProvider {
       buys24h: typeof pair.txns?.h24?.buys === "number" ? pair.txns.h24.buys : undefined,
       sells24h: typeof pair.txns?.h24?.sells === "number" ? pair.txns.h24.sells : undefined,
       pairCreatedAt: typeof pair.pairCreatedAt === "number" && pair.pairCreatedAt > 0 ? new Date(pair.pairCreatedAt).toISOString() : undefined,
-      source: this.id,
+      source: pair.source ?? this.id,
       fetchedAt: new Date().toISOString(),
     };
   }

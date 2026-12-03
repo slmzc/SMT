@@ -5,7 +5,9 @@ import {
 } from "@smia/shared";
 import { getEvmMarket, publicBatch } from "./evm-market";
 import { getEvmMetadata } from "./evm-read";
+import { GECKO_BATCH, geckoTokens } from "./geckoterminal";
 import { logger } from "./logger";
+import { getMarketSwitches } from "./market-switches";
 import { leaseHelius } from "./provider-budget";
 import { getConfig, getTokenIdentityRepository, getTokenRepository } from "./repository";
 
@@ -18,6 +20,15 @@ const dexscreener: TokenIdentitySource = {
     const res = await fetch(`https://api.dexscreener.com/tokens/v1/solana/${mints.map(encodeURIComponent).join(",")}`, { headers: { accept: "application/json" }, cache: "no-store", signal: AbortSignal.timeout(TIMEOUT_MS) });
     if (!res.ok) throw new Error(`DexScreener ${res.status}`);
     return parseDexScreenerTokens(await res.json(), mints, new Date().toISOString());
+  },
+};
+
+const geckoterminal: TokenIdentitySource = {
+  id: "geckoterminal",
+  batchSize: GECKO_BATCH,
+  async fetch(mints) {
+    const now = new Date().toISOString();
+    return [...await geckoTokens("solana", mints)].filter(([, t]) => t.symbol || t.name).map(([mint, t]) => makeIdentity(mint, t, "geckoterminal", now));
   },
 };
 
@@ -69,8 +80,9 @@ export async function getTokenNames(mints: readonly string[]): Promise<Map<strin
   try {
     const cfg = getConfig();
     const valid = mints.filter((m) => BUILTIN_TOKENS.has(m) || isValidAddress("solana", m));
+    const on = cfg.mode === "demo" ? { dexscreener: false, geckoterminal: false } : await getMarketSwitches();
     const sources = cfg.mode === "demo" ? [registry, demo]
-      : [registry, ...(cfg.tokenMetadataProvider === "none" ? [] : [dexscreener, ...(cfg.heliusKey ? [helius(cfg.heliusKey)] : [])])];
+      : [registry, ...(cfg.tokenMetadataProvider === "none" ? [] : [...(on.dexscreener ? [dexscreener] : []), ...(on.geckoterminal ? [geckoterminal] : []), ...(cfg.heliusKey ? [helius(cfg.heliusKey)] : [])])];
     return await resolveTokenIdentities(valid, { repo: await getTokenIdentityRepository(), sources });
   } catch (e) {
     logger.warn("token names unavailable", { error: e instanceof Error ? e.message : String(e) });

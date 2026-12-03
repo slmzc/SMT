@@ -266,3 +266,7 @@ EVM gaps audited (table in docs/evm-chains.md). Still Solana only: early buyers,
 ## Checkpoint v0.7.30 (2026-12-03)
 - Cluster coins (`shared/cluster-coins.ts`, `lib/cluster-coins.ts`, `components/cluster-coins.tsx`) and EVM winners (`shared/evm-winners.ts`, `lib/evm-winners.ts`, `components/evm-winners.tsx`). No migration; next free: 0034.
 - Demo-mode checks only.
+
+## Checkpoint v0.7.31 (2026-12-03)
+- `shared/market-providers.ts`, `lib/{geckoterminal,alchemy-prices,market-fallback,market-switches,goplus}.ts`, `components/goplus-card.tsx`. Migration 0034; next free: 0035.
+- Nothing verified live.

@@ -27,7 +27,7 @@ describe("EVM reads", () => {
       if (m === "eth_getTransactionCount") return "0x1";
       return { tokenBalances: [{ contractAddress: SPAM, tokenBalance: "0x64" }, { contractAddress: GOOD, tokenBalance: "0xc8" }] };
     };
-    const listing = (symbol: string, priceUsd: number, liquidityUsd: number): EvmMarket => ({ symbol, name: `${symbol} token`, priceUsd, liquidityUsd, logoUrl: null });
+    const listing = (symbol: string, priceUsd: number, liquidityUsd: number): EvmMarket => ({ symbol, name: `${symbol} token`, priceUsd, liquidityUsd, logoUrl: null, source: "dexscreener" });
     const r = await readBalances(rpc, A, {
       wrapped: WRAP,
       market: async () => new Map([[WRAP, listing("WETH", 2000, 1e9)], [GOOD, listing("GOOD", 2, 50_000)], [SPAM, listing("SPAM", 1000, 3)]]),

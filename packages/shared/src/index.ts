@@ -89,3 +89,4 @@ export * from "./entity-intel";
 export * from "./analysis-snapshots";
 export * from "./cluster-coins";
 export * from "./evm-winners";
+export * from "./market-providers";

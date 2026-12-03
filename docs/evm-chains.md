@@ -78,3 +78,15 @@ Native-coin results are kept as `NATIVE` (ETH or BNB), never summed with SOL, an
 - Cluster coins come from token analyses (up to 2,000 discovery records per kind; saved EVM early buyers of up to 50
   tokens per chain) and, for the first 12 clusters, members' stored trades and token links. A tie is a stored record,
   not evidence that the members acted together.
+
+## Market data providers (v0.7.31)
+- Order: DexScreener, then GeckoTerminal for tokens without a price or icon, then Alchemy Prices for EVM tokens no listing
+  knows. Each can be switched off under Settings → Data providers. `SMR_MARKET_PROVIDER=none` still turns market data off.
+- GeckoTerminal (keyless): at most 8 requests a minute per server instance and two per lookup, so large lists fill in over
+  later visits. Also used for Solana token names, icons and market pairs.
+- Alchemy Prices: one request (25 tokens) counted in the chain's daily budget. It gives no liquidity figure, so these values
+  are labelled and left out of holdings totals and unrealized PnL.
+- GoPlus (keyless): EVM token report on the token page, saved in `analysis_snapshots` (migration 0034), re-read only with
+  "Search again". "unknown" means not reported. Not a safety verdict; false positives have been reported. No Solana report.
+- Not verified against any live service. Assumed from documentation or unverified: response shapes, the image hosts allowed
+  for GeckoTerminal icons, Alchemy's `robinhood-mainnet` price network and GoPlus coverage of chain 4663.

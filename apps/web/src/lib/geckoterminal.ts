@@ -1,0 +1,35 @@
+import "server-only";
+import { GECKO_NETWORK, parseGeckoTokenWithPools, parseGeckoTokens, type Chain, type GeckoToken } from "@smia/shared";
+
+const BASE = "https://api.geckoterminal.com/api/v2";
+/** The keyless limit is documented differently in different places (about 5 to 30 a minute); this stays near the low end. */
+const PER_MINUTE = 8;
+export const GECKO_BATCH = 30;
+
+let sent: number[] = [];
+let pausedUntil = 0;
+
+/** null = the token is not listed. Throws when GeckoTerminal was not asked or did not answer. */
+async function ask(path: string): Promise<unknown | null> {
+  const now = Date.now();
+  sent = sent.filter((t) => now - t < 60_000);
+  if (now < pausedUntil || sent.length >= PER_MINUTE) throw new Error("GeckoTerminal request limit reached");
+  sent.push(now);
+  const res = await fetch(`${BASE}${path}`, { headers: { accept: "application/json" }, cache: "no-store", signal: AbortSignal.timeout(5_000) });
+  if (res.status === 404) return null;
+  if (res.status === 429) pausedUntil = now + 60_000;
+  if (!res.ok) throw new Error(`GeckoTerminal ${res.status}`);
+  return res.json();
+}
+
+/** Up to 30 tokens in one request. */
+export async function geckoTokens(chain: Chain, addresses: readonly string[]): Promise<Map<string, GeckoToken>> {
+  const list = addresses.slice(0, GECKO_BATCH);
+  const body = await ask(`/networks/${GECKO_NETWORK[chain]}/tokens/multi/${list.map(encodeURIComponent).join(",")}`);
+  return parseGeckoTokens(chain, body, list);
+}
+
+export async function geckoTokenWithPool(chain: Chain, address: string) {
+  const body = await ask(`/networks/${GECKO_NETWORK[chain]}/tokens/${encodeURIComponent(address)}?include=top_pools`);
+  return body === null ? null : parseGeckoTokenWithPools(body);
+}

@@ -1,7 +1,7 @@
 import Link from "next/link";
-import { CHAIN_NAMES, EVM_CHAINS, NATIVE_SYMBOL, explorerUrl, safeLogoUrl, shortAddress, type EvmChain } from "@smia/shared";
-import { getEvmBalances, type EvmBalances } from "@/lib/evm-read";
-import { DexScreenerMarketProvider } from "@/lib/dexscreener-market";
+import { CHAIN_NAMES, EVM_CHAINS, MARKET_SOURCE_NAMES, NATIVE_SYMBOL, explorerUrl, safeLogoUrl, shortAddress, type EvmChain } from "@smia/shared";
+import { countedUsd, getEvmBalances, type EvmBalances } from "@/lib/evm-read";
+import { FallbackMarketProvider, pairSource } from "@/lib/market-fallback";
 import { formatAmount } from "@/lib/format";
 import { getRuntimeConfig } from "@/lib/runtime-settings";
 import { logger } from "@/lib/logger";
@@ -14,7 +14,7 @@ export const CHAIN_NAME: Record<EvmChain, string> = CHAIN_NAMES;
 const usdText = (n: number) => `$${new Intl.NumberFormat("en-US", { notation: n >= 10_000 ? "compact" : "standard", maximumFractionDigits: 2 }).format(n)}`;
 
 export function EvmBalanceList({ chain, value }: { chain: EvmChain; value: EvmBalances }) {
-  const total = (value.nativeUsd ?? 0) + value.tokens.reduce((sum, t) => sum + (t.valueUsd ?? 0), 0);
+  const total = countedUsd(value);
   return (
     <div className="space-y-2 text-sm">
       {total > 0 ? <p className="text-lg font-semibold tabular-nums">≈ {usdText(total)} <span className="text-xs font-normal text-muted"><T s={"estimated from market prices"} /></span></p> : null}
@@ -26,7 +26,7 @@ export function EvmBalanceList({ chain, value }: { chain: EvmChain; value: EvmBa
             <a className="block truncate font-medium hover:underline" href={`/search?q=${t.address}`}>{t.symbol ?? shortAddress(t.address, 6, 6)}</a>
             <span className="block truncate text-[11px] text-muted" title={t.address}>{t.name ? `${t.name} · ` : ""}<span className="font-mono">{shortAddress(t.address, 4, 4)}</span></span>
           </span>
-          <span className="shrink-0 text-right tabular-nums">{formatAmount(t.amount)}<span className="block text-[11px] text-muted">{t.valueUsd === null ? <T s={"no price"} /> : usdText(t.valueUsd)}</span></span>
+          <span className="shrink-0 text-right tabular-nums">{formatAmount(t.amount)}<span className="block text-[11px] text-muted">{t.valueUsd === null ? <T s={"no price"} /> : usdText(t.valueUsd)}{t.priceSource ? ` · ${MARKET_SOURCE_NAMES[t.priceSource]}` : ""}</span>{t.priceSource === "alchemy" ? <span className="block text-[11px] text-warn"><T s={"liquidity unknown, not in total"} /></span> : null}</span>
         </li>
       ))}</ul> : null}
       {value.tokenCount !== null && value.tokenCount > value.tokens.length ? <p className="text-xs text-muted">+{value.tokenCount - value.tokens.length}{value.more ? "+" : ""} <T s={"more tokens not listed"} /></p> : null}
@@ -40,7 +40,7 @@ const money = (n: number | undefined) => (n === undefined ? "—" : `$${new Intl
 /** What an unsaved 0x address is on each EVM chain. An address has the same form on all of them, so the chain is never guessed. */
 export async function EvmSearch({ address }: { address: string }) {
   const cfg = await getRuntimeConfig();
-  const market = new DexScreenerMarketProvider();
+  const market = new FallbackMarketProvider();
   const rows = await Promise.all(EVM_CHAINS.map(async (chain) => {
     const pair = cfg.mode === "live" ? await market.fetchPair(chain, address).catch((e) => { logger.warn("evm market lookup failed", { error: e instanceof Error ? e.message : "error" }); return null; }) : null;
     // A pair counts only when this address is one of its two tokens.
@@ -59,6 +59,7 @@ export async function EvmSearch({ address }: { address: string }) {
             {token ? (
               <div className="text-sm">
                 <TokenIcon url={pair?.info?.imageUrl ? safeLogoUrl(pair.info.imageUrl) : null} text={token.symbol ?? "?"} size={32} />
+                {pair ? <p className="text-[11px] text-muted"><T s={"Source"} />: {MARKET_SOURCE_NAMES[pairSource(pair)]}</p> : null}
                 <p className="font-semibold">{token.symbol} <span className="font-normal text-muted">{token.name}</span></p>
                 <p className="tabular-nums"><T s={"Price"} />: {money(isBase && pair?.priceUsd ? Number(pair.priceUsd) : undefined)}</p>
                 <p className="tabular-nums"><T s={"Market cap"} />: {money(isBase ? pair?.marketCap : undefined)}</p>

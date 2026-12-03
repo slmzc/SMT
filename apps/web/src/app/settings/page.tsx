@@ -26,6 +26,7 @@ const NOTES: Record<SettingGroupId, string> = {
   lifecycle: "Used the next time a wallet is re-evaluated. Existing tiers do not change until then.",
   consensus: "Used the next time signals are recalculated.",
   alerts: "Used when alerts are ON. Switch them on or off on the Alerts page.",
+  providers: "Outside services asked for market data. DexScreener is asked first; the others only for what is missing. Saved results stay when a service is switched off.",
 };
 
 export default async function SettingsPage({ searchParams }: { searchParams?: Promise<{ saved?: string; error?: string; group?: string }> }) {
@@ -47,6 +48,7 @@ export default async function SettingsPage({ searchParams }: { searchParams?: Pr
     qualifiedConfidence: DEFAULT_LIFECYCLE_CONFIG.minConfidence.qualified, eliteConfidence: DEFAULT_LIFECYCLE_CONFIG.minConfidence.elite,
     consensusWindowMinutes: DEFAULT_CONSENSUS_CONFIG.windowMinutes, consensusCooldownMinutes: DEFAULT_CONSENSUS_CONFIG.cooldownMinutes,
     consensusMinGroups: DEFAULT_CONSENSUS_CONFIG.minGroups,
+    useDexScreener: 1, useGeckoTerminal: 1, useAlchemyPrices: 1, useGoPlus: 1,
     alertMinBuyers: 2, alertMinSellers: 1, alertSkipBots: 1,
   };
   const secrets: [string, boolean][] = [
@@ -123,7 +125,7 @@ export default async function SettingsPage({ searchParams }: { searchParams?: Pr
             <li><Link className="underline" href="/radar/settings"><T s={"Discovery sources, wallet and token qualification rules, token targets, seed import"} /></Link></li>
             <li><Link className="underline" href="/wallets"><T s={"Excluding a wallet"} /></Link> (wallet page, change status)</li>
             <li><Link className="underline" href="/providers"><T s={"Provider health and today's usage"} /></Link></li>
-            <li>Only Solana is supported, so there is no per-chain switch. Telegram alerts are switched on or off on the <Link className="underline" href="/alerts"><T s={"Alerts page"} /></Link>.</li>
+            <li>There is no per-chain switch. Telegram alerts are switched on or off on the <Link className="underline" href="/alerts"><T s={"Alerts page"} /></Link>.</li>
           </ul>
         </section>
 

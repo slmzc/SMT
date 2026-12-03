@@ -34,7 +34,8 @@ describe("address preview", () => {
     const fetch = vi.fn(async () => json({ pairs: null }));
     vi.stubGlobal("fetch", fetch);
     expect(await previewAddress(WALLET)).toMatchObject({ kind: "unknown" });
-    expect(fetch).toHaveBeenCalledTimes(1);
+    // Only the keyless market services are asked; nothing that uses a key or the budget.
+    expect((fetch.mock.calls as unknown as [string][]).map(([u]) => new URL(u).hostname)).toEqual(["api.dexscreener.com", "api.geckoterminal.com"]);
   });
 
   it("shows a wallet's balance and keeps the used calls reserved", async () => {

@@ -41,7 +41,7 @@ const clean = (v: unknown, max: number): string | null => {
 };
 
 /** Only the data providers' own image hosts: an arbitrary logo URL would let a token creator see who views it. */
-const LOGO_HOSTS = new Set(["dd.dexscreener.com", "cdn.dexscreener.com", "static.alchemyapi.io"]);
+const LOGO_HOSTS = new Set(["dd.dexscreener.com", "cdn.dexscreener.com", "static.alchemyapi.io", "assets.geckoterminal.com", "coin-images.coingecko.com"]);
 export function safeLogoUrl(v: unknown): string | null {
   if (typeof v !== "string") return null;
   try {

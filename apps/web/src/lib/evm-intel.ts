@@ -1,8 +1,9 @@
 import "server-only";
-import { evmCounterparties, evmEarlyBuyers, evmRisk, sharedFunders, type EvmChain, type EvmTransfer } from "@smia/shared";
+import { evmCounterparties, evmEarlyBuyers, evmRisk, sharedFunders, type EvmChain, type EvmTransfer, type GoPlusReport } from "@smia/shared";
 import { toTransfer, type AlchemyProvider } from "./alchemy";
-import { DexScreenerMarketProvider } from "./dexscreener-market";
+import { FallbackMarketProvider } from "./market-fallback";
 import { budgeted } from "./evm-read";
+import { getGoPlus } from "./goplus";
 import { loadOrRead, storedResult } from "./evm-snapshot";
 
 type Rpc = AlchemyProvider["rpc"];
@@ -56,7 +57,7 @@ export async function readMoney(rpc: Rpc, wallet: string) {
 
 export const getEvmLaunch = (chain: EvmChain, token: string) =>
   budgeted(chain, `launch:${token}`, PAGES * 2 + FUNDER_CHECKS * 2, async (rpc) => {
-    const pair = await new DexScreenerMarketProvider().fetchPair(chain, token).catch(() => null);
+    const pair = await new FallbackMarketProvider().fetchPair(chain, token).catch(() => null);
     return readLaunch(rpc, token, pair?.pairAddress ?? null);
   });
 
@@ -85,3 +86,6 @@ export const loadEvmMoney = (chain: EvmChain, wallet: string, o: { read: boolean
 
 export const loadEvmRisk = (chain: EvmChain, token: string, again = false) =>
   loadOrRead<NonNullable<Awaited<ReturnType<typeof getEvmRisk>>>>("evm_risk", chain, token, () => getEvmRisk(chain, token), again);
+
+/** GoPlus's report for a token: stored once, read again only on request. */
+export const loadGoPlus = (chain: EvmChain, token: string, again = false) => loadOrRead<GoPlusReport>("goplus", chain, token, () => getGoPlus(chain, token), again);

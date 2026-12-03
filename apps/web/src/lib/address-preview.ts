@@ -3,7 +3,8 @@ import {
   SyntheticTokenProvider, computePortfolio, judgeTrader, normalizeHeliusBatch, syntheticAddress, utcDay, leaseBudget,
   type Trade, type TraderRecord,
 } from "@smia/shared";
-import { DexScreenerMarketProvider, SolanaOnChainMetadataProvider } from "./dexscreener-market";
+import { SolanaOnChainMetadataProvider } from "./dexscreener-market";
+import { FallbackMarketProvider } from "./market-fallback";
 import { HeliusProvider } from "./helius";
 import { HeliusBalanceProvider } from "./helius-balance";
 import { logger } from "./logger";
@@ -67,7 +68,7 @@ async function demoPreview(address: string, knownWallet: boolean): Promise<Addre
 
 async function livePreview(address: string, heliusKey: string | null, dailyCap: number, knownWallet: boolean): Promise<AddressPreview> {
   const notes: string[] = [];
-  const pair = knownWallet ? null : await new DexScreenerMarketProvider().fetchPair("solana", address).catch((e) => {
+  const pair = knownWallet ? null : await new FallbackMarketProvider().fetchPair("solana", address).catch((e) => {
     logger.warn("preview: market lookup failed", { error: e instanceof Error ? e.message : String(e) });
     notes.push("The market data service did not answer.");
     return null;
