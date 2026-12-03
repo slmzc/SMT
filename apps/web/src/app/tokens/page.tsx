@@ -1,7 +1,10 @@
 import { CHAINS, CHAIN_NAMES } from "@smia/shared";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { shortAddress, type Chain, type TokenRecord, type TokenStatus } from "@smia/shared";
+import { TokenCard } from "@/components/token-card";
+import { ChainTag } from "@/components/chain-tag";
+import { getEvmTokenNames, getTokenNames } from "@/lib/token-names";
+import { isEvmChain, makeIdentity, type TokenIdentity, type Chain, type TokenRecord, type TokenStatus } from "@smia/shared";
 import { getTokenRepository } from "@/lib/repository";
 import { AddTokenForm } from "@/components/add-token-form";
 import { Badge, EmptyState, PageHeader } from "@/components/ui";
@@ -27,6 +30,18 @@ export default async function TokensPage({ searchParams }: { searchParams: Promi
   };
   const data = await (await getTokenRepository()).listTokens(q);
   const supplies = await getTokenSupplies(data.items.filter((t) => t.chain === "solana").map((t) => t.address));
+  // Names and icons by chain; keyed "<chain>|<address>" because one address can be two tokens.
+  const identities = new Map<string, TokenIdentity>();
+  for (const chain of CHAINS) {
+    const list = data.items.filter((t) => t.chain === chain).map((t) => t.address);
+    if (!list.length) continue;
+    for (const [address, id] of isEvmChain(chain) ? await getEvmTokenNames(chain, list) : await getTokenNames(list)) identities.set(`${chain}|${address}`, id);
+  }
+  // The stored research record wins; looked-up names and icons fill what it lacks.
+  const merged = (t: TokenRecord) => {
+    const found = identities.get(`${t.chain}|${t.address}`);
+    return makeIdentity(t.address, { symbol: t.symbol ?? found?.symbol, name: t.name ?? found?.name, logoUrl: t.logoUrl ?? found?.logoUrl }, found?.source ?? "registry", t.lastSeenAt);
+  };
   return (
     <>
       <PageHeader
@@ -69,12 +84,11 @@ export default async function TokensPage({ searchParams }: { searchParams: Promi
               <tbody>
                 {data.items.map((t: TokenRecord) => (
                   <tr key={t.id} className="border-t border-line">
-                    <td className="px-2 py-1.5">
-                      <Link href={`/tokens/${t.id}`} className="font-medium hover:underline">{t.symbol ?? t.name ?? shortAddress(t.address)}</Link>
-                      <div className="font-mono text-[11px] text-muted" title={t.address}>{shortAddress(t.address, 6, 6)}</div>
+                    <td className="px-2 py-2">
+                      <TokenCard chain={t.chain} address={t.address} identity={merged(t)} href={`/tokens/${t.id}`} showChain={false} />
                     </td>
                     <td className="px-2 py-1.5 tabular-nums">{supplies.has(t.address) ? formatSupply(supplies.get(t.address)!.supply) : "—"}</td>
-                    <td className="px-2 py-1.5">{t.chain}</td>
+                    <td className="px-2 py-1.5"><ChainTag chain={t.chain} /></td>
                     <td className="px-2 py-1.5"><Badge tone={t.status === "active" ? "good" : "neutral"}>{t.status}</Badge></td>
                     <td className="px-2 py-1.5 tabular-nums">{t.intakeCount}</td>
                     <td className="px-2 py-1.5 whitespace-nowrap text-muted">{formatDateTime(t.lastSeenAt)}</td>

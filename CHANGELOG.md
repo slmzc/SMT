@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.7.29] - 2026-12-03
+
+### Fixed
+- EVM token icons were not shown; names and icons are now looked up, stored per chain and drawn in holdings, search, token and activity lists.
+- Early buyers were searched again on every visit. The result is now saved and shown with its read time; "Search again" reads anew. Migration `0033_analysis_snapshots.sql`.
+- "At a glance", the token page and the token list showed EVM contract addresses only.
+- Trades paid in ETH or BNB were never judged as winner or loss.
+
+### Added
+- Token Intelligence and Winning Wallets lists show each token with its icon, symbol, name, chain mark and chain name; the winner map draws token icons. The chain marks are the app's own letter marks, not official logos.
+- Wallet profile page for EVM addresses: holdings, results by token, realized result chart, connection map, trade timeline, trading hours, tags and notes.
+
+### Limitations
+- Not verified against live Alchemy, DexScreener or Supabase. Some tokens have no icon anywhere.
+- EVM profiles do not group main and side wallets. Signal results, automatic discovery, campaigns, backtesting, Winners page and ENS remain Solana only.
+
 ## [0.7.28] - 2026-12-03
 
 ### Fixed

@@ -899,3 +899,14 @@ describe("Robinhood Chain (0032)", () => {
     expect(left.rows[0]!.n).toBe(0);
   });
 });
+
+describe("Stored chain reads (0033)", () => {
+  it("keeps one result per kind, chain and address and rejects unknown kinds", async () => {
+    const save = "insert into analysis_snapshots (kind, chain, address, data, observed_at) values ($1, 'base', '0xt', $2, now()) on conflict (kind, chain, address) do update set data = excluded.data";
+    await db.query(save, ["evm_launch", '{"n":1}']);
+    await db.query(save, ["evm_launch", '{"n":2}']);
+    const r = await db.query<{ data: { n: number } }>("select data from analysis_snapshots where address='0xt'");
+    expect(r.rows).toEqual([{ data: { n: 2 } }]);
+    await expect(db.query(save, ["other", "{}"])).rejects.toThrow(/check constraint/);
+  });
+});

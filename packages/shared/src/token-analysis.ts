@@ -15,7 +15,7 @@ import { utcDay } from "./trace-service";
  * a result per token and the money links between wallets. A "winner" is a past realized result under the rule below,
  * calculated from partial public data. It says nothing about future results or about who owns a wallet.
  */
-export const WINNER_RULE = { minRoiPct: 50, minSol: 0.5, minUsd: 50 } as const;
+export const WINNER_RULE = { minRoiPct: 50, minSol: 0.5, minUsd: 50, minNative: 0.02 } as const;
 export const WINNER_SOURCE = "token-winner";
 
 export type TokenVerdict = "winner" | "gain" | "loss" | "holding" | "unknown";
@@ -28,22 +28,24 @@ export interface TokenResult {
   /** Realized result in SOL / USD (never mixed). null = no matched buy and sell in that currency. */
   pnlSol: number | null;
   pnlUsd: number | null;
+  /** Realized result in an EVM chain's own coin; absent when the token was not traded for it. */
+  pnlNative?: number;
   roiPct: number | null;
 }
 
 export function judgePosition(p: Position): TokenResult {
-  const parts = (["SOL", "USD"] as const).map((k) => ({ k, ...p.realized[k] })).filter((r) => r.cost > 0);
-  const pnlOf = (k: "SOL" | "USD") => parts.find((r) => r.k === k)?.pnl ?? null;
+  const parts = (["SOL", "USD", "NATIVE"] as const).map((k) => ({ k, ...p.realized[k] })).filter((r) => r.cost > 0);
+  const pnlOf = (k: "SOL" | "USD" | "NATIVE") => parts.find((r) => r.k === k)?.pnl ?? null;
   const roi = parts.length ? Math.max(...parts.map((r) => (r.pnl / r.cost) * 100)) : null;
   let verdict: TokenVerdict;
-  if (!parts.length) verdict = p.openCostBasis.SOL > 0 || p.openCostBasis.USD > 0 ? "holding" : "unknown";
+  if (!parts.length) verdict = p.openCostBasis.SOL > 0 || p.openCostBasis.USD > 0 || p.openCostBasis.NATIVE > 0 ? "holding" : "unknown";
   else if (parts.every((r) => r.pnl < 0)) verdict = "loss";
   else if (parts.some((r) => r.pnl < 0) || parts.every((r) => r.pnl === 0)) verdict = "unknown";
   else {
-    const big = parts.some((r) => (r.pnl / r.cost) * 100 >= WINNER_RULE.minRoiPct && r.pnl >= (r.k === "SOL" ? WINNER_RULE.minSol : WINNER_RULE.minUsd));
+    const big = parts.some((r) => (r.pnl / r.cost) * 100 >= WINNER_RULE.minRoiPct && r.pnl >= { SOL: WINNER_RULE.minSol, USD: WINNER_RULE.minUsd, NATIVE: WINNER_RULE.minNative }[r.k]);
     verdict = big ? "winner" : "gain";
   }
-  return { mint: p.tokenMint, verdict, buys: p.buys, sells: p.sells, pnlSol: pnlOf("SOL"), pnlUsd: pnlOf("USD"), roiPct: roi };
+  return { mint: p.tokenMint, verdict, buys: p.buys, sells: p.sells, pnlSol: pnlOf("SOL"), pnlUsd: pnlOf("USD"), ...(pnlOf("NATIVE") === null ? {} : { pnlNative: pnlOf("NATIVE")! }), roiPct: roi };
 }
 
 export const tokenResults = (trades: readonly Trade[]): TokenResult[] => computePortfolio(trades).positions.map(judgePosition);

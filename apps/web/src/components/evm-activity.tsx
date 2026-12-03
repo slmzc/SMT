@@ -5,6 +5,7 @@ import { formatAmount, formatDateTime } from "@/lib/format";
 import { getRepository } from "@/lib/repository";
 import { getEvmTokenNames } from "@/lib/token-names";
 import { Badge } from "./ui";
+import { TokenLabel } from "./token-label";
 import { T } from "./t";
 
 /** Stored trades of monitored EVM wallets. */
@@ -14,11 +15,11 @@ export async function EvmActivity() {
   const repo = await getRepository();
   const rows = (await Promise.all(wallets.map(async (w) => (await repo.listTrades(w.id, 30)).map((t) => ({ ...t, w }))))).flat()
     .sort((a, b) => b.blockTime.localeCompare(a.blockTime)).slice(0, 30);
-  const symbols = new Map<string, string>();
+  const names = new Map<EvmChain, Awaited<ReturnType<typeof getEvmTokenNames>>>();
   for (const chain of EVM_CHAINS) {
     const mints = rows.filter((r) => r.w.chain === chain).map((r) => r.tokenMint);
     if (!mints.length) continue;
-    for (const [mint, id] of await getEvmTokenNames(chain, mints)) if (id.symbol) symbols.set(`${chain}|${mint}`, id.symbol);
+    names.set(chain, await getEvmTokenNames(chain, mints));
   }
   return (
     <section className="card card-pad mt-4 space-y-2" aria-labelledby="ea-h">
@@ -27,7 +28,7 @@ export async function EvmActivity() {
         <li key={`${t.w.id}${t.signature}${t.tokenMint}${t.side}`} className="flex flex-wrap items-center gap-2">
           <Badge tone={t.side === "buy" ? "good" : "warn"}>{t.side}</Badge><Badge>{t.w.chain}</Badge>
           <Link className="font-mono underline" href={`/wallets/${t.w.id}`}>{t.w.displayLabel ?? shortAddress(t.w.address, 5, 5)}</Link>
-          <span className="text-xs">{symbols.get(`${t.w.chain}|${t.tokenMint}`) ?? shortAddress(t.tokenMint, 6, 6)}</span>
+          <TokenLabel mint={t.tokenMint} tokens={names.get(t.w.chain as EvmChain) ?? new Map()} compact />
           <span className="tabular-nums">{formatAmount(t.quoteAmount)} {t.quoteKind === "NATIVE" ? NATIVE_SYMBOL[t.w.chain as EvmChain] : "USD"}</span>
           <span className="text-muted">{formatDateTime(t.blockTime)}</span>
           <a className="text-accent" href={explorerTxUrl(t.w.chain, t.signature)} target="_blank" rel="noopener noreferrer">↗</a>

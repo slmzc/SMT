@@ -49,9 +49,17 @@ const LIFECYCLE_TONE: Record<LifecycleState, "neutral" | "info" | "good" | "warn
   discovered: "neutral", investigating: "info", emerging: "info", qualified: "good", elite: "good", watch: "warn", rejected: "bad", excluded: "bad",
 };
 
+/** Token addresses of a wallet's trades, most traded first. */
+function mostTraded(trades: readonly { tokenMint: string }[]): string[] {
+  const n = new Map<string, number>();
+  for (const t of trades) n.set(t.tokenMint, (n.get(t.tokenMint) ?? 0) + 1);
+  return [...n].sort((a, b) => b[1] - a[1]).map(([mint]) => mint).slice(0, 100);
+}
+
 export default async function WalletProfilePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams?: Promise<{ money?: string }> }) {
   const { id } = await params;
-  const showMoney = (await searchParams)?.money === "1";
+  const money = (await searchParams)?.money;
+  const showMoney = money === "1";
   const repo = await getRepository();
   const w = await repo.getWallet(id);
   if (!w) notFound();
@@ -96,10 +104,11 @@ export default async function WalletProfilePage({ params, searchParams }: { para
   // Invented demo wallets are never looked up (reads happen in live mode only).
   const evmBalances = isEvmChain(w.chain) && !w.isSynthetic ? await getEvmBalances(w.chain, w.address) : null;
   const tokens = isEvmChain(w.chain)
-    ? await getEvmTokenNames(w.chain, trades.slice(0, 200).flatMap((t) => [t.tokenMint, t.quoteMint]))
+    // Most traded tokens first, so the summary at the top is always named.
+    ? await getEvmTokenNames(w.chain, [...mostTraded(trades), ...trades.slice(0, 200).map((t) => t.quoteMint), ...edges.flatMap((e) => e.evidence.map((x) => x.asset))])
     : await getTokenNames([...trades.slice(0, 200).flatMap((t) => [t.tokenMint, t.quoteMint]), ...edges.flatMap((e) => e.evidence.map((x) => x.asset))]);
   const created = (await loadDevs()).byAddress.get(w.address) ?? [];
-  const createdNames = await getTokenNames(created.map((d) => d.mint));
+  const createdNames = isEvmChain(w.chain) ? await getEvmTokenNames(w.chain, created.map((d) => d.mint)) : await getTokenNames(created.map((d) => d.mint));
   const ops = w.chain === "solana" ? await loadOperators([w.address, ...edges.filter((e) => e.directed && e.from === w.address).map((e) => e.to)]) : null;
   const trail = ops?.trails.get(w.address);
   const asMain = ops?.operators.filter((o) => o.main === w.address && o.funded.length) ?? [];
@@ -132,7 +141,7 @@ export default async function WalletProfilePage({ params, searchParams }: { para
         actions={
           <>
             <LiveRefresh seconds={60} />
-            {w.chain === "solana" ? <Link className="btn btn-primary" href={`/entity/${w.address}`}><T s={"Full profile"} /></Link> : null}
+            <Link className="btn btn-primary" href={isEvmChain(w.chain) ? `/entity/${w.address}?chain=${w.chain}` : `/entity/${w.address}`}><T s={"Full profile"} /></Link>
             <a className="btn" href={explorerUrl(w.chain, w.address)} target="_blank" rel="noopener noreferrer"><T s={"Open in explorer ↗"} /></a>
           </>
         }
@@ -310,7 +319,7 @@ export default async function WalletProfilePage({ params, searchParams }: { para
           </section>
         ) : null}
 
-        {isEvmChain(w.chain) && !w.isSynthetic ? <EvmMoneyPanel chain={w.chain} walletId={w.id} address={w.address} show={showMoney} /> : null}
+        {isEvmChain(w.chain) && !w.isSynthetic ? <EvmMoneyPanel chain={w.chain} walletId={w.id} address={w.address} show={showMoney} again={money === "again"} /> : null}
 
         <TradingPanel wallet={w} trades={trades} disabledReason={disabledReason} tokens={tokens} />
 

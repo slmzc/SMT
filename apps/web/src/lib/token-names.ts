@@ -1,9 +1,10 @@
 import "server-only";
 import {
   BUILTIN_TOKENS, EVM_NATIVE, EVM_STABLES, NATIVE_SYMBOL, isValidAddress, makeIdentity, parseDexScreenerTokens, parseHeliusAssets, resolveTokenIdentities,
-  decodeAbiString, type EvmChain, type TokenIdentity, type TokenIdentitySource,
+  decodeAbiString, safeLogoUrl, WRAPPED_NATIVE, type EvmChain, type TokenIdentity, type TokenIdentitySource,
 } from "@smia/shared";
 import { getEvmMarket, publicBatch } from "./evm-market";
+import { getEvmMetadata } from "./evm-read";
 import { logger } from "./logger";
 import { leaseHelius } from "./provider-budget";
 import { getConfig, getTokenIdentityRepository, getTokenRepository } from "./repository";
@@ -84,40 +85,98 @@ export async function withTokenNames<T extends { mint: string; label?: string | 
 }
 
 const evmNames = new Map<string, TokenIdentity>();
+const NAMED_TTL = 7 * 24 * 3_600_000;
+const UNNAMED_TTL = 24 * 3_600_000;
+
+/** symbol() / name() from the token contract through the public RPC, ten calls at a time (public endpoints cap batches). */
+async function contractNames(chain: EvmChain, addresses: readonly string[]): Promise<Map<string, { symbol: string; name: string | null }>> {
+  const out = new Map<string, { symbol: string; name: string | null }>();
+  for (let i = 0; i < addresses.length; i += 5) {
+    const group = addresses.slice(i, i + 5);
+    try {
+      const answers = await publicBatch(chain, group.flatMap((to) => [["eth_call", [{ to, data: "0x95d89b41" }, "latest"]], ["eth_call", [{ to, data: "0x06fdde03" }, "latest"]]] as [string, unknown[]][]));
+      group.forEach((address, j) => {
+        const symbol = decodeAbiString(answers[j * 2], 16);
+        if (symbol) out.set(address, { symbol, name: decodeAbiString(answers[j * 2 + 1]) });
+      });
+    } catch (e) {
+      logger.warn("evm contract names unavailable", { error: e instanceof Error ? e.name : "error" });
+      break;
+    }
+  }
+  return out;
+}
 
 /**
- * EVM token names: DexScreener first (deepest listing), then symbol() / name() read from the token contract through the
- * public RPC for tokens no market lists. Kept in memory only. A token that answers neither keeps its address.
+ * EVM token names and icons: stored answers first, then DexScreener (deepest listing), then Alchemy's token metadata, then
+ * the token contract itself. Answers are kept in the shared identity cache under "<chain>:<address>", because the same
+ * address can be a different token on another chain. A token that answers nowhere keeps its address.
  */
 export async function getEvmTokenNames(chain: EvmChain, addresses: readonly string[]): Promise<Map<string, TokenIdentity>> {
   const now = new Date().toISOString();
+  const wrapped = WRAPPED_NATIVE[chain];
   const out = new Map<string, TokenIdentity>([[EVM_NATIVE, makeIdentity(EVM_NATIVE, { symbol: NATIVE_SYMBOL[chain], name: "Native coin" }, "registry", now)]]);
-  for (const [address, symbol] of Object.entries(EVM_STABLES[chain])) out.set(address, makeIdentity(address, { symbol }, "registry", now));
+  const fixed = new Map(Object.entries(EVM_STABLES[chain]));
+  for (const [address, symbol] of fixed) out.set(address, makeIdentity(address, { symbol }, "registry", now));
   const cfg = getConfig();
   if (cfg.mode !== "live" || cfg.tokenMetadataProvider === "none") return out;
-  let wanted = [...new Set(addresses.map((a) => a.toLowerCase()))].filter((a) => !out.has(a) && isValidAddress(chain, a));
+  const asked = [...new Set(addresses.map((a) => a.toLowerCase()))];
+  // The coin's icon is its wrapped token's icon.
+  const wanted = [...new Set([...(asked.includes(EVM_NATIVE) ? [wrapped] : []), ...asked.filter((a) => isValidAddress(chain, a))])].slice(0, 150);
+  const found = new Map<string, TokenIdentity>();
+  const stale = new Map<string, TokenIdentity>();
+  const take = (address: string, t: TokenIdentity) => {
+    const age = Date.parse(now) - Date.parse(t.fetchedAt);
+    if (age < (t.symbol ? NAMED_TTL : UNNAMED_TTL)) found.set(address, t);
+    else if (t.symbol) stale.set(address, t);
+  };
   for (const a of wanted) {
     const hit = evmNames.get(`${chain}:${a}`);
-    if (hit) out.set(a, hit);
+    if (hit) take(a, hit);
   }
-  wanted = wanted.filter((a) => !out.has(a)).slice(0, 120);
-  const keep = (address: string, identity: TokenIdentity) => {
-    if (evmNames.size > 5000) evmNames.clear();
-    evmNames.set(`${chain}:${address}`, identity);
-    out.set(address, identity);
-  };
-  for (const [address, m] of await getEvmMarket(chain, wanted)) {
-    if (m.symbol) keep(address, makeIdentity(address, { symbol: m.symbol, name: m.name, logoUrl: m.logoUrl }, "dexscreener", now));
-  }
-  const unnamed = wanted.filter((a) => !out.has(a)).slice(0, 40);
+  let store: Awaited<ReturnType<typeof getTokenIdentityRepository>> | null = null;
   try {
-    const answers = await publicBatch(chain, unnamed.flatMap((to) => [["eth_call", [{ to, data: "0x95d89b41" }, "latest"]], ["eth_call", [{ to, data: "0x06fdde03" }, "latest"]]] as [string, unknown[]][]));
-    unnamed.forEach((address, i) => {
-      const symbol = decodeAbiString(answers[i * 2], 16);
-      if (symbol) keep(address, makeIdentity(address, { symbol, name: decodeAbiString(answers[i * 2 + 1]) }, "contract", now));
-    });
+    store = await getTokenIdentityRepository();
+    for (const t of await store.getMany(wanted.filter((a) => !found.has(a)).map((a) => `${chain}:${a}`))) {
+      const address = t.mint.slice(chain.length + 1);
+      take(address, { ...t, mint: address });
+    }
   } catch (e) {
-    logger.warn("evm contract names unavailable", { error: e instanceof Error ? e.name : "error" });
+    logger.warn("stored evm names unavailable", { error: e instanceof Error ? e.name : "error" });
   }
+  const missing = wanted.filter((a) => !found.has(a)).slice(0, 120);
+  if (missing.length) {
+    const draft = new Map<string, { symbol: string | null; name: string | null; logoUrl: string | null }>();
+    const add = (a: string, v: { symbol?: string | null; name?: string | null; logoUrl?: string | null }) => {
+      const cur = draft.get(a) ?? { symbol: null, name: null, logoUrl: null };
+      draft.set(a, { symbol: cur.symbol || v.symbol || null, name: cur.name || v.name || null, logoUrl: cur.logoUrl || safeLogoUrl(v.logoUrl) });
+    };
+    for (const [a, m] of await getEvmMarket(chain, missing)) add(a, m);
+    const short = missing.filter((a) => !draft.get(a)?.symbol || !draft.get(a)?.logoUrl).slice(0, 50);
+    const meta = short.length ? await getEvmMetadata(chain, short) : null;
+    for (const [a, m] of meta ?? []) add(a, m);
+    for (const [a, v] of await contractNames(chain, missing.filter((a) => !draft.get(a)?.symbol).slice(0, 40))) add(a, v);
+    const fresh: TokenIdentity[] = [];
+    for (const a of missing) {
+      const d = draft.get(a);
+      // "Nothing known" is only remembered when the metadata source really answered; a failure is asked again.
+      if (!d?.symbol && !d?.logoUrl && !meta) continue;
+      const t = makeIdentity(a, { symbol: fixed.get(a) ?? d?.symbol, name: d?.name, logoUrl: d?.logoUrl }, d ? "evm" : "none", now);
+      found.set(a, t);
+      fresh.push(t);
+    }
+    if (evmNames.size > 5000) evmNames.clear();
+    for (const t of fresh) evmNames.set(`${chain}:${t.mint}`, t);
+    if (store && fresh.length) await store.upsertMany(fresh.map((t) => ({ ...t, mint: `${chain}:${t.mint}` }))).catch((e) => logger.warn("evm names not stored", { error: e instanceof Error ? e.name : "error" }));
+  }
+  for (const a of wanted) {
+    const t = found.get(a)?.symbol ? found.get(a)! : stale.get(a) ?? found.get(a);
+    if (!t) continue;
+    const symbol = fixed.get(a);
+    if (symbol) out.set(a, { ...t, symbol });
+    else if (t.symbol || t.name || t.logoUrl) out.set(a, t);
+  }
+  const coin = out.get(wrapped)?.logoUrl;
+  if (coin) out.set(EVM_NATIVE, { ...out.get(EVM_NATIVE)!, logoUrl: coin });
   return out;
 }

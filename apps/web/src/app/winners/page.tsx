@@ -9,7 +9,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { GRADE_TEXT, TEAM_RULE, WINNER_RULE, shortAddress, type TraderGrade } from "@smia/shared";
 import { WinnerMap, type WinnerLink } from "@/components/winner-map";
-import { TokenLabel } from "@/components/token-label";
+import { TokenCard } from "@/components/token-card";
+import { ChainTag } from "@/components/chain-tag";
 import { Badge, EmptyState, Notice, PageHeader } from "@/components/ui";
 import { loadWinnerIntel } from "@/lib/winner-intel";
 import { NetworkGraph } from "@/components/network-graph";
@@ -35,7 +36,7 @@ export default async function WinnersPage({ searchParams }: { searchParams: Prom
     const mint = String(e.event.metadata?.mint ?? "");
     if (!mint || lookup.get(e.address)?.status === "excluded" || (hideBots && records.get(e.address)?.grade === "fast-bot")) return [];
     const roi = Number(e.event.metadata?.roiPct);
-    return [{ wallet: e.address, walletId: e.walletId, walletLabel: lookup.get(e.address)?.displayLabel ?? shortAddress(e.address, 5, 5), mint, tokenLabel: tokens.get(mint)?.symbol ?? shortAddress(mint, 4, 4), roi: Number.isFinite(roi) ? roi : null }];
+    return [{ wallet: e.address, walletId: e.walletId, walletLabel: lookup.get(e.address)?.displayLabel ?? shortAddress(e.address, 5, 5), mint, tokenLabel: tokens.get(mint)?.symbol ?? shortAddress(mint, 4, 4), logoUrl: tokens.get(mint)?.logoUrl ?? null, roi: Number.isFinite(roi) ? roi : null }];
   });
   const byWallet = new Map<string, WinnerLink[]>();
   for (const l of links) byWallet.set(l.wallet, [...(byWallet.get(l.wallet) ?? []), l]);
@@ -76,7 +77,7 @@ export default async function WinnersPage({ searchParams }: { searchParams: Prom
                 {next.map((n) => (
                   <li key={n.mint} className="flex flex-wrap items-center justify-between gap-2 py-2">
                     <span className="flex flex-wrap items-center gap-2 text-sm">
-                      <TokenLabel mint={n.mint} tokens={tokens} />
+                      <TokenCard chain="solana" address={n.mint} identity={tokens.get(n.mint)} />
                       <Badge tone="info">{n.wallets.length} winners bought it</Badge>
                       <span className="text-xs text-muted">{n.wallets.slice(0, 4).map(nameOf).join(", ")}{n.wallets.length > 4 ? "…" : ""}</span>
                     </span>
@@ -184,11 +185,11 @@ export default async function WinnersPage({ searchParams }: { searchParams: Prom
                         {r.medianHoldMinutes !== null ? ` · typical hold ${r.medianHoldMinutes < 90 ? `${Math.round(r.medianHoldMinutes)} min` : `${(r.medianHoldMinutes / 60).toFixed(1)} h`}` : ""}
                       </p>
                     ) : null}
-                    <ul className="mt-2 flex flex-wrap gap-2">
+                    <ul className="mt-2 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
                       {list.map((l) => (
-                        <li key={l.mint} className="flex items-center gap-2 rounded-lg border border-line px-2.5 py-1.5 text-sm">
-                          <TokenLabel mint={l.mint} tokens={tokens} compact />
-                          {l.roi !== null ? <span className="text-good">+{Math.round(l.roi)}%</span> : null}
+                        <li key={l.mint} className="flex items-center justify-between gap-2 rounded-lg border border-line px-2.5 py-2 text-sm">
+                          <TokenCard chain="solana" address={l.mint} identity={tokens.get(l.mint)} />
+                          {l.roi !== null ? <span className="shrink-0 font-semibold tabular-nums text-good">+{Math.round(l.roi)}%</span> : null}
                         </li>
                       ))}
                     </ul>

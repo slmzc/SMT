@@ -1,6 +1,6 @@
 # EVM chains (Ethereum, Base, BNB, Robinhood Chain)
 
-## What works where (v0.7.28)
+## What works where (v0.7.29)
 | Feature | Solana | EVM |
 |---|---|---|
 | Add wallet / token, search, details, supply | yes | yes |
@@ -12,7 +12,9 @@
 | Live monitoring, Telegram | yes (webhook and polling) | basic: 3 wallets per scheduled run |
 | Early buyers, dev, winners | yes | basic: first 20 buyers; first 5 results; not on the Winners page |
 | Token risk checks | yes | basic contract facts; no honeypot or holder test |
-| Entity profile page, expandable graph | yes | no |
+| Wallet profile page | yes | yes: one wallet per chain, no main-wallet grouping |
+| Expandable graph | yes | no |
+| Token icons | yes | when Alchemy or DexScreener has one, else a letter |
 | Signal results, automatic token / wallet discovery, campaigns, backtesting | yes | no |
 | Name service (.sol / ENS) | .sol | no |
 
@@ -29,14 +31,18 @@ Listed stablecoin: USDG only (no verified USDC address). Taken from public docum
 - No built-in exchange labels exist for EVM. Exchange hot wallets are plain accounts: add them under known entities.
 - Thresholds: dust 0.0005 ETH / 0.002 BNB, link at 0.01 ETH / 0.05 BNB or 3 transfers. Stablecoins under 1 are ignored.
 
-## Holdings
-Names come from DexScreener, then the token contract's own symbol()/name(). Names are not verified (look-alikes are
+## Holdings, names and icons
+Names and icons are stored per chain in `token_identities`; they come from DexScreener, then Alchemy token metadata, then
+the token contract's own symbol()/name() (no icon). Names are not verified (look-alikes are
 marked). USD is an estimate from a pool holding at least $1,000; anything else shows "no price".
 
 ## EVM analysis and monitoring: limits
 - Early buyers read at most 2,000 first transfers. The pool is DexScreener's pair address, else guessed (labelled in the UI);
   pools held in a shared manager contract (Uniswap v4) rely on that guess and can be wrong.
-- Results are computed on demand and cached in memory for 5 minutes; early buyers are not stored in `token_early_buyers`.
+- Early buyers, the result check and the contract checks are saved in `analysis_snapshots` (migration 0033) and shown
+  with their read time. They are read again only with "Search again"; within 5 minutes that can return the cached read.
+  Without the migration the result is shown but marked "Not saved". Demo results are never saved to a database.
+- A token traded for ETH/BNB is judged from 0.02 native coin of cost; stablecoin trades keep the USD rule.
 - A shared funder is an inference. Funding through contracts or internal transfers is not followed.
 - Monitoring follows the Live Activity pause switch. The scheduled run stops once the chain's total use reaches the
   automation share of the cap. The first read of a wallet sends no message; only trades under 24 hours old are sent.

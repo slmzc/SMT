@@ -9,7 +9,7 @@ export interface PnlChartPoint { at: string; label: string; sol: number; total: 
 const W = 900, H = 220, L = 56, R = 16, T = 14, B = 26;
 
 /** Running total of realized SOL: one step per closed token, spaced evenly in date order. */
-export function PnlChart({ points }: { points: PnlChartPoint[] }) {
+export function PnlChart({ points, unit = "SOL" }: { points: PnlChartPoint[]; unit?: string }) {
   const t = useT();
   const [at, setAt] = useState<number | null>(null);
   const lo = Math.min(0, ...points.map((p) => p.total)), hi = Math.max(0, ...points.map((p) => p.total));
@@ -18,7 +18,7 @@ export function PnlChart({ points }: { points: PnlChartPoint[] }) {
   const step = (W - L - R) / Math.max(1, points.length);
   const x = (i: number) => L + (i + 1) * step;
   const path = `M ${L} ${y(0)}` + points.map((p, i) => ` H ${x(i)} V ${y(p.total)}`).join("");
-  const sol = (v: number) => `${v > 0 ? "+" : ""}${v.toFixed(2)} SOL`;
+  const sol = (v: number) => `${v > 0 ? "+" : ""}${v.toFixed(unit === "SOL" ? 2 : 4)} ${unit}`;
   const chosen = at === null ? null : points[at];
 
   return (

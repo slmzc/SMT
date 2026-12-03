@@ -1088,4 +1088,8 @@ export const TA: Readonly<Record<string, string>> = {
   "EVM: press Monitor to have this wallet checked by the scheduled run. The buy radar on the home page includes it.": "EVM: scheduled run இல் இந்த wallet ஐச் சரிபார்க்க Monitor அழுத்துங்கள். முகப்புப் பக்க buy radar இலும் இது சேரும்.",
   "bigger dot = more coins moved": "பெரிய புள்ளி = அதிக coin பரிமாற்றம்",
   "EVM wallets": "EVM wallet கள்",
+  "Saved result, read": "சேமித்த முடிவு, வாசித்த நேரம்",
+  "Read": "வாசித்த நேரம்",
+  "Search again": "மீண்டும் தேடு",
+  "Not saved: apply database migration 0033.": "சேமிக்கப்படவில்லை: database migration 0033 ஐ run செய்யுங்கள்.",
 };

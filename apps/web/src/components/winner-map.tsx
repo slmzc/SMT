@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { T } from "@/components/t";
 
-export interface WinnerLink { wallet: string; walletLabel: string; walletId: string; mint: string; tokenLabel: string; roi: number | null }
+export interface WinnerLink { wallet: string; walletLabel: string; walletId: string; mint: string; tokenLabel: string; logoUrl?: string | null; roi: number | null }
 
 const ROW = 40;
 
@@ -17,6 +17,7 @@ export function WinnerMap({ links, devs = [] }: { links: WinnerLink[]; devs?: st
   const [minRoi, setMinRoi] = useState(0);
   const dev = new Set(devs);
   const label = new Map(links.flatMap((l) => [[l.wallet, l.walletLabel], [l.mint, l.tokenLabel]]));
+  const logo = new Map(links.map((l) => [l.mint, l.logoUrl ?? null]));
   const q = query.trim().toLowerCase();
   const winsOf = new Map<string, number>();
   for (const l of links) winsOf.set(l.wallet, (winsOf.get(l.wallet) ?? 0) + 1);
@@ -48,6 +49,14 @@ export function WinnerMap({ links, devs = [] }: { links: WinnerLink[]; devs?: st
       <g key={key} role="button" tabIndex={0} aria-pressed={selected === key} aria-label={`${label.get(key)}: ${n} wins${dev.has(key) ? ", token creator" : ""}`} className="cursor-pointer" opacity={on ? 1 : 0.25}
         onClick={toggle} onPointerEnter={() => setHover(key)} onPointerLeave={() => setHover(null)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); } }}>
         <rect x={x} y={top - 15} width={210} height={30} rx={8} strokeWidth={selected === key ? 3 : 1.5} style={{ fill: "rgb(var(--panel))", stroke: `rgb(var(${dev.has(key) ? "--warn" : color}))` }} />
+        {logo.has(key) ? (
+          // The letter stays underneath, so a token without a working icon still has a mark.
+          <g aria-hidden>
+            <circle cx={x + 18} cy={top} r={10} style={{ fill: "rgb(var(--raised))" }} />
+            <text x={x + 18} y={top + 4} textAnchor="middle" fontSize="11" fontWeight="700" style={{ fill: "rgb(var(--accent))" }}>{Array.from(label.get(key)!)[0]?.toUpperCase()}</text>
+            {logo.get(key) ? <image href={logo.get(key)!} x={x + 8} y={top - 10} width={20} height={20} preserveAspectRatio="xMidYMid slice" style={{ clipPath: "circle(50%)" }} onError={(e) => { e.currentTarget.style.display = "none"; }} /> : null}
+          </g>
+        ) : null}
         <text x={x + 105} y={top + 4} textAnchor="middle" fontSize="12" style={{ fill: "rgb(var(--fg))" }}>{dev.has(key) ? "★DEV " : ""}{label.get(key)!.slice(0, dev.has(key) ? 15 : 20)} · {n}</text>
       </g>
     );
@@ -66,6 +75,7 @@ export function WinnerMap({ links, devs = [] }: { links: WinnerLink[]; devs?: st
           <svg viewBox={`0 0 900 ${H}`} className="block w-full min-w-[640px]" role="group" aria-label="Which wallets won on which tokens">
             <text x={125} y={16} textAnchor="middle" fontSize="13" fontWeight="700" style={{ fill: "rgb(var(--good))" }}><T s={"Wallets"} /></text>
             <text x={775} y={16} textAnchor="middle" fontSize="13" fontWeight="700" style={{ fill: "rgb(var(--info))" }}><T s={"Tokens they won on"} /></text>
+            <text x={890} y={16} textAnchor="end" fontSize="11" style={{ fill: "rgb(var(--muted))" }}>Solana</text>
             {shown.map((l) => {
               const on = !focus || l.wallet === focus || l.mint === focus;
               const a = y(wallets, l.wallet), b = y(tokens, l.mint);

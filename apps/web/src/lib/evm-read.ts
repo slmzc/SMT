@@ -1,5 +1,5 @@
 import "server-only";
-import { WRAPPED_NATIVE, leaseBudget, utcDay, type EvmChain } from "@smia/shared";
+import { WRAPPED_NATIVE, leaseBudget, safeLogoUrl, utcDay, type EvmChain } from "@smia/shared";
 import { AlchemyProvider } from "./alchemy";
 import { PUBLIC_RPC, MIN_LIQUIDITY_USD, getEvmMarket, type EvmMarket } from "./evm-market";
 import { logger } from "./logger";
@@ -10,7 +10,7 @@ import { getRuntimeConfig } from "./runtime-settings";
 const MAX_TOKENS = 30;
 const PAGES = 2;
 export { MIN_LIQUIDITY_USD };
-export interface EvmToken { address: string; symbol: string | null; name: string | null; amount: number; priceUsd: number | null; valueUsd: number | null }
+export interface EvmToken { address: string; symbol: string | null; name: string | null; amount: number; priceUsd: number | null; valueUsd: number | null; logoUrl: string | null }
 export interface EvmBalances { native: number; nativeUsd: number | null; sent: number; tokens: EvmToken[]; tokenCount: number | null; /** More tokens exist than were checked. */ more: boolean }
 export interface EvmSupply { supply: number; decimals: number }
 
@@ -52,7 +52,7 @@ export async function readBalances(
     const chosen = [...held].sort((a, b) => Number(priceOf(market.get(b.contractAddress)) !== null) - Number(priceOf(market.get(a.contractAddress)) !== null)).slice(0, MAX_TOKENS);
     const metadata = await opts.batch(chosen.map((h) => ["alchemy_getTokenMetadata", [h.contractAddress]]));
     tokens = chosen.flatMap((h, i) => {
-      const meta = metadata[i] as { decimals?: number | null; symbol?: string | null; name?: string | null } | null;
+      const meta = metadata[i] as { decimals?: number | null; symbol?: string | null; name?: string | null; logo?: string | null } | null;
       if (typeof meta?.decimals !== "number") return [];
       const listed = market.get(h.contractAddress);
       const amount = units(h.raw, meta.decimals);
@@ -62,6 +62,7 @@ export async function readBalances(
         symbol: (listed?.symbol || meta.symbol)?.slice(0, 24) || null,
         name: (listed?.name || meta.name)?.slice(0, 48) || null,
         amount, priceUsd, valueUsd: priceUsd === null ? null : amount * priceUsd,
+        logoUrl: listed?.logoUrl ?? safeLogoUrl(meta.logo),
       }];
     }).sort((a, b) => (b.valueUsd ?? -1) - (a.valueUsd ?? -1));
   } catch (e) {
@@ -132,3 +133,13 @@ export async function getEvmSupply(chain: EvmChain, address: string): Promise<Ev
   if ((await getRuntimeConfig()).mode !== "live") return null;
   return readSupply(publicRpc(chain), address).catch(() => null);
 }
+
+/** Alchemy's token metadata (symbol, name, icon) for up to 50 tokens, within the daily cap. null = it did not answer. */
+export const getEvmMetadata = (chain: EvmChain, addresses: readonly string[]) =>
+  budgeted(chain, `meta:${addresses.join(",")}`, Math.ceil(addresses.length / 10), async (_rpc, batch) => {
+    const answers = await batch(addresses.map((a) => ["alchemy_getTokenMetadata", [a]]));
+    return new Map(addresses.flatMap((a, i) => {
+      const m = answers[i] as { symbol?: string | null; name?: string | null; logo?: string | null } | null;
+      return m ? [[a, { symbol: m.symbol || null, name: m.name || null, logoUrl: m.logo || null }] as const] : [];
+    }));
+  });

@@ -21,7 +21,7 @@ import { loadDevView } from "@/lib/dev-intel";
 import { NetworkGraph } from "@/components/network-graph";
 import { loadTokenBuyers } from "@/lib/token-analysis";
 import { buildNetworkView } from "@/lib/network-view";
-import { getTokenNames } from "@/lib/token-names";
+import { getEvmTokenNames, getTokenNames } from "@/lib/token-names";
 import { getSettingValues } from "@/lib/runtime-settings";
 import { formatDateTime, formatInt, formatSupply } from "@/lib/format";
 import { SOL_MINT, buyerClues, habitClues, impliedMarketCap } from "@smia/shared";
@@ -29,6 +29,7 @@ import { getT } from "@/lib/lang-server";
 import { getQuotes } from "@/lib/market";
 import { getTokenSupplies } from "@/lib/token-supply";
 import { getEvmSupply } from "@/lib/evm-read";
+import { TokenIcon } from "@/components/token-icon";
 import { EvmLaunchPanel, EvmRiskCard } from "@/components/evm-intel";
 import { loadActivity } from "@/lib/activity";
 import { T } from "@/components/t";
@@ -39,7 +40,7 @@ export const dynamic = "force-dynamic";
 /** The analyze action runs in steps; each may take a while. */
 export const maxDuration = 60;
 
-export default async function TokenDetailPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ analyze?: string; buyers?: string }> }) {
+export default async function TokenDetailPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ analyze?: string; buyers?: string; risk?: string }> }) {
   const { id } = await params;
   const repo = await getTokenRepository();
   const research = await getTokenResearchRepository();
@@ -105,7 +106,8 @@ export default async function TokenDetailPage({ params, searchParams }: { params
     if (cap !== null) entryCaps[buyer.id] = cap;
   }
   const activity = Object.fromEntries(await loadActivity(views.flatMap((v) => (v.walletId ? [{ address: v.buyer.walletAddress, walletId: v.walletId }] : []))));
-  const tokenNames = await getTokenNames([token.address, ...views.flatMap((v) => v.otherWins.slice(0, 3).map((r) => r.mint)), ...(dev?.otherTokens.map((t) => t.mint) ?? [])]);
+  const nameList = [token.address, ...views.flatMap((v) => v.otherWins.slice(0, 3).map((r) => r.mint)), ...(dev?.otherTokens.map((t) => t.mint) ?? [])];
+  const tokenNames = isEvmChain(token.chain) ? await getEvmTokenNames(token.chain, nameList) : await getTokenNames(nameList);
   // Stored research first; otherwise what the name look-up and the mint account say.
   const shownName = token.name ?? tokenNames.get(token.address)?.name ?? null;
   const shownSymbol = token.symbol ?? tokenNames.get(token.address)?.symbol ?? null;
@@ -125,7 +127,7 @@ export default async function TokenDetailPage({ params, searchParams }: { params
         ) : null}
         <section aria-label="Token details" className="card card-pad grid grid-cols-2 gap-3 sm:grid-cols-5">
           <div className="col-span-2 sm:col-span-5 flex items-center gap-3">
-            {token.logoUrl ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={token.logoUrl} alt="" width={40} height={40} className="h-10 w-10 rounded-full" /> : null}
+            <TokenIcon url={token.logoUrl ?? tokenNames.get(token.address)?.logoUrl} text={shownSymbol ?? "?"} size={40} />
             <div className="grid flex-1 grid-cols-3 gap-3">
               <div><div className="label"><T s={"Name"} /></div><div className="font-medium">{shownName ?? "unresolved"}</div></div>
               <div><div className="label"><T s={"Symbol"} /></div><div className="font-medium">{shownSymbol ?? "unresolved"}</div></div>
@@ -142,8 +144,8 @@ export default async function TokenDetailPage({ params, searchParams }: { params
         </section>
         {isEvmChain(token.chain) ? (
           <>
-            <EvmRiskCard chain={token.chain} token={token.address} />
-            <EvmLaunchPanel chain={token.chain} tokenId={token.id} token={token.address} show={showBuyers} />
+            <EvmRiskCard chain={token.chain} tokenId={token.id} token={token.address} again={sp.risk === "again"} />
+            <EvmLaunchPanel chain={token.chain} tokenId={token.id} token={token.address} show={showBuyers} again={sp.buyers === "again"} />
           </>
         ) : <AnalyzeToken tokenId={token.id} autoStart={autoStart} hasBuyers={views.length > 0} topN={topN} />}
         {extractionProgress?.lastError ? <p className="text-xs text-warn">Last queue extraction error: {extractionProgress.lastError}</p> : null}

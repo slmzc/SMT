@@ -166,7 +166,8 @@ export default async function SearchPage({ searchParams }: { searchParams?: Prom
   const [wallets, tokens, named] = await Promise.all([
     safe(async () => (await (await getRepository()).listWallets({ q, status: "all", pageSize: 10 })).items, []),
     safe(async () => (await (await getTokenRepository()).listTokens({ q, status: "all", pageSize: 10 })).items, []),
-    safe(async () => (await getTokenIdentityRepository()).search(q, 10), []),
+    // EVM entries are cached as "<chain>:<address>"; the search shows the address.
+    safe(async () => (await (await getTokenIdentityRepository()).search(q, 10)).map((x) => ({ ...x, mint: x.mint.slice(x.mint.indexOf(":") + 1) })), []),
   ]);
   const listed = new Set(tokens.map((t) => t.address));
   const others = named.filter((t) => !listed.has(t.mint));

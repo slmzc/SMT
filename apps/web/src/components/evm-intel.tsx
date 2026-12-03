@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { NATIVE_SYMBOL, computePortfolio, explorerTxUrl, shortAddress, type EvmChain } from "@smia/shared";
 import { checkEvmBuyersAction } from "@/app/tokens/evm-actions";
-import { getEvmLaunch, getEvmMoney, getEvmRisk } from "@/lib/evm-intel";
+import { loadEvmLaunch, loadEvmMoney, loadEvmRisk } from "@/lib/evm-intel";
+import { getEvmTokenNames } from "@/lib/token-names";
 import { formatAmount, formatDateTime, formatSigned } from "@/lib/format";
 import { getRepository } from "@/lib/repository";
 import { QuickAdd } from "./quick-add";
@@ -9,10 +10,22 @@ import { ReloadForm } from "./reload-form";
 import { Badge } from "./ui";
 import { T } from "./t";
 
+/** When a stored result was read, with the way to read it again. */
+function ReadAt({ at, saved, again }: { at: string; saved: boolean; again: string }) {
+  return (
+    <p className="flex flex-wrap items-center gap-2 text-xs text-muted">
+      <span><T s={saved ? "Saved result, read" : "Read"} /> {formatDateTime(at)}</span>
+      <Link className="underline" href={again} prefetch={false}><T s={"Search again"} /></Link>
+      {saved ? null : <span className="text-warn"><T s={"Not saved: apply database migration 0033."} /></span>}
+    </p>
+  );
+}
+
 const Unavailable = () => <p className="text-sm text-muted"><T s={"Not available: it needs live mode, the chain's Alchemy key and remaining daily budget."} /></p>;
 
-export async function EvmRiskCard({ chain, token }: { chain: EvmChain; token: string }) {
-  const r = await getEvmRisk(chain, token);
+export async function EvmRiskCard({ chain, tokenId, token, again = false }: { chain: EvmChain; tokenId: string; token: string; again?: boolean }) {
+  const stored = await loadEvmRisk(chain, token, again);
+  const r = stored?.data;
   const row = (label: string, warn: boolean, yes: string, no: string) => <li className="flex justify-between gap-3"><span><T s={label} /></span><Badge tone={warn ? "warn" : "neutral"}><T s={warn ? yes : no} /></Badge></li>;
   return (
     <section className="card card-pad space-y-2" aria-labelledby="er-h">
@@ -26,12 +39,15 @@ export async function EvmRiskCard({ chain, token }: { chain: EvmChain; token: st
         </ul>
       )}
       <p className="text-xs text-muted"><T s={"Read from the contract. This is not a honeypot test or a safety verdict."} /></p>
+      {stored ? <ReadAt at={stored.observedAt} saved={stored.saved} again={`/tokens/${tokenId}?risk=again`} /> : null}
     </section>
   );
 }
 
-export async function EvmLaunchPanel({ chain, tokenId, token, show }: { chain: EvmChain; tokenId: string; token: string; show: boolean }) {
-  if (!show) {
+export async function EvmLaunchPanel({ chain, tokenId, token, show, again = false }: { chain: EvmChain; tokenId: string; token: string; show: boolean; again?: boolean }) {
+  // A stored result is shown without being asked for: it costs nothing.
+  const stored = await loadEvmLaunch(chain, token, { read: show, again });
+  if (!stored && !show && !again) {
     return (
       <section className="card card-pad space-y-2">
         <Link className="btn btn-primary" href={`/tokens/${tokenId}?buyers=1`}><T s={"Find early buyers"} /></Link>
@@ -39,7 +55,7 @@ export async function EvmLaunchPanel({ chain, tokenId, token, show }: { chain: E
       </section>
     );
   }
-  const l = await getEvmLaunch(chain, token);
+  const l = stored?.data;
   if (!l) return <section className="card card-pad"><Unavailable /></section>;
   const repo = await getRepository();
   const saved = await repo.lookupWallets(chain, l.buyers.map((b) => b.address));
@@ -52,6 +68,7 @@ export async function EvmLaunchPanel({ chain, tokenId, token, show }: { chain: E
   return (
     <section className="card card-pad space-y-3" aria-labelledby="eb-h">
       <h2 id="eb-h" className="text-sm font-semibold"><T s={"Early buyers"} /> ({l.buyers.length})</h2>
+      <ReadAt at={stored.observedAt} saved={stored.saved} again={`/tokens/${tokenId}?buyers=again`} />
       {l.firstMintTo ? <p className="text-sm"><T s={"First receiver of the minted supply (possibly the dev, not proof)"} />: <span className="break-all font-mono text-xs">{l.firstMintTo}</span></p> : null}
       {l.poolGuessed ? <p className="text-xs text-warn"><T s={"The market address was guessed from the transfers; check these buyers in the explorer."} /></p> : null}
       {l.groups.length ? (
@@ -104,8 +121,9 @@ export async function EvmLaunchPanel({ chain, tokenId, token, show }: { chain: E
   );
 }
 
-export async function EvmMoneyPanel({ chain, walletId, address, show }: { chain: EvmChain; walletId: string; address: string; show: boolean }) {
-  const m = show ? await getEvmMoney(chain, address) : null;
+export async function EvmMoneyPanel({ chain, walletId, address, show, again = false }: { chain: EvmChain; walletId: string; address: string; show: boolean; again?: boolean }) {
+  const stored = await loadEvmMoney(chain, address, { read: show, again });
+  const m = stored?.data ?? null;
   const repo = await getRepository();
   const saved = m ? await repo.lookupWallets(chain, m.parties.map((p) => p.address)) : new Map<string, { id: string; displayLabel: string | null }>();
   const who = (a: string) => {
@@ -115,8 +133,9 @@ export async function EvmMoneyPanel({ chain, walletId, address, show }: { chain:
   return (
     <section className="card card-pad lg:col-span-3 space-y-2" aria-labelledby="em-h">
       <h2 id="em-h" className="text-sm font-semibold"><T s={"Money trail"} /></h2>
-      {!show ? <Link className="btn" href={`/wallets/${walletId}?money=1`}><T s={"Trace the money"} /></Link> : !m ? <Unavailable /> : (
+      {!m && !show && !again ? <Link className="btn" href={`/wallets/${walletId}?money=1`}><T s={"Trace the money"} /></Link> : !m ? <Unavailable /> : (
         <>
+          <ReadAt at={stored!.observedAt} saved={stored!.saved} again={`/wallets/${walletId}?money=again`} />
           {m.first ? <div className="flex flex-wrap items-center gap-2 text-sm"><span><T s={"First funding"} />:</span>{who(m.first.from)}<span className="text-muted">{formatAmount(m.first.amount)} {NATIVE_SYMBOL[chain]}{m.first.at ? ` · ${formatDateTime(m.first.at)}` : ""}</span></div> : <p className="text-sm text-muted"><T s={"No direct incoming transfer was found."} /></p>}
           <div className="overflow-x-auto">
             <table className="w-full min-w-[480px] text-sm">

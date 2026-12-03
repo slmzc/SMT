@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { GRADE_TEXT, explorerUrl, isValidAddress, shortAddress } from "@smia/shared";
+import { EVM_CHAINS, GRADE_TEXT, explorerUrl, isValidAddress, normalizeAddress, shortAddress, type EvmChain } from "@smia/shared";
+import { EvmProfile } from "@/components/evm-profile";
+import { getRepository } from "@/lib/repository";
 import { ActivityBadge } from "@/components/activity-badge";
 import { CopyButton } from "@/components/copy-button";
 import { Identicon } from "@/components/identicon";
@@ -32,8 +34,19 @@ export const maxDuration = 60;
 const SECTIONS = [["summary", "Summary"], ["performance", "Result"], ["holdings", "Holdings"], ["money", "Money"], ["map", "Connection map"], ["trades", "Recent trades"], ["notes", "Notes"]] as const;
 const usd = (n: number | null) => (n === null ? "—" : `$${new Intl.NumberFormat("en-US", { notation: n >= 100_000 ? "compact" : "standard", maximumFractionDigits: n >= 100 ? 1 : 2 }).format(n)}`);
 
-export default async function EntityPage({ params }: { params: Promise<{ address: string }> }) {
+export default async function EntityPage({ params, searchParams }: { params: Promise<{ address: string }>; searchParams?: Promise<{ chain?: string; money?: string }> }) {
   const address = decodeURIComponent((await params).address);
+  if (isValidAddress("ethereum", address)) {
+    const asked = await searchParams;
+    const lower = normalizeAddress("ethereum", address);
+    let chain: EvmChain | undefined = EVM_CHAINS.find((c) => c === asked?.chain);
+    // Without a chain in the link: the first chain this address is saved on.
+    if (!chain) {
+      const repo = await getRepository();
+      for (const c of EVM_CHAINS) if (!chain && (await repo.findWallet(c, lower))) chain = c;
+    }
+    return <EvmProfile chain={chain ?? "ethereum"} address={lower} money={asked?.money} />;
+  }
   if (!isValidAddress("solana", address)) notFound();
   const t = await getT();
   const e = await loadEntity(address);

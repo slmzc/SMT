@@ -1,10 +1,12 @@
-import { CHAIN_NAMES, EVM_CHAINS, NATIVE_SYMBOL, explorerUrl, shortAddress, type EvmChain } from "@smia/shared";
+import Link from "next/link";
+import { CHAIN_NAMES, EVM_CHAINS, NATIVE_SYMBOL, explorerUrl, safeLogoUrl, shortAddress, type EvmChain } from "@smia/shared";
 import { getEvmBalances, type EvmBalances } from "@/lib/evm-read";
 import { DexScreenerMarketProvider } from "@/lib/dexscreener-market";
 import { formatAmount } from "@/lib/format";
 import { getRuntimeConfig } from "@/lib/runtime-settings";
 import { logger } from "@/lib/logger";
 import { QuickAdd } from "./quick-add";
+import { TokenIcon } from "./token-icon";
 import { T } from "./t";
 
 export const CHAIN_NAME: Record<EvmChain, string> = CHAIN_NAMES;
@@ -19,7 +21,8 @@ export function EvmBalanceList({ chain, value }: { chain: EvmChain; value: EvmBa
       <p className="font-semibold tabular-nums">{formatAmount(value.native)} {NATIVE_SYMBOL[chain]}{value.nativeUsd !== null ? ` · ${usdText(value.nativeUsd)}` : ""} <span className="font-normal text-muted">· <T s={"Transactions sent"} />: {value.sent}</span></p>
       {value.tokens.length ? <ul className="divide-y divide-line">{value.tokens.map((t) => (
         <li key={t.address} className="flex items-center justify-between gap-3 py-1">
-          <span className="min-w-0">
+          <TokenIcon url={t.logoUrl} text={t.symbol ?? "?"} />
+          <span className="min-w-0 flex-1">
             <a className="block truncate font-medium hover:underline" href={`/search?q=${t.address}`}>{t.symbol ?? shortAddress(t.address, 6, 6)}</a>
             <span className="block truncate text-[11px] text-muted" title={t.address}>{t.name ? `${t.name} · ` : ""}<span className="font-mono">{shortAddress(t.address, 4, 4)}</span></span>
           </span>
@@ -55,6 +58,7 @@ export async function EvmSearch({ address }: { address: string }) {
             <h2 className="text-sm font-semibold">{CHAIN_NAME[chain]}</h2>
             {token ? (
               <div className="text-sm">
+                <TokenIcon url={pair?.info?.imageUrl ? safeLogoUrl(pair.info.imageUrl) : null} text={token.symbol ?? "?"} size={32} />
                 <p className="font-semibold">{token.symbol} <span className="font-normal text-muted">{token.name}</span></p>
                 <p className="tabular-nums"><T s={"Price"} />: {money(isBase && pair?.priceUsd ? Number(pair.priceUsd) : undefined)}</p>
                 <p className="tabular-nums"><T s={"Market cap"} />: {money(isBase ? pair?.marketCap : undefined)}</p>
@@ -64,6 +68,7 @@ export async function EvmSearch({ address }: { address: string }) {
               : <p className="text-xs text-muted">{cfg.alchemyKeys[chain] ? <T s={"No details available."} /> : <T s={"No Alchemy key is set for this chain."} />}</p>}
             <div className="flex flex-wrap items-start gap-2">
               {token || !isToken ? <QuickAdd chain={chain} address={address} mode={token ? "token" : "wallet"} label={token ? "Add as token" : "Add as wallet"} primary={Boolean(token) || (balances?.sent ?? 0) > 0} /> : null}
+              {!token ? <Link className="btn" href={`/entity/${address}?chain=${chain}`}><T s={"Full profile"} /></Link> : null}
               <a className="btn" href={explorerUrl(chain, address)} target="_blank" rel="noopener noreferrer"><T s={"Open in explorer ↗"} /></a>
             </div>
           </section>

@@ -3,6 +3,7 @@ import { CHAIN_NAMES, NATIVE_SYMBOL, formatLKDateTime } from "@smia/shared";
 import type { EvmRadarView } from "@/lib/evm-radar";
 import { T } from "@/components/t";
 import { Badge } from "./ui";
+import { TokenIcon } from "./token-icon";
 
 export function EvmRadarPanel({ view, window }: { view: EvmRadarView; window: string }) {
   if (view.followed === 0) return null;
@@ -17,6 +18,7 @@ export function EvmRadarPanel({ view, window }: { view: EvmRadarView; window: st
           {view.rows.map((r) => (
             <li key={`${r.chain}|${r.mint}`} className="py-2">
               <div className="flex flex-wrap items-center gap-2">
+                <TokenIcon url={r.logoUrl} text={r.symbol} />
                 <Link className="font-semibold underline" href={`/search?q=${r.mint}`}>{r.symbol}</Link>
                 <Badge tone="neutral">{CHAIN_NAMES[r.chain]}</Badge>
                 <Badge tone={r.independent >= 2 ? "good" : "neutral"}>{r.independent} <T s={"independent buyers"} /></Badge>

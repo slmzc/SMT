@@ -1,7 +1,7 @@
 "use server";
 
 import { isEvmChain } from "@smia/shared";
-import { getEvmLaunch } from "@/lib/evm-intel";
+import { loadEvmLaunch } from "@/lib/evm-intel";
 import { refreshEvmWallet } from "@/lib/evm-history";
 import { logger } from "@/lib/logger";
 import { getRepository, getTokenRepository } from "@/lib/repository";
@@ -13,7 +13,7 @@ export async function checkEvmBuyersAction(formData: FormData): Promise<void> {
     const token = await (await getTokenRepository()).getToken(String(formData.get("id")));
     const cfg = await getRuntimeConfig();
     if (!token || !isEvmChain(token.chain) || cfg.mode !== "live") return;
-    const launch = await getEvmLaunch(token.chain, token.address);
+    const launch = (await loadEvmLaunch(token.chain, token.address, { read: true }))?.data;
     const repo = await getRepository();
     const started = Date.now();
     for (const b of launch?.buyers.slice(0, 5) ?? []) {

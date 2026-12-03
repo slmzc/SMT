@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { isLookAlike, shortAddress, type TokenIdentity } from "@smia/shared";
 import { Badge } from "./ui";
+import { TokenIcon } from "./token-icon";
 import { CopyButton } from "./copy-button";
 import { T } from "@/components/t";
 
@@ -10,12 +11,7 @@ export function TokenLabel({ mint, tokens, compact = false }: { mint: string; to
   const title = t?.symbol ?? t?.name ?? shortAddress(mint, 5, 5);
   return (
     <span className="inline-flex max-w-full items-center gap-2 align-middle">
-      {t?.logoUrl ? (
-        // eslint-disable-next-line @next/next/no-img-element -- remote logos from an allow-listed host
-        <img src={t.logoUrl} alt="" width={22} height={22} loading="lazy" referrerPolicy="no-referrer" className="h-[22px] w-[22px] shrink-0 rounded-full bg-raised object-cover" />
-      ) : (
-        <span aria-hidden className="grid h-[22px] w-[22px] shrink-0 place-items-center rounded-full bg-accent/15 text-[10px] font-bold uppercase text-accent">{(t?.symbol ?? t?.name ?? "?").slice(0, 1)}</span>
-      )}
+      <TokenIcon url={t?.logoUrl} text={t?.symbol ?? t?.name ?? "?"} />
       <span className="min-w-0 leading-tight">
         <span className="flex items-center gap-1">
           <Link href={`/search?q=${encodeURIComponent(mint)}`} className="font-medium hover:text-accent hover:underline" title={t?.name ? `${t.name} · ${mint}` : mint}>{title}</Link>

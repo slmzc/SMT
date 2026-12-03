@@ -9,6 +9,7 @@ export interface EvmRadarRow extends RadarToken {
   /** Spent by wallets still holding, in the chain's coin and in stablecoins. */
   boughtNative: number;
   symbol: string;
+  logoUrl: string | null;
 }
 
 export interface EvmRadarView {
@@ -56,7 +57,7 @@ export async function loadEvmRadar(window: RadarWindow, now = new Date()): Promi
     for (const t of tokens) {
       const holding = new Set(t.buyers.filter((b) => !b.exited).map((b) => b.walletId));
       const boughtNative = events.filter((e) => e.side === "buy" && e.tokenMint === t.mint && holding.has(e.walletId) && e.quoteKind === "NATIVE").reduce((n, e) => n + e.quoteAmount, 0);
-      rows.push({ ...t, chain, boughtNative, symbol: identity.get(t.mint)?.symbol ?? shortAddress(t.mint, 6, 4) });
+      rows.push({ ...t, chain, boughtNative, symbol: identity.get(t.mint)?.symbol ?? shortAddress(t.mint, 6, 4), logoUrl: identity.get(t.mint)?.logoUrl ?? null });
     }
   }
   rows.sort((a, b) => b.independent - a.independent || b.holders - a.holders || b.lastBuyAt.localeCompare(a.lastBuyAt));

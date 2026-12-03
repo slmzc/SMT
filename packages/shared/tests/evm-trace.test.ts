@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { tokenResults } from "../src/token-analysis";
 import { computeUnrealizedPnl } from "../src/unrealized-pnl";
 import { chainTraceDefaults, resolveLimits, traceRelationships } from "../src/tracer";
 import { buildEntityIndex } from "../src/known-entities";
@@ -61,5 +62,14 @@ describe("unrealized PnL for cost paid in the chain's coin", () => {
     expect(computeUnrealizedPnl([position], { tokenUsd: { "0xt": 5 } }).positions[0]!.pricing).toBe("unsupported_cost_currency");
     const r = computeUnrealizedPnl([position], { tokenUsd: { "0xt": 5 }, nativeUsd: 3000 });
     expect(r.positions[0]).toMatchObject({ pricing: "priced", costBasisUsd: 30, unrealizedPnlUsd: 20 });
+  });
+});
+
+describe("results for tokens traded for an EVM coin", () => {
+  const t = (side: "buy" | "sell", quoteAmount: number, hour: number) => ({ signature: `${side}${hour}`, blockTime: `2026-11-01T0${hour}:00:00.000Z`, source: "x", side, tokenMint: "0xt", tokenAmount: 10, quoteMint: "native", quoteAmount, quoteKind: "NATIVE" as const });
+  it("judges them instead of calling them unknown", () => {
+    expect(tokenResults([t("buy", 0.1, 1), t("sell", 0.5, 2)])[0]).toMatchObject({ verdict: "winner", pnlNative: 0.4 });
+    expect(tokenResults([t("buy", 0.5, 1), t("sell", 0.1, 2)])[0]!.verdict).toBe("loss");
+    expect(tokenResults([t("buy", 0.5, 1)])[0]!.verdict).toBe("holding");
   });
 });

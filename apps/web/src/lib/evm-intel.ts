@@ -3,6 +3,7 @@ import { evmCounterparties, evmEarlyBuyers, evmRisk, sharedFunders, type EvmChai
 import { toTransfer, type AlchemyProvider } from "./alchemy";
 import { DexScreenerMarketProvider } from "./dexscreener-market";
 import { budgeted } from "./evm-read";
+import { loadOrRead, storedResult } from "./evm-snapshot";
 
 type Rpc = AlchemyProvider["rpc"];
 const BUYERS = 20;
@@ -69,3 +70,18 @@ export const getEvmRisk = (chain: EvmChain, token: string) =>
     const slot = (await rpc("eth_getStorageAt", [token, "0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc", "latest"])) as string;
     return evmRisk(code, owner, slot);
   });
+
+export type EvmLaunchData = Awaited<ReturnType<typeof readLaunch>>;
+export type EvmMoneyData = Awaited<ReturnType<typeof readMoney>>;
+
+/*
+ * Page-facing reads. With `read` false only a stored result is returned (no provider call); `again` replaces it.
+ */
+export const loadEvmLaunch = (chain: EvmChain, token: string, o: { read: boolean; again?: boolean }) =>
+  o.read || o.again ? loadOrRead<EvmLaunchData>("evm_launch", chain, token, () => getEvmLaunch(chain, token), o.again) : storedResult<EvmLaunchData>("evm_launch", chain, token);
+
+export const loadEvmMoney = (chain: EvmChain, wallet: string, o: { read: boolean; again?: boolean }) =>
+  o.read || o.again ? loadOrRead<EvmMoneyData>("evm_money", chain, wallet, () => getEvmMoney(chain, wallet), o.again) : storedResult<EvmMoneyData>("evm_money", chain, wallet);
+
+export const loadEvmRisk = (chain: EvmChain, token: string, again = false) =>
+  loadOrRead<NonNullable<Awaited<ReturnType<typeof getEvmRisk>>>>("evm_risk", chain, token, () => getEvmRisk(chain, token), again);

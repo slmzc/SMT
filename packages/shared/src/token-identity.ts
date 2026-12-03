@@ -40,8 +40,8 @@ const clean = (v: unknown, max: number): string | null => {
   return s ? s.slice(0, max) : null;
 };
 
-/** Only DexScreener's image hosts: an arbitrary logo URL would let a token creator see who views it. */
-const LOGO_HOSTS = new Set(["dd.dexscreener.com", "cdn.dexscreener.com"]);
+/** Only the data providers' own image hosts: an arbitrary logo URL would let a token creator see who views it. */
+const LOGO_HOSTS = new Set(["dd.dexscreener.com", "cdn.dexscreener.com", "static.alchemyapi.io"]);
 export function safeLogoUrl(v: unknown): string | null {
   if (typeof v !== "string") return null;
   try {
