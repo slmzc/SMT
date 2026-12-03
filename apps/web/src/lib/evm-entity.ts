@@ -1,6 +1,6 @@
 import "server-only";
 import {
-  EVM_STABLES, WRAPPED_NATIVE, activeHours, buildEntityIndex, computePortfolio, judgeTrader, tokenResults, type EvmChain,
+  activeHours, isMoneyAsset, buildEntityIndex, computePortfolio, judgeTrader, tokenResults, type EvmChain,
 } from "@smia/shared";
 import { loadActivity } from "./activity";
 import { getEvmBalances } from "./evm-read";
@@ -23,10 +23,9 @@ export async function loadEvmEntity(chain: EvmChain, address: string) {
   const live = (await getRuntimeConfig()).mode === "live";
   const balances = live && !wallet?.isSynthetic ? await getEvmBalances(chain, address) : null;
 
-  // The coin, its wrapped form and listed stablecoins are money, not investments.
-  const money = new Set([WRAPPED_NATIVE[chain], ...Object.keys(EVM_STABLES[chain])]);
-  const positions = computePortfolio(trades).positions.filter((p) => !money.has(p.tokenMint));
-  const results = tokenResults(trades).filter((r) => !money.has(r.mint))
+  // The coin, its wrapped form, stablecoins and other verified coins are money, not investments.
+  const positions = computePortfolio(trades).positions.filter((p) => !isMoneyAsset(chain, p.tokenMint));
+  const results = tokenResults(trades).filter((r) => !isMoneyAsset(chain, r.mint))
     .sort((a, b) => (b.pnlNative ?? -Infinity) - (a.pnlNative ?? -Infinity) || (b.pnlUsd ?? -Infinity) - (a.pnlUsd ?? -Infinity));
   const sum = (k: "NATIVE" | "USD") => {
     const closed = positions.filter((p) => p.realized[k].cost > 0);

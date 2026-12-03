@@ -1,6 +1,6 @@
 import "server-only";
 import {
-  SOL_MINT, USDC_MINT, USDT_MINT, activeHours, buildEntityIndex, judgeTrader, moneyLinks, tokenResults, walletHitRates, measuredScore, summarizeOutcomes, computePortfolio, matchThroughExchange, pnlSeries,
+  SOL_MINT, activeHours, isMoneyAsset, buildEntityIndex, judgeTrader, moneyLinks, tokenResults, walletHitRates, measuredScore, summarizeOutcomes, computePortfolio, matchThroughExchange, pnlSeries,
   type RelationshipEdge, type Trade,
 } from "@smia/shared";
 import { loadActivity, loadMoved } from "./activity";
@@ -57,7 +57,7 @@ export async function loadEntity(address: string) {
   }
   const counterparties = [...parties.values()].sort((a, b) => b.out + b.in - (a.out + a.in)).slice(0, 15);
 
-  const results = members.flatMap((a) => tokenResults(trades.get(a)!).filter((r) => ![SOL_MINT, USDC_MINT, USDT_MINT].includes(r.mint)).map((r) => ({ wallet: a, ...r })))
+  const results = members.flatMap((a) => tokenResults(trades.get(a)!).filter((r) => !isMoneyAsset("solana", r.mint)).map((r) => ({ wallet: a, ...r })))
     .sort((a, b) => (b.pnlSol ?? -Infinity) - (a.pnlSol ?? -Infinity));
 
   const held = [...amounts].map(([mint, amount]) => ({ mint, amount }));

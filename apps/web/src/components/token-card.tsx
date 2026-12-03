@@ -5,6 +5,7 @@ import { TokenIcon } from "./token-icon";
 import { CopyButton } from "./copy-button";
 import { Badge } from "./ui";
 import { T } from "@/components/t";
+import { VerifiedBadge } from "./verified-badge";
 
 /** A token in a list: icon with its chain's mark, symbol, full name, chain and short address. Names are not verified. */
 export function TokenCard({ chain, address, identity, href, showChain = true }: { chain: Chain; address: string; identity: TokenIdentity | undefined; href?: string; showChain?: boolean }) {
@@ -20,7 +21,8 @@ export function TokenCard({ chain, address, identity, href, showChain = true }: 
       <span className="min-w-0 leading-tight">
         <span className="flex items-center gap-1">
           <Link href={href ?? `/search?q=${encodeURIComponent(address)}`} className="max-w-[12rem] truncate text-sm font-semibold hover:text-accent hover:underline">{symbol}</Link>
-          {identity && isLookAlike(identity) ? <Badge tone="bad" title="This token uses the name of SOL, USDC or USDT but is a different token"><T s={"look-alike"} /></Badge> : null}
+          {identity && isLookAlike(identity) ? <Badge tone="bad" title="This token uses a well-known coin’s name, but its contract is not one the app knows for that coin"><T s={"look-alike"} /></Badge> : null}
+          <VerifiedBadge chain={chain} address={address} />
         </span>
         {name ? <span className="block max-w-[14rem] truncate text-xs" title={name}>{name}</span> : null}
         <span className="flex items-center gap-1.5">

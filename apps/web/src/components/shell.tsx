@@ -9,7 +9,7 @@ import { ThemeToggle } from "./theme-toggle";
 import { SearchBox } from "./search-box";
 
 /** The everyday pages, in order. Every other module stays reachable under "Advanced". */
-const EVERYDAY = ["", "winners", "tokens", "wallets", "activity", "backtesting", "alerts", "settings"];
+const EVERYDAY = ["", "explore", "winners", "tokens", "wallets", "activity", "backtesting", "alerts", "settings"];
 
 function NavList({ onNavigate }: { onNavigate?: () => void }) {
   const path = usePathname();
@@ -139,7 +139,7 @@ export function Shell({ children, footer, version }: { children: ReactNode; foot
           </div>
         ) : null}
         <main id="main" className="mx-auto w-full max-w-7xl px-4 py-5 sm:px-6 sm:py-7">
-          {path === "/" || path === "/search" ? null : <div className="mb-4"><SearchBox id="top-search" key={path} /></div>}
+          {path === "/" || path === "/search" || path === "/explore" ? null : <div className="mb-4"><SearchBox id="top-search" key={path} /></div>}
           {children}
         </main>
       </div>

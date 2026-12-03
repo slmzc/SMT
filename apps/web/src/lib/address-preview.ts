@@ -49,8 +49,9 @@ const emptyToken = (demo: boolean): TokenPreview => ({
   volume24hUsd: null, buys24h: null, sells24h: null, dex: null, pairCreatedAt: null,
 });
 
-// Reloading the page must not spend provider calls again.
-const TTL_MS = 60_000;
+// Reloading the page, or browsing back to it, must not spend provider calls again.
+const HOLDINGS_KEPT = 40;
+const TTL_MS = 5 * 60_000;
 const cache = new Map<string, { at: number; value: AddressPreview }>();
 
 async function walletFromTrades(trades: Trade[]) {
@@ -107,7 +108,7 @@ async function livePreview(address: string, heliusKey: string | null, dailyCap: 
     return {
       kind: "wallet", demo: false, notes,
       sol: balance?.nativeBalance !== undefined ? Number(balance.nativeBalance) / 1e9 : null,
-      holdings: (balance?.tokenBalances ?? []).slice(0, 8).map((b) => ({ mint: b.mint, amount: b.decimals === undefined ? null : Number(b.amount) / 10 ** b.decimals })),
+      holdings: (balance?.tokenBalances ?? []).slice(0, HOLDINGS_KEPT).map((b) => ({ mint: b.mint, amount: b.decimals === undefined ? null : Number(b.amount) / 10 ** b.decimals })),
       holdingCount: balance ? (balance.tokenBalances ?? []).length : null,
       ...(await walletFromTrades(trades)),
     };

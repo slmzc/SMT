@@ -1,7 +1,7 @@
 import { countedUsd } from "@/lib/evm-read";
 import Link from "next/link";
 import {
-  CHAIN_NAMES, EVM_CHAINS, GRADE_TEXT, NATIVE_SYMBOL, explorerTxUrl, explorerUrl, shortAddress, type EvmChain,
+  CHAIN_NAMES, EVM_CHAINS, exploreHref, GRADE_TEXT, NATIVE_SYMBOL, explorerTxUrl, explorerUrl, shortAddress, type EvmChain,
 } from "@smia/shared";
 import { addNoteAction, addTagAction, followAction, nameEntityAction, removeTagAction } from "@/app/entity/[address]/actions";
 import { loadEvmEntity } from "@/lib/evm-entity";
@@ -63,6 +63,7 @@ export async function EvmProfile({ chain, address, money }: { chain: EvmChain; a
               </ReloadForm>
             ) : <QuickAdd chain={chain} address={address} mode="wallet" label="Add this wallet" primary />}
             {w ? <RefreshHistoryForm walletId={w.id} disabledReason={refreshOff} /> : null}
+            <Link className="btn" href={exploreHref({ chain, address })}><T s={"Explore"} /></Link>
             <a className="btn" href={explorerUrl(chain, address)} target="_blank" rel="noopener noreferrer"><T s={"Open in explorer"} /> ↗</a>
             {w ? <Link className="btn" href={`/wallets/${w.id}`}><T s={"Manage"} /></Link> : null}
           </div>
@@ -107,7 +108,7 @@ export async function EvmProfile({ chain, address, money }: { chain: EvmChain; a
               <thead className="sticky top-0 bg-panel text-left text-muted"><tr><th className="th">Token</th><th className="th"><T s={"Result"} /></th><th className="th">%</th><th className="th">{coin} / USD</th></tr></thead>
               <tbody>{e.results.slice(0, 60).map((x) => (
                 <tr key={x.mint} className="border-t border-line">
-                  <td className="td"><TokenLabel mint={x.mint} tokens={e.names} compact /></td>
+                  <td className="td"><TokenLabel chain={chain} mint={x.mint} tokens={e.names} compact /></td>
                   <td className="td"><T s={VERDICT[x.verdict].text} /></td>
                   <td className="td tabular-nums">{pct(x.roiPct)}</td>
                   <td className="td tabular-nums">{x.pnlNative !== undefined ? `${formatSigned(x.pnlNative)} ${coin}` : x.pnlUsd !== null ? `${formatSigned(x.pnlUsd, 2)} USD` : "—"}</td>
@@ -147,7 +148,7 @@ export async function EvmProfile({ chain, address, money }: { chain: EvmChain; a
                 <tr key={`${x.signature}${x.tokenMint}${x.side}`} className="border-t border-line">
                   <td className="td whitespace-nowrap text-muted">{formatDateTime(x.blockTime)}</td>
                   <td className="td"><Badge tone={x.side === "buy" ? "good" : "bad"}>{x.side}</Badge></td>
-                  <td className="td"><TokenLabel mint={x.tokenMint} tokens={e.names} compact /></td>
+                  <td className="td"><TokenLabel chain={chain} mint={x.tokenMint} tokens={e.names} compact /></td>
                   <td className="td tabular-nums">{formatAmount(x.tokenAmount, 2)}</td>
                   <td className="td tabular-nums">{formatAmount(x.quoteAmount)} {x.quoteKind === "NATIVE" ? coin : "USD"}</td>
                   <td className="td">{w?.isSynthetic ? <span className="text-xs text-muted">synthetic</span> : <a className="underline" href={explorerTxUrl(chain, x.signature)} target="_blank" rel="noopener noreferrer">↗</a>}</td>

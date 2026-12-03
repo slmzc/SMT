@@ -1,5 +1,5 @@
 import "server-only";
-import type { EvmChain, SnapshotKind } from "@smia/shared";
+import type { Chain, SnapshotKind } from "@smia/shared";
 import { logger } from "./logger";
 import { getSnapshotRepository } from "./repository";
 
@@ -12,7 +12,7 @@ export interface Stored<T> {
 
 const message = (e: unknown) => (e instanceof Error ? e.message : "error");
 
-export async function storedResult<T>(kind: SnapshotKind, chain: EvmChain, address: string): Promise<Stored<T> | null> {
+export async function storedResult<T>(kind: SnapshotKind, chain: Chain, address: string): Promise<Stored<T> | null> {
   try {
     const s = await (await getSnapshotRepository()).get(kind, chain, address);
     return s ? { data: s.data as T, observedAt: s.observedAt, saved: true } : null;
@@ -26,7 +26,7 @@ export async function storedResult<T>(kind: SnapshotKind, chain: EvmChain, addre
  * The stored result when there is one. Otherwise (or when `again` is asked for) one fresh read, which is then kept.
  * A failed fresh read leaves the older result in place.
  */
-export async function loadOrRead<T>(kind: SnapshotKind, chain: EvmChain, address: string, read: () => Promise<T | null>, again = false): Promise<Stored<T> | null> {
+export async function loadOrRead<T>(kind: SnapshotKind, chain: Chain, address: string, read: () => Promise<T | null>, again = false): Promise<Stored<T> | null> {
   const old = await storedResult<T>(kind, chain, address);
   if (old && !again) return old;
   const data = await read();

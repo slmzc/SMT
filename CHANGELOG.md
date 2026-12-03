@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.7.33] - 2026-12-03
+
+### Added
+- Explore page: open any wallet or token on Solana and the four EVM chains without saving it, and walk from address to address; the path is kept.
+- Connected addresses (observed transfers), early buyers and risk checks on demand; results are kept (migration `0035_explore_snapshots.sql`).
+- "Explore" buttons on search results and wallet profiles.
+
+### Changed
+- Verified money coins (for example PYUSD, EURC) are now also left out of the buy radar, consensus, signal tracking, discovery targets and wallet results.
+
+## [0.7.32] - 2026-12-03
+
+### Added
+- Verified coin contracts for Solana, Ethereum, Base, BNB and Robinhood Chain, each with the page it was checked against and marked native, wrapped, bridged or pegged (`docs/verified-coins.md`).
+- A ✓ mark beside verified coins, and a verified list when searching a coin by name.
+
+### Changed
+- Verified coins no longer count as investments in cluster coins and winner results. Trade reading is unchanged.
+- The look-alike mark also covers PYUSD, EURC and USDbC.
+
 ## [0.7.31] - 2026-12-03
 
 ### Added

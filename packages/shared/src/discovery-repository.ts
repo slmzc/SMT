@@ -1,5 +1,5 @@
+import { isMoneyAsset } from "./cluster-coins";
 import { normalizeAddress } from "./address";
-import { SOL_MINT, USDC_MINT, USDT_MINT } from "./analytics";
 import type {
   CandidatePage,
   CandidateQuery,
@@ -143,7 +143,6 @@ export class TargetMintRefusedError extends Error {
 }
 
 /** Base quote assets are never valid discovery targets (every swap touches them). */
-export const IGNORED_TARGET_MINTS: ReadonlySet<string> = new Set([SOL_MINT, USDC_MINT, USDT_MINT]);
 
 /**
  * Validates and normalizes a discovery target mint (chain address format + SQL length 20..100 + ignore-list).
@@ -154,7 +153,7 @@ export function validateDiscoveryTargetMint(chain: Chain, rawMint: string): stri
   if (mint.length < 20 || mint.length > 100) {
     throw new TargetMintRefusedError("Token mint length must be between 20 and 100 characters.");
   }
-  if (chain === "solana" && IGNORED_TARGET_MINTS.has(mint)) {
+  if (chain === "solana" && isMoneyAsset("solana", mint)) {
     throw new TargetMintRefusedError("SOL, USDC, and USDT are base quote mints on the ignore-list and cannot be discovery targets.");
   }
   return mint;

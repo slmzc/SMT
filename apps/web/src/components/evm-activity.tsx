@@ -28,7 +28,7 @@ export async function EvmActivity() {
         <li key={`${t.w.id}${t.signature}${t.tokenMint}${t.side}`} className="flex flex-wrap items-center gap-2">
           <Badge tone={t.side === "buy" ? "good" : "warn"}>{t.side}</Badge><Badge>{t.w.chain}</Badge>
           <Link className="font-mono underline" href={`/wallets/${t.w.id}`}>{t.w.displayLabel ?? shortAddress(t.w.address, 5, 5)}</Link>
-          <TokenLabel mint={t.tokenMint} tokens={names.get(t.w.chain as EvmChain) ?? new Map()} compact />
+          <TokenLabel chain={t.w.chain} mint={t.tokenMint} tokens={names.get(t.w.chain as EvmChain) ?? new Map()} compact />
           <span className="tabular-nums">{formatAmount(t.quoteAmount)} {t.quoteKind === "NATIVE" ? NATIVE_SYMBOL[t.w.chain as EvmChain] : "USD"}</span>
           <span className="text-muted">{formatDateTime(t.blockTime)}</span>
           <a className="text-accent" href={explorerTxUrl(t.w.chain, t.signature)} target="_blank" rel="noopener noreferrer">↗</a>

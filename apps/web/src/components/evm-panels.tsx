@@ -7,6 +7,7 @@ import { getRuntimeConfig } from "@/lib/runtime-settings";
 import { logger } from "@/lib/logger";
 import { QuickAdd } from "./quick-add";
 import { TokenIcon } from "./token-icon";
+import { VerifiedBadge } from "./verified-badge";
 import { T } from "./t";
 
 export const CHAIN_NAME: Record<EvmChain, string> = CHAIN_NAMES;
@@ -23,7 +24,7 @@ export function EvmBalanceList({ chain, value }: { chain: EvmChain; value: EvmBa
         <li key={t.address} className="flex items-center justify-between gap-3 py-1">
           <TokenIcon url={t.logoUrl} text={t.symbol ?? "?"} />
           <span className="min-w-0 flex-1">
-            <a className="block truncate font-medium hover:underline" href={`/search?q=${t.address}`}>{t.symbol ?? shortAddress(t.address, 6, 6)}</a>
+            <span className="flex items-center gap-1"><a className="truncate font-medium hover:underline" href={`/search?q=${t.address}`}>{t.symbol ?? shortAddress(t.address, 6, 6)}</a><VerifiedBadge chain={chain} address={t.address} compact /></span>
             <span className="block truncate text-[11px] text-muted" title={t.address}>{t.name ? `${t.name} · ` : ""}<span className="font-mono">{shortAddress(t.address, 4, 4)}</span></span>
           </span>
           <span className="shrink-0 text-right tabular-nums">{formatAmount(t.amount)}<span className="block text-[11px] text-muted">{t.valueUsd === null ? <T s={"no price"} /> : usdText(t.valueUsd)}{t.priceSource ? ` · ${MARKET_SOURCE_NAMES[t.priceSource]}` : ""}</span>{t.priceSource === "alchemy" ? <span className="block text-[11px] text-warn"><T s={"liquidity unknown, not in total"} /></span> : null}</span>
@@ -60,7 +61,7 @@ export async function EvmSearch({ address }: { address: string }) {
               <div className="text-sm">
                 <TokenIcon url={pair?.info?.imageUrl ? safeLogoUrl(pair.info.imageUrl) : null} text={token.symbol ?? "?"} size={32} />
                 {pair ? <p className="text-[11px] text-muted"><T s={"Source"} />: {MARKET_SOURCE_NAMES[pairSource(pair)]}</p> : null}
-                <p className="font-semibold">{token.symbol} <span className="font-normal text-muted">{token.name}</span></p>
+                <p className="font-semibold">{token.symbol} <span className="font-normal text-muted">{token.name}</span> <VerifiedBadge chain={chain} address={address} /></p>
                 <p className="tabular-nums"><T s={"Price"} />: {money(isBase && pair?.priceUsd ? Number(pair.priceUsd) : undefined)}</p>
                 <p className="tabular-nums"><T s={"Market cap"} />: {money(isBase ? pair?.marketCap : undefined)}</p>
                 <p className="tabular-nums"><T s={"Liquidity"} />: {money(pair?.liquidity?.usd)}</p>

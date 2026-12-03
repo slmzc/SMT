@@ -12,7 +12,7 @@ const FUNDER_CHECKS = 15;
 const PAGES = 2;
 
 /** One transfers request; retried without block metadata for networks that do not give it. */
-async function transfers(rpc: Rpc, filter: Record<string, unknown>): Promise<{ list: EvmTransfer[]; pageKey?: string }> {
+export async function transfers(rpc: Rpc, filter: Record<string, unknown>): Promise<{ list: EvmTransfer[]; pageKey?: string }> {
   const base = { fromBlock: "0x0", toBlock: "latest", excludeZeroValue: true, ...filter };
   let r: { transfers?: Record<string, unknown>[]; pageKey?: string };
   try {

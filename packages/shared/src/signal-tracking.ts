@@ -1,9 +1,9 @@
+import { isMoneyAsset } from "./cluster-coins";
 /**
  * Records what the radar showed, when it showed it, and what the price did afterwards, so signals and wallets can be
  * judged by what happened instead of by how early a buy looked. Prices are read at the time they are due: a reading
  * taken too late is marked "missed", never filled in afterwards.
  */
-import { SOL_MINT, USDC_MINT, USDT_MINT } from "./analytics";
 import type { RadarToken } from "./buy-radar";
 import type { WalletActivityEvent } from "./wallet-monitor";
 
@@ -81,13 +81,12 @@ export function buildSellRadar(
 ): SellToken[] {
   const now = opts.now.getTime();
   const from = now - opts.windowMinutes * 60_000;
-  const base = new Set<string>([SOL_MINT, USDC_MINT, USDT_MINT]);
   const byMint = new Map<string, WalletActivityEvent[]>();
   const seen = new Set<string>();
   for (const e of events) {
     const t = Date.parse(e.blockTime);
     const key = `${e.walletId}|${e.signature}|${e.tokenMint}`;
-    if (e.side !== "sell" || base.has(e.tokenMint) || !(t >= from && t <= now + 60_000) || seen.has(key)) continue;
+    if (e.side !== "sell" || isMoneyAsset("solana", e.tokenMint) || !(t >= from && t <= now + 60_000) || seen.has(key)) continue;
     seen.add(key);
     byMint.set(e.tokenMint, [...(byMint.get(e.tokenMint) ?? []), e]);
   }
@@ -221,7 +220,6 @@ export interface TokenMove { from: string; to: string; mint: string; amount: num
  * Only transactions the wallet paid for itself are read, and swaps are skipped (they are seen as sells).
  */
 export function pushedTokenMoves(transactions: readonly unknown[], followed: ReadonlyMap<string, unknown>): TokenMove[] {
-  const base = new Set<string>([SOL_MINT, USDC_MINT, USDT_MINT]);
   const out: TokenMove[] = [];
   for (const raw of transactions) {
     const tx = raw as { type?: unknown; feePayer?: unknown; signature?: unknown; timestamp?: unknown; transactionError?: unknown; tokenTransfers?: unknown; events?: { swap?: unknown } } | null;
@@ -230,7 +228,7 @@ export function pushedTokenMoves(transactions: readonly unknown[], followed: Rea
     if (typeof tx.signature !== "string" || !Number.isFinite(ms) || ms <= 0 || ms > 8e15 || !Array.isArray(tx.tokenTransfers)) continue;
     for (const t of tx.tokenTransfers as { fromUserAccount?: unknown; toUserAccount?: unknown; mint?: unknown; tokenAmount?: unknown }[]) {
       const { fromUserAccount: from, toUserAccount: to, mint, tokenAmount: amount } = t ?? {};
-      if (from !== tx.feePayer || typeof to !== "string" || !to || to === from || typeof mint !== "string" || base.has(mint)) continue;
+      if (from !== tx.feePayer || typeof to !== "string" || !to || to === from || typeof mint !== "string" || isMoneyAsset("solana", mint)) continue;
       // An amount of 1 or less is usually an NFT or dust.
       if (typeof amount !== "number" || !(amount > 1)) continue;
       out.push({ from, to, mint, amount, at: new Date(ms).toISOString(), signature: tx.signature });

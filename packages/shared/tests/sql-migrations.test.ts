@@ -918,3 +918,11 @@ describe("GoPlus snapshots (0034)", () => {
     await expect(db.query(save, ["nonsense"])).rejects.toThrow(/check constraint/);
   });
 });
+
+describe("Explore snapshots (0035)", () => {
+  it("accepts the three new kinds, on Solana too, and still rejects unknown ones", async () => {
+    const save = "insert into analysis_snapshots (kind, chain, address, data, observed_at) values ($1, 'solana', 'explore', '{}', now())";
+    for (const kind of ["links", "trades", "sol_buyers"]) await db.query(save, [kind]);
+    await expect(db.query(save, ["elsewhere"])).rejects.toThrow(/check constraint/);
+  });
+});

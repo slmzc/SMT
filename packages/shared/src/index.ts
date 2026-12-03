@@ -90,3 +90,5 @@ export * from "./analysis-snapshots";
 export * from "./cluster-coins";
 export * from "./evm-winners";
 export * from "./market-providers";
+export * from "./verified-coins";
+export * from "./explore";

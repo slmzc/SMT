@@ -16,6 +16,7 @@ export interface ModuleDef {
 
 export const MODULES: ModuleDef[] = [
   { slug: "", title: "Overview", group: "Intelligence", milestone: "M15", status: "live", purpose: "Search, shortcuts, latest followed trades; system status and milestone tracker.", planned: [], guardrails: [] },
+  { slug: "explore", title: "Explore", group: "Intelligence", milestone: "M15", status: "live", purpose: "Follow addresses and tokens link by link without saving them.", planned: [], guardrails: [] },
   {
     slug: "radar", title: "Smart Money Radar", group: "Intelligence", milestone: "M4", status: "live", // real page since M4.3; candidate review, history and settings since M4.9; discovery built in M4 (live verification pending, see docs/limitations.md)
     purpose: "Discover new high-quality wallet candidates automatically.",

@@ -71,7 +71,7 @@ export function PreviewCard({ preview, tokens }: { preview: AddressPreview; toke
       </div>
       {preview.holdings.length ? (
         <ul className="flex flex-wrap gap-2">
-          {preview.holdings.map((h) => (
+          {preview.holdings.slice(0, 8).map((h) => (
             <li key={h.mint} className="flex items-center gap-2 rounded-lg border border-line px-2 py-1 text-sm">
               <TokenLabel mint={h.mint} tokens={tokens} compact />
               {h.amount !== null ? <span className="text-xs text-muted">{formatAmount(h.amount, 2)}</span> : null}

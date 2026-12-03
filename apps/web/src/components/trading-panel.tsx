@@ -101,7 +101,7 @@ export function TradingPanel({
                 <tbody className="divide-y divide-line">
                   {positions.slice(0, 50).map((p) => (
                     <tr key={p.tokenMint}>
-                      <td className="td"><TokenLabel mint={p.tokenMint} tokens={tokens} /></td>
+                      <td className="td"><TokenLabel chain={wallet.chain} mint={p.tokenMint} tokens={tokens} /></td>
                       <td className="td">
                         <Badge tone={p.status === "open" ? "info" : "neutral"}>{p.status}</Badge>
                         {p.balanceInferredFromOutsideHistory ? <span className="ml-1"><Badge tone="warn" title="Sold more than bought in the fetched history"><T s={"partial"} /></Badge></span> : null}
@@ -132,10 +132,10 @@ export function TradingPanel({
                     <tr key={`${t.signature}${t.tokenMint}${t.side}`}>
                       <td className="td whitespace-nowrap text-muted">{formatDateTime(t.blockTime)}</td>
                       <td className="td"><Badge tone={t.side === "buy" ? "good" : "bad"}>{t.side}</Badge></td>
-                      <td className="td"><TokenLabel mint={t.tokenMint} tokens={tokens} compact /></td>
+                      <td className="td"><TokenLabel chain={wallet.chain} mint={t.tokenMint} tokens={tokens} compact /></td>
                       <td className="td text-right tabular-nums">{formatAmount(t.tokenAmount)}</td>
                       <td className="td text-right tabular-nums">
-                        {formatAmount(t.quoteAmount)} {t.quoteKind !== "SOL" ? <TokenLabel mint={t.quoteMint} tokens={tokens} compact /> : t.quoteKind}
+                        {formatAmount(t.quoteAmount)} {t.quoteKind !== "SOL" ? <TokenLabel chain={wallet.chain} mint={t.quoteMint} tokens={tokens} compact /> : t.quoteKind}
                         {t.quoteKind === "OTHER" ? <span className="ml-1"><Badge tone="warn" title="Token-for-token swap: no SOL/USD price"><T s={"unpriced"} /></Badge></span> : null}
                       </td>
                       <td className="td text-xs text-muted">{t.source}</td>

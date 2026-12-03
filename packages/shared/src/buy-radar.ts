@@ -1,4 +1,4 @@
-import { SOL_MINT, USDC_MINT, USDT_MINT } from "./analytics";
+import { isMoneyAsset } from "./cluster-coins";
 import type { WalletActivityEvent } from "./wallet-monitor";
 
 /**
@@ -41,7 +41,6 @@ export interface RadarToken {
 export const RADAR_WINDOWS = { "1h": 60, "6h": 360, "24h": 1440 } as const;
 export type RadarWindow = keyof typeof RADAR_WINDOWS;
 export const FRESH_MINUTES = 30;
-const BASE = new Set<string>([SOL_MINT, USDC_MINT, USDT_MINT]);
 
 export function buildBuyRadar(
   events: readonly WalletActivityEvent[],
@@ -54,7 +53,7 @@ export function buildBuyRadar(
   for (const e of events) {
     const t = Date.parse(e.blockTime);
     const key = `${e.walletId}|${e.signature}|${e.tokenMint}|${e.side}`;
-    if (BASE.has(e.tokenMint) || !(t >= from && t <= now + 60_000) || seen.has(key)) continue;
+    if (isMoneyAsset("solana", e.tokenMint) || !(t >= from && t <= now + 60_000) || seen.has(key)) continue;
     seen.add(key);
     const m = byMint.get(e.tokenMint) ?? new Map<string, WalletActivityEvent[]>();
     m.set(e.walletId, [...(m.get(e.walletId) ?? []), e]);

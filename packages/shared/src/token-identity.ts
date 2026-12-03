@@ -1,5 +1,6 @@
-import { SOL_MINT, USDC_MINT, USDT_MINT } from "./analytics";
+import { SOL_MINT } from "./analytics";
 import { EVM_NATIVE, EVM_STABLES, WRAPPED_NATIVE } from "./evm";
+import { VERIFIED_COINS, verifiedOnChain } from "./verified-coins";
 
 /**
  * Display identity of a token (symbol, name, logo). Names come from third parties and from whoever created the token:
@@ -15,21 +16,23 @@ export interface TokenIdentity {
 }
 
 const known = (mint: string, symbol: string, name: string): TokenIdentity => ({ mint, symbol, name, logoUrl: null, source: "builtin", fetchedAt: "1970-01-01T00:00:00.000Z" });
+/** Solana names that never need a look-up. The wrapped SOL mint stands for SOL itself. */
 export const BUILTIN_TOKENS: ReadonlyMap<string, TokenIdentity> = new Map(
-  [known(SOL_MINT, "SOL", "Solana"), known(USDC_MINT, "USDC", "USD Coin"), known(USDT_MINT, "USDT", "Tether USD")].map((t) => [t.mint, t]),
+  [known(SOL_MINT, "SOL", "Solana"), ...verifiedOnChain("solana").filter((c) => c.address !== SOL_MINT).map((c) => known(c.address, c.symbol, c.name))].map((t) => [t.mint, t]),
 );
 
-const RESERVED = new Set(["SOL", "WSOL", "USDC", "USDT"]);
-const EVM_RESERVED = new Set(["ETH", "WETH", "BNB", "WBNB", "USDC", "USDT", "USDG", "DAI"]);
-/** A token that calls itself SOL/USDC/USDT but is not the real mint. */
+const RESERVED = new Set(["SOL", "WSOL", "USDC", "USDT", "PYUSD", "EURC"]);
+const EVM_RESERVED = new Set(["ETH", "WETH", "BNB", "WBNB", "USDC", "USDT", "USDG", "DAI", "PYUSD", "EURC", "USDBC"]);
+const EVM_REAL = new Set([
+  ...Object.values(WRAPPED_NATIVE), ...Object.values(EVM_STABLES).flatMap((s) => Object.keys(s)),
+  ...VERIFIED_COINS.filter((c) => c.chain !== "solana").map((c) => c.address),
+]);
+/** A token that uses a well-known coin's symbol but is not one of the app's known contracts for it. */
 export function isLookAlike(t: Pick<TokenIdentity, "mint" | "symbol">): boolean {
   const symbol = t.symbol?.toUpperCase();
   if (!symbol) return false;
   if (t.mint === EVM_NATIVE) return false;
-  if (t.mint.startsWith("0x")) {
-    const real = new Set([...Object.values(WRAPPED_NATIVE), ...Object.values(EVM_STABLES).flatMap((s) => Object.keys(s))]);
-    return EVM_RESERVED.has(symbol) && !real.has(t.mint.toLowerCase());
-  }
+  if (t.mint.startsWith("0x")) return EVM_RESERVED.has(symbol) && !EVM_REAL.has(t.mint.toLowerCase());
   return RESERVED.has(symbol) && !BUILTIN_TOKENS.has(t.mint);
 }
 

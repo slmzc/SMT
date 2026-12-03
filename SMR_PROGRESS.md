@@ -270,3 +270,10 @@ EVM gaps audited (table in docs/evm-chains.md). Still Solana only: early buyers,
 ## Checkpoint v0.7.31 (2026-12-03)
 - `shared/market-providers.ts`, `lib/{geckoterminal,alchemy-prices,market-fallback,market-switches,goplus}.ts`, `components/goplus-card.tsx`. Migration 0034; next free: 0035.
 - Nothing verified live.
+
+## Checkpoint v0.7.32 (2026-12-03)
+- `shared/verified-coins.ts`, `components/{verified-badge,verified-list}.tsx`. No migration; next free: 0035.
+- Next: Explore page, then trend detection.
+
+## Checkpoint v0.7.33 (2026-12-03)
+v0.7.33 Explore page done: 878 shared + 201 web tests, demo browser check (desktop, 390px). Not verified live. Apply migration 0035. Next: v0.7.34 trend/pump detection.

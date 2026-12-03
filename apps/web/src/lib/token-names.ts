@@ -1,7 +1,7 @@
 import "server-only";
 import {
   BUILTIN_TOKENS, EVM_NATIVE, EVM_STABLES, NATIVE_SYMBOL, isValidAddress, makeIdentity, parseDexScreenerTokens, parseHeliusAssets, resolveTokenIdentities,
-  decodeAbiString, safeLogoUrl, WRAPPED_NATIVE, type EvmChain, type TokenIdentity, type TokenIdentitySource,
+  decodeAbiString, safeLogoUrl, verifiedOnChain, WRAPPED_NATIVE, type EvmChain, type TokenIdentity, type TokenIdentitySource,
 } from "@smia/shared";
 import { getEvmMarket, publicBatch } from "./evm-market";
 import { getEvmMetadata } from "./evm-read";
@@ -128,8 +128,10 @@ export async function getEvmTokenNames(chain: EvmChain, addresses: readonly stri
   const now = new Date().toISOString();
   const wrapped = WRAPPED_NATIVE[chain];
   const out = new Map<string, TokenIdentity>([[EVM_NATIVE, makeIdentity(EVM_NATIVE, { symbol: NATIVE_SYMBOL[chain], name: "Native coin" }, "registry", now)]]);
-  const fixed = new Map(Object.entries(EVM_STABLES[chain]));
-  for (const [address, symbol] of fixed) out.set(address, makeIdentity(address, { symbol }, "registry", now));
+  // Listed and verified coins keep their own symbol whatever a listing calls them.
+  const verified = verifiedOnChain(chain);
+  const fixed = new Map([...Object.entries(EVM_STABLES[chain]), ...verified.map((c) => [c.address, c.symbol] as const)]);
+  for (const [address, symbol] of fixed) out.set(address, makeIdentity(address, { symbol, name: verified.find((c) => c.address === address)?.name }, "registry", now));
   const cfg = getConfig();
   if (cfg.mode !== "live" || cfg.tokenMetadataProvider === "none") return out;
   const asked = [...new Set(addresses.map((a) => a.toLowerCase()))];

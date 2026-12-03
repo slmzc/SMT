@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { EVM_CHAINS, GRADE_TEXT, explorerUrl, isValidAddress, normalizeAddress, shortAddress, type EvmChain } from "@smia/shared";
+import { exploreHref, EVM_CHAINS, GRADE_TEXT, explorerUrl, isValidAddress, normalizeAddress, shortAddress, type EvmChain } from "@smia/shared";
 import { EvmProfile } from "@/components/evm-profile";
 import { getRepository } from "@/lib/repository";
 import { ActivityBadge } from "@/components/activity-badge";
@@ -88,6 +88,7 @@ export default async function EntityPage({ params, searchParams }: { params: Pro
               ) : <QuickAdd chain="solana" address={e.main} expected={e.main} mode="wallet" label={t("Add this wallet")} primary />}
               <WatchMainButton address={e.main} watched={e.watched.has(e.main)} />
               {w ? <RefreshHistoryForm walletId={w.id} disabledReason={refreshOff} /> : null}
+              <Link className="btn" href={exploreHref({ chain: "solana", address: e.main })}>{t("Explore")}</Link>
               <a className="btn" href={explorerUrl("solana", e.main)} target="_blank" rel="noopener noreferrer">{t("Open in explorer")} ↗</a>
               {w ? <Link className="btn" href={`/wallets/${w.id}`}>{t("Manage")}</Link> : null}
             </div>

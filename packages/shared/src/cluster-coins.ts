@@ -1,6 +1,7 @@
 import { isNativeAsset } from "./analytics";
 import { EVM_STABLES, WRAPPED_NATIVE, isEvmChain } from "./evm";
 import { BUILTIN_TOKENS } from "./token-identity";
+import { verifiedCoin } from "./verified-coins";
 import type { Chain } from "./types";
 
 /**
@@ -22,7 +23,7 @@ export interface ClusterCoin {
 
 /** The chain's own coin, its wrapped form and listed stablecoins are payment, not what a cluster is "about". */
 export function isMoneyAsset(chain: Chain, mint: string): boolean {
-  if (!mint || isNativeAsset(mint) || BUILTIN_TOKENS.has(mint)) return true;
+  if (!mint || isNativeAsset(mint) || BUILTIN_TOKENS.has(mint) || verifiedCoin(chain, mint)) return true;
   return isEvmChain(chain) && (WRAPPED_NATIVE[chain] === mint || Object.hasOwn(EVM_STABLES[chain], mint));
 }
 

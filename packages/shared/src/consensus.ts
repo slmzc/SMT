@@ -1,4 +1,4 @@
-import { SOL_MINT, USDC_MINT, USDT_MINT } from "./analytics";
+import { isMoneyAsset } from "./cluster-coins";
 import type { TokenQualificationStatus } from "./token-qualification";
 import type { WalletActivityEvent } from "./wallet-monitor";
 
@@ -31,7 +31,6 @@ export type SignalStatus = "active" | "expired" | "withdrawn";
 export type SignalRisk = TokenQualificationStatus | "not_screened";
 
 const RISK_FACTOR: Record<SignalRisk, number> = { pass: 1, unknown: 0.6, not_screened: 0.5, fail: 0.2 };
-const BASE_MINTS = new Set<string>([SOL_MINT, USDC_MINT, USDT_MINT]);
 
 export interface ConsensusWallet {
   walletId: string;
@@ -99,7 +98,7 @@ export function computeConsensus(input: ConsensusInput): ConsensusCandidate[] {
   for (const e of input.events) {
     const t = Date.parse(e.blockTime);
     const key = `${e.walletId}|${e.signature}|${e.tokenMint}|${e.side}`;
-    if (!wallets.has(e.walletId) || BASE_MINTS.has(e.tokenMint) || !(t >= from && t <= input.now.getTime()) || seen.has(key)) continue;
+    if (!wallets.has(e.walletId) || isMoneyAsset("solana", e.tokenMint) || !(t >= from && t <= input.now.getTime()) || seen.has(key)) continue;
     seen.add(key);
     const m = byMint.get(e.tokenMint) ?? new Map<string, WalletActivityEvent[]>();
     m.set(e.walletId, [...(m.get(e.walletId) ?? []), e]);
