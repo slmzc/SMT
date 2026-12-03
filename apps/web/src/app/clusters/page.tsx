@@ -1,6 +1,7 @@
 import { LiveRefresh } from "@/components/live-refresh";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { nativeSymbol } from "@smia/shared";
 import type { ClusterFeedback, ClusterRun, StoredCluster } from "@smia/shared";
 import { getClusterRepository } from "@/lib/repository";
 import { buildClusterRows, REVIEW_BADGE } from "@/lib/cluster-view";
@@ -103,7 +104,7 @@ export default async function ClustersPage({ searchParams }: { searchParams: Pro
                             </ul>
                           </div>
                         ) : null}
-                        <NetworkGraph network={p.network} info={p.info} showLegend={false} />
+                        <NetworkGraph network={p.network} info={p.info} showLegend={false} unit={nativeSymbol(c.chain)} />
                       </div>
                     ) : (
                       <div className="mt-2 flex flex-wrap gap-1 text-xs">

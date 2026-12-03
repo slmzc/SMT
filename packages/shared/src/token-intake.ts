@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { normalizeAddress } from "./address";
-import type { Chain } from "./types";
+import { CHAINS, type Chain } from "./types";
 
 export const TOKEN_STATUSES = ["active", "archived", "excluded"] as const;
 export type TokenStatus = (typeof TOKEN_STATUSES)[number];
@@ -73,7 +73,7 @@ export interface TokenPage {
 }
 
 export const tokenIntakeSchema = z.object({
-  chain: z.enum(["solana", "base", "ethereum", "bnb"]),
+  chain: z.enum(CHAINS),
   address: z.string().trim().min(1, "Enter a token contract or mint address").max(100, "Address is too long"),
   symbol: z.string().trim().max(24, "Symbol is too long (max 24 characters)").optional(),
   name: z.string().trim().max(120, "Name is too long (max 120 characters)").optional(),

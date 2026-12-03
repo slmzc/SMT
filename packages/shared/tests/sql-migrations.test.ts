@@ -888,3 +888,14 @@ describe("removing a saved wallet or token", () => {
     expect((await db.query<{ n: number }>("select count(*)::int n from tokens where id=$1", [t.rows[0]!.id])).rows[0]!.n).toBe(0);
   });
 });
+
+describe("Robinhood Chain (0032)", () => {
+  it("accepts the new chain for wallets and tokens and still rejects unknown ones", async () => {
+    const address = "0x" + "e".repeat(40);
+    expect((await ingest("manual", "rh", "2026-12-02T00:00:00Z", address, "robinhood")).out_wallet_created).toBe(true);
+    await db.query("insert into tokens (chain, address, source) values ('robinhood', $1, 'manual')", [address]);
+    await expect(db.query("insert into tokens (chain, address, source) values ('nochain', $1, 'manual')", [address])).rejects.toThrow(/check constraint/);
+    const left = await db.query<{ n: number }>("select count(*)::int n from pg_constraint where contype='c' and pg_get_constraintdef(oid) like '%''bnb''%' and pg_get_constraintdef(oid) not like '%robinhood%'");
+    expect(left.rows[0]!.n).toBe(0);
+  });
+});

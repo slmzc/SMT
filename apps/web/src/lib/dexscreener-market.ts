@@ -17,7 +17,7 @@ interface DexPair {
   info?: { imageUrl?: string };
 }
 
-const CHAIN_MAP: Record<string, Chain> = { solana: "solana", base: "base", ethereum: "ethereum", bnb: "bnb", bsc: "bnb" };
+const CHAIN_MAP: Record<string, Chain> = { solana: "solana", base: "base", ethereum: "ethereum", bnb: "bnb", bsc: "bnb", robinhood: "robinhood" };
 const sameAddress = (chain: string, a?: string, b?: string) => (chain === "solana" ? a === b : a?.toLowerCase() === b?.toLowerCase());
 
 /** Picks the deepest-liquidity pair on the right chain where the token is the BASE token (so name/symbol belong to it). */

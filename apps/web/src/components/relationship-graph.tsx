@@ -22,7 +22,8 @@ const SIDE_TITLE: Record<FlowSide, string> = { in: "Sent money to it", out: "Rec
 const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 const STROKE = { weak: 1.5, moderate: 2.5, strong: 4 } as const;
 
-export function RelationshipGraph({ focusLabel, focusAddress, focusDev, nodes: all, hidden, recenterBase }: {
+export function RelationshipGraph({ focusLabel, focusAddress, focusDev, nodes: all, hidden, recenterBase, unit = "SOL" }: {
+  unit?: string;
   focusDev?: boolean;
   focusLabel: string; focusAddress: string; nodes: GraphNodeView[]; hidden: Record<FlowSide, number>;
   /** When set, a selected address can be made the new centre by linking to `${recenterBase}<address>`. */
@@ -113,7 +114,7 @@ export function RelationshipGraph({ focusLabel, focusAddress, focusDev, nodes: a
                   style={{ fill: "rgb(var(--panel))", stroke: on ? "rgb(var(--accent))" : n.dev || n.entity ? "rgb(var(--warn))" : "rgb(var(--line))" }} />
                 <text x={p.x} y={p.y - 3} textAnchor="middle" fontSize="13" fontWeight="600" style={{ fill: "rgb(var(--fg))" }}>{n.dev ? "★ DEV " : ""}{clip(n.entity ?? n.label, n.dev ? 18 : 24)}</text>
                 <text x={p.x} y={p.y + 15} textAnchor="middle" fontSize="11" style={{ fill: "rgb(var(--muted))" }}>
-                  {n.totalSol !== null && n.side !== "shared" ? `${n.totalSol.toFixed(2)} SOL${n.bothWays ? " ⇄" : ""} · ` : ""}{n.side === "shared" ? `${n.strength} evidence` : formatLKDate(n.lastAt)}
+                  {n.totalSol !== null && n.side !== "shared" ? `${n.totalSol.toFixed(unit === "SOL" ? 2 : 4)} ${unit}${n.bothWays ? " ⇄" : ""} · ` : ""}{n.side === "shared" ? `${n.strength} evidence` : formatLKDate(n.lastAt)}
                 </text>
               </g>
             );
@@ -140,7 +141,7 @@ export function RelationshipGraph({ focusLabel, focusAddress, focusDev, nodes: a
             </div>
           </div>
         ) : (
-          <p className="text-muted"><T s={"Tap a box to read what connects it to the one in the middle. Arrows show which way money went; a thicker line means more evidence or more SOL. Dates are Sri Lanka time."} /></p>
+          <p className="text-muted"><T s={"Tap a box to read what connects it to the one in the middle. Arrows show which way money went; a thicker line means more evidence or more coins. Dates are Sri Lanka time."} /></p>
         )}
       </div>
       {hidden.in + hidden.out + hidden.shared > 0 ? <p className="text-xs text-muted">{hidden.in + hidden.out + hidden.shared} weaker connection(s) are not drawn. The list has all of them.</p> : null}

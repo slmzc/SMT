@@ -251,3 +251,9 @@ EVM gaps audited (table in docs/evm-chains.md). Still Solana only: early buyers,
 - Basic EVM versions: `evm-intel.ts` (shared + web lib), `evm-monitor.ts`, `components/evm-intel.tsx`, `evm-activity.tsx`, `app/tokens/evm-actions.ts`. No migration; next free: 0032.
 - Still Solana only: radar, signal results, entity profile/graph, automatic discovery. Not verified against live Alchemy / Telegram.
 - Also in 0.7.27: `app/manage-actions.ts`, `components/manage-entry.tsx`, `removeWallet`/`removeToken`, public-RPC decimals fallback. 845 shared + 192 web tests pass; demo-mode browser check only.
+
+## Checkpoint v0.7.28 (2026-12-03)
+- Done: holdings names/USD, Robinhood Chain, EVM tracing/graph/clusters, timeline, unrealized PnL, activity status, EVM buy radar. Migration 0032; next free: 0033.
+- Key files: `lib/evm-transfers.ts`, `lib/evm-radar.ts`, `lib/evm-market.ts`; `TransferHistoryProvider` has `chains`, `normalizeTransfers`, `fundingMayBeHidden`.
+- Remaining Solana only: entity page, signal results, automatic discovery, campaigns, backtesting, Winners page, ENS.
+- Demo-mode checks only; nothing verified against live EVM providers.

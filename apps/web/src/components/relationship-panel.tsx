@@ -1,5 +1,7 @@
 import {
   ENTITY_KIND_LABEL,
+  isEvmChain,
+  nativeSymbol,
   shortAddress,
   type EntityIndex,
   type TokenIdentity,
@@ -46,7 +48,7 @@ export function RelationshipPanel({
             {last ? ` Last trace ${formatDateTime(last.finishedAt)}.` : ""}
           </p>
         </div>
-        {wallet.chain === "solana" ? <TraceForm walletId={wallet.id} disabledReason={disabledReason} dailyUsed={dailyUsed} dailyCap={dailyCap} /> : null}
+        <TraceForm walletId={wallet.id} disabledReason={disabledReason} dailyUsed={dailyUsed} dailyCap={dailyCap} />
       </div>
 
       <div className="mb-3 space-y-2">
@@ -61,17 +63,14 @@ export function RelationshipPanel({
         ) : null}
       </div>
 
-      {wallet.chain !== "solana" ? (
-        <EmptyState title={<T s={"Relationship tracing is Solana-only for now"} />}><T s={"Ethereum, Base and BNB show balances and trade history only."} /></EmptyState>
-      ) : (
-        <>
+      {isEvmChain(wallet.chain) ? <p className="mb-3 text-xs text-muted"><T s={"EVM tracing follows the coin and listed stablecoins between ordinary accounts. Contracts and other tokens are left out."} /></p> : null}
           {funding ? (
             <div className="mb-3 rounded-lg border border-line px-3 py-2.5 text-sm" data-testid="funding-finding">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-medium">{funding.isFirstEver ? <T s={"First funding source"} /> : <T s={"Earliest observed funding"} />}</span>
                 <Badge tone={funding.isFirstEver ? "good" : "warn"}>{funding.isFirstEver ? "history complete" : "history incomplete"}</Badge>
-                <AddressChip address={funding.funder} lookup={lookup.get(funding.funder)} entities={entities} />
-                <span className="text-muted">{funding.amountSol.toFixed(3)} SOL · {formatDateTime(funding.blockTime)}</span>
+                <AddressChip chain={wallet.chain} address={funding.funder} lookup={lookup.get(funding.funder)} entities={entities} />
+                <span className="text-muted">{funding.amountSol.toFixed(isEvmChain(wallet.chain) ? 5 : 3)} {nativeSymbol(wallet.chain)} · {formatDateTime(funding.blockTime)}</span>
               </div>
               <p className="mt-1 text-xs text-muted">{funding.note}</p>
             </div>
@@ -106,8 +105,6 @@ export function RelationshipPanel({
               <RunLog runs={runs} />
             </details>
           ) : runs.length > 0 ? <RunLog runs={runs} /> : null}
-        </>
-      )}
     </section>
   );
 }

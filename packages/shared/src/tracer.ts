@@ -1,4 +1,5 @@
-import { SOL_MINT, quoteKindOf, type Trade } from "./analytics";
+import { SOL_MINT, isNativeAsset, quoteKindOf, type Trade } from "./analytics";
+import { EVM_NATIVE, EVM_STABLES, isEvmChain, nativeSymbol } from "./evm";
 import { normalizeHeliusTransfers, type Transfer } from "./helius-transfers";
 import type { EntityIndex } from "./known-entities";
 import { ProviderError, type TransferHistoryProvider } from "./providers";
@@ -61,6 +62,12 @@ export const DEFAULT_LIMITS: TraceLimits = {
   hubThreshold: 6,
   apiCallsAvailable: 500,
 };
+
+/** The coin amounts are chain specific: 0.1 ETH is worth far more than 0.1 SOL. */
+export function chainTraceDefaults(chain: Chain): Partial<TraceLimits> {
+  if (chain === "solana") return {};
+  return chain === "bnb" ? { minTransferSol: 0.002, minEdgeSol: 0.05 } : { minTransferSol: 0.0005, minEdgeSol: 0.01 };
+}
 
 export const HARD_MAX = { hops: 3, wallets: 50, branch: 10, apiCalls: 60, pagesPerWallet: 10, windowDays: 730 } as const;
 
@@ -213,7 +220,7 @@ export async function traceRelationships(input: TraceInput): Promise<TraceResult
       const cp = t.from === w ? t.to : t.from;
       const e = m.get(cp) ?? { sol: 0, count: 0 };
       e.count++;
-      if (t.mint === SOL_MINT) e.sol += t.amount;
+      if (isNativeAsset(t.mint)) e.sol += t.amount;
       m.set(cp, e);
     }
     return m;
@@ -248,7 +255,7 @@ export async function traceRelationships(input: TraceInput): Promise<TraceResult
         continue;
       }
       apiCalls += Math.max(1, raw.pagesFetched);
-      const norm = normalizeHeliusTransfers(raw.transactions, w);
+      const norm = provider.normalizeTransfers ? provider.normalizeTransfers(raw.transactions, w) : normalizeHeliusTransfers(raw.transactions, w);
       let trimmed = false;
       let dust = 0;
       const list: Transfer[] = [];
@@ -257,7 +264,7 @@ export async function traceRelationships(input: TraceInput): Promise<TraceResult
           trimmed = true;
           continue;
         }
-        if (t.mint === SOL_MINT && t.amount < limits.minTransferSol) {
+        if (isNativeAsset(t.mint) && t.amount < limits.minTransferSol) {
           dust++;
           continue;
         }
@@ -271,7 +278,7 @@ export async function traceRelationships(input: TraceInput): Promise<TraceResult
       coverage.push({ address: w, hop, fetched: true, pagesFetched: raw.pagesFetched, historyComplete: complete, rateLimited: raw.rateLimited, windowTrimmed: trimmed, dustIgnored: dust, unparsed: norm.unparsed });
 
       // First funding: earliest incoming native SOL transfer we can see.
-      const first = list.filter((t) => t.to === w && t.mint === SOL_MINT).sort((a, b) => a.blockTime.localeCompare(b.blockTime) || a.signature.localeCompare(b.signature))[0];
+      const first = list.filter((t) => t.to === w && isNativeAsset(t.mint)).sort((a, b) => a.blockTime.localeCompare(b.blockTime) || a.signature.localeCompare(b.signature))[0];
       if (first) {
         const ent = entities.get(chain, first.from);
         funding.push({
@@ -282,10 +289,12 @@ export async function traceRelationships(input: TraceInput): Promise<TraceResult
           signature: first.signature,
           blockTime: first.blockTime,
           amountSol: first.amount,
-          isFirstEver: complete,
-          note: complete
-            ? "Earliest incoming SOL transfer in the complete fetched history. The funder is not necessarily the owner's other wallet."
-            : "Earliest incoming SOL transfer within the fetched window only. Older funding may exist, so this is NOT necessarily the first funding.",
+          isFirstEver: complete && !provider.fundingMayBeHidden,
+          note: complete && !provider.fundingMayBeHidden
+            ? `Earliest incoming ${nativeSymbol(chain)} transfer in the complete fetched history. The funder is not necessarily the owner's other wallet.`
+            : provider.fundingMayBeHidden
+              ? `Earliest incoming ${nativeSymbol(chain)} transfer from an ordinary account that could be seen. Money from contracts or internal transfers is not covered, so this is NOT necessarily the first funding.`
+              : `Earliest incoming ${nativeSymbol(chain)} transfer within the fetched window only. Older funding may exist, so this is NOT necessarily the first funding.`,
         });
       }
     }
@@ -338,7 +347,7 @@ export async function traceRelationships(input: TraceInput): Promise<TraceResult
   const edges: RelationshipEdge[] = [];
   const passingPairs: Array<{ from: string; to: string; evs: EvidenceRecord[] }> = [];
   for (const p of byPair.values()) {
-    const sol = p.evs.filter((e) => e.asset === SOL_MINT).reduce((s, e) => s + e.amount, 0);
+    const sol = p.evs.filter((e) => isNativeAsset(e.asset)).reduce((s, e) => s + e.amount, 0);
     if (!passes(sol, p.evs.length)) {
       skipped.belowThreshold++;
       continue;
@@ -353,7 +362,7 @@ export async function traceRelationships(input: TraceInput): Promise<TraceResult
   for (const f of funding) {
     nodeOf(f.funder, null);
     edges.push(
-      finalizeEdge({ chain, from: f.funder, to: f.wallet, type: "funding" }, [{ signature: f.signature, blockTime: f.blockTime, asset: SOL_MINT, amount: f.amountSol, direction: "forward", note: "" }], {
+      finalizeEdge({ chain, from: f.funder, to: f.wallet, type: "funding" }, [{ signature: f.signature, blockTime: f.blockTime, asset: chain === "solana" ? SOL_MINT : EVM_NATIVE, amount: f.amountSol, direction: "forward", note: "" }], {
         viaInfrastructure: isInfra(f.funder),
       }),
     );
@@ -444,7 +453,7 @@ export function sharedTokenEdges(
   for (const [addr, trades] of tradesByAddress) {
     const m = new Map<string, Trade>();
     for (const t of trades) {
-      if (quoteKindOf(t.tokenMint) !== "OTHER") continue;
+      if (quoteKindOf(t.tokenMint) !== "OTHER" || (isEvmChain(chain) && EVM_STABLES[chain][t.tokenMint])) continue;
       const prev = m.get(t.tokenMint);
       if (!prev || t.blockTime < prev.blockTime) m.set(t.tokenMint, t);
     }

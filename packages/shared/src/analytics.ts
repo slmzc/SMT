@@ -12,6 +12,8 @@
  */
 
 export const SOL_MINT = "So11111111111111111111111111111111111111112";
+/** The chain's own coin as a transfer asset: SOL's mint on Solana, "native" on EVM chains. */
+export const isNativeAsset = (asset: string) => asset === SOL_MINT || asset === "native";
 export const USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
 export const USDT_MINT = "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB";
 

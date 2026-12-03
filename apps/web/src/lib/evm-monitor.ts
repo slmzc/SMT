@@ -24,6 +24,18 @@ export async function monitoredEvmWallets(): Promise<WalletDetail[]> {
 
 const lastRead = (w: WalletDetail) => w.metricsSnapshots.find((s) => s.source === "alchemy")?.capturedAt ?? "";
 
+/** How many other followed wallets on the same chain bought the same tokens in the last day (from stored trades). */
+async function othersBuying(repo: Awaited<ReturnType<typeof getRepository>>, w: WalletDetail, fresh: readonly Trade[]): Promise<string> {
+  const bought = new Set(fresh.filter((t) => t.side === "buy").map((t) => t.tokenMint));
+  if (!bought.size) return "";
+  const count = new Map<string, number>();
+  for (const other of (await monitoredEvmWallets()).filter((o) => o.chain === w.chain && o.id !== w.id)) {
+    const mine = (await repo.listTrades(other.id, 200)).filter((t) => t.side === "buy" && bought.has(t.tokenMint) && Date.now() - Date.parse(t.blockTime) < FRESH_MS);
+    for (const mint of new Set(mine.map((t) => t.tokenMint))) count.set(mint, (count.get(mint) ?? 0) + 1);
+  }
+  return [...count].map(([mint, n]) => `Also bought by ${n} other followed wallet(s) in 24h: ${mint}\n`).join("");
+}
+
 let running = false;
 
 /**
@@ -54,7 +66,8 @@ export async function runEvmMonitor(limited: boolean): Promise<{ checked: number
       result.newTrades += fresh.length;
       if (!lastRead(w) || !fresh.length || !alerts.enabled || !alerts.ready) continue;
       const lines = fresh.slice(0, 5).map((t) => `${t.side.toUpperCase()} ${t.tokenMint}\n${t.quoteAmount.toPrecision(4)} ${t.quoteKind === "NATIVE" ? NATIVE_SYMBOL[chain] : "USD"} · ${t.blockTime}`);
-      const sent = await sendTelegram(`${w.displayLabel ?? shortAddress(w.address, 6, 6)} (${chain})\n${lines.join("\n")}\nCalculated from transfers. Research only.`);
+      const together = await othersBuying(repo, w, fresh);
+      const sent = await sendTelegram(`${w.displayLabel ?? shortAddress(w.address, 6, 6)} (${chain})\n${lines.join("\n")}\n${together}Calculated from transfers. Research only.`);
       if (sent.ok) result.sent++;
     }
   } catch (e) {

@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.7.28] - 2026-12-03
+
+### Fixed
+- EVM wallet holdings showed contract addresses only: tokens now carry symbol, name (with an on-chain fallback), amount and estimated USD value; priced tokens are listed first.
+
+### Added
+- Robinhood Chain (chain ID 4663) everywhere chains are offered. Migration `0032_robinhood_chain.sql`; optional `ALCHEMY_API_KEY_ROBINHOOD`.
+- EVM relationship tracing, flow graph, relationship explorer per chain and per-chain clusters.
+- EVM trade timeline, unrealized PnL, activity status and a buy radar for followed EVM wallets.
+- Telegram EVM messages say when other followed wallets bought the same token (only while alerts are ON).
+
+### Limitations
+- Still Solana only: entity profile page, signal results, automatic discovery, campaigns, backtesting, Winners page. See `docs/evm-chains.md`.
+- Not verified against live Alchemy, DexScreener, Robinhood Chain, Supabase or Telegram.
+
 ## [0.7.27] - 2026-12-02
 
 ### Added (Ethereum, Base, BNB: basic versions)

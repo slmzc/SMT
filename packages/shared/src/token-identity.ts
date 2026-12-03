@@ -1,4 +1,5 @@
 import { SOL_MINT, USDC_MINT, USDT_MINT } from "./analytics";
+import { EVM_NATIVE, EVM_STABLES, WRAPPED_NATIVE } from "./evm";
 
 /**
  * Display identity of a token (symbol, name, logo). Names come from third parties and from whoever created the token:
@@ -19,8 +20,18 @@ export const BUILTIN_TOKENS: ReadonlyMap<string, TokenIdentity> = new Map(
 );
 
 const RESERVED = new Set(["SOL", "WSOL", "USDC", "USDT"]);
+const EVM_RESERVED = new Set(["ETH", "WETH", "BNB", "WBNB", "USDC", "USDT", "USDG", "DAI"]);
 /** A token that calls itself SOL/USDC/USDT but is not the real mint. */
-export const isLookAlike = (t: Pick<TokenIdentity, "mint" | "symbol">) => Boolean(t.symbol && RESERVED.has(t.symbol.toUpperCase()) && !BUILTIN_TOKENS.has(t.mint));
+export function isLookAlike(t: Pick<TokenIdentity, "mint" | "symbol">): boolean {
+  const symbol = t.symbol?.toUpperCase();
+  if (!symbol) return false;
+  if (t.mint === EVM_NATIVE) return false;
+  if (t.mint.startsWith("0x")) {
+    const real = new Set([...Object.values(WRAPPED_NATIVE), ...Object.values(EVM_STABLES).flatMap((s) => Object.keys(s))]);
+    return EVM_RESERVED.has(symbol) && !real.has(t.mint.toLowerCase());
+  }
+  return RESERVED.has(symbol) && !BUILTIN_TOKENS.has(t.mint);
+}
 
 const clean = (v: unknown, max: number): string | null => {
   if (typeof v !== "string") return null;

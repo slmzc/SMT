@@ -8,7 +8,7 @@ import { T } from "@/components/t";
 export interface TimelinePoint {
   at: string;
   side: "buy" | "sell";
-  /** Size in SOL; null when the swap was not priced in SOL (drawn as a small mark). */
+  /** Size in the chain's coin (`unit`); null when the swap was priced in something else (drawn as a small mark). */
   sol: number | null;
   /** What is shown for it: a wallet or a token name. */
   label: string;
@@ -23,7 +23,7 @@ const RANGES = { all: null, "30d": 30 * 24, "7d": 7 * 24, "24h": 24, "1h": 1 } a
  * Buys above the line, sells below, height = SOL. Time runs left to right in Sri Lanka time. Hover or tap a mark for the
  * exact moment; drag across the chart to zoom into a period. A table holds the same data.
  */
-export function TradeTimeline({ points, title }: { points: TimelinePoint[]; title: string }) {
+export function TradeTimeline({ points, title, unit = "SOL" }: { points: TimelinePoint[]; title: string; unit?: string }) {
   const [range, setRange] = useState<keyof typeof RANGES>("all");
   const [window_, setWindow] = useState<[number, number] | null>(null);
   const [brush, setBrush] = useState<[number, number] | null>(null);
@@ -60,7 +60,7 @@ export function TradeTimeline({ points, title }: { points: TimelinePoint[]; titl
         ))}
       </div>
       <p className="text-xs">
-        <span className="font-semibold text-good">▲ bought {total("buy").toFixed(2)} SOL</span> · <span className="font-semibold text-bad">▼ sold {total("sell").toFixed(2)} SOL</span>
+        <span className="font-semibold text-good">▲ bought {total("buy").toFixed(unit === "SOL" ? 2 : 4)} {unit}</span> · <span className="font-semibold text-bad">▼ sold {total("sell").toFixed(unit === "SOL" ? 2 : 4)} {unit}</span>
         <span className="text-muted"> · {shown.length} trade(s) · Sri Lanka time</span>
       </p>
       <div className="relative overflow-x-auto rounded-lg border border-line bg-bg">
@@ -78,7 +78,7 @@ export function TradeTimeline({ points, title }: { points: TimelinePoint[]; titl
           {[1, 0.5].map((f) => (
             <g key={f}>
               {[-1, 1].map((s) => <line key={s} x1={L} x2={W - R} y1={MID + s * f * ARM} y2={MID + s * f * ARM} style={{ stroke: "rgb(var(--line))" }} strokeDasharray="2 4" />)}
-              <text x={L - 4} y={MID - f * ARM + 4} textAnchor="end" fontSize="10" style={{ fill: "rgb(var(--muted))" }}>{(max * f).toFixed(max * f >= 10 ? 0 : 2)}</text>
+              <text x={L - 4} y={MID - f * ARM + 4} textAnchor="end" fontSize="10" style={{ fill: "rgb(var(--muted))" }}>{(max * f).toFixed(max * f >= 10 ? 0 : max >= 0.1 ? 2 : 4)}</text>
             </g>
           ))}
           <line x1={L} x2={W - R} y1={MID} y2={MID} style={{ stroke: "rgb(var(--muted))" }} />
@@ -104,7 +104,7 @@ export function TradeTimeline({ points, title }: { points: TimelinePoint[]; titl
         {active ? (
           <>
             <b className={active.side === "buy" ? "text-good" : "text-bad"}>{active.side === "buy" ? "▲ buy" : "▼ sell"}</b> {active.dev ? <b className="text-warn">★DEV </b> : null}
-            {active.href ? <Link className="underline" href={active.href}>{active.label}</Link> : active.label} · {active.sol === null ? "not priced in SOL" : `${active.sol.toFixed(3)} SOL`} · {formatLKDateTime(active.at)}
+            {active.href ? <Link className="underline" href={active.href}>{active.label}</Link> : active.label} · {active.sol === null ? `not priced in ${unit}` : `${active.sol.toFixed(unit === "SOL" ? 3 : 5)} ${unit}`} · {formatLKDateTime(active.at)}
           </>
         ) : <span className="text-xs text-muted"><T s={"Hover or tap a mark. Drag across the chart to zoom into a period."} /></span>}
       </p>
@@ -112,9 +112,9 @@ export function TradeTimeline({ points, title }: { points: TimelinePoint[]; titl
         <summary className="cursor-pointer text-muted"><T s={"Show as a table"} /></summary>
         <div className="max-h-64 overflow-auto">
           <table className="w-full min-w-[30rem]">
-            <thead><tr><th className="th">Date | time</th><th className="th"><T s={"Side"} /></th><th className="th"><T s={"Who / what"} /></th><th className="th">SOL</th></tr></thead>
+            <thead><tr><th className="th">Date | time</th><th className="th"><T s={"Side"} /></th><th className="th"><T s={"Who / what"} /></th><th className="th">{unit}</th></tr></thead>
             <tbody>{[...shown].reverse().slice(0, 200).map((p, i) => (
-              <tr key={i} className="border-t border-line"><td className="td whitespace-nowrap">{formatLKDateTime(p.at)}</td><td className="td">{p.side}</td><td className="td">{p.dev ? "★DEV " : ""}{p.label}</td><td className="td tabular-nums">{p.sol?.toFixed(3) ?? "—"}</td></tr>
+              <tr key={i} className="border-t border-line"><td className="td whitespace-nowrap">{formatLKDateTime(p.at)}</td><td className="td">{p.side}</td><td className="td">{p.dev ? "★DEV " : ""}{p.label}</td><td className="td tabular-nums">{p.sol?.toFixed(unit === "SOL" ? 3 : 5) ?? "—"}</td></tr>
             ))}</tbody>
           </table>
         </div>

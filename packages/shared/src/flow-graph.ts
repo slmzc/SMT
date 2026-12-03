@@ -1,3 +1,4 @@
+import { nativeSymbol } from "./evm";
 import type { RelationshipEdge, RelationshipType } from "./relationships";
 
 /**
@@ -34,15 +35,15 @@ export interface FlowGraph {
 export const strengthOf = (confidence: number): EvidenceStrength => (confidence >= 0.45 ? "strong" : confidence >= 0.25 ? "moderate" : "weak");
 
 const times = (n: number) => (n === 1 ? "once" : `${n} times`);
-const sol = (v: number | null) => (v === null ? "" : ` (${v >= 100 ? v.toFixed(1) : v.toFixed(2)} SOL in total)`);
+const sol = (v: number | null, chain: string) => (v === null ? "" : ` (${v >= 100 ? v.toFixed(1) : v.toFixed(3)} ${nativeSymbol(chain)} in total)`);
 
 function sentence(e: RelationshipEdge, focus: string): string {
   const fromFocus = e.from === focus;
   switch (e.type) {
     case "funding":
-      return fromFocus ? `This wallet sent it its earliest observed funds${sol(e.totalSol)}.` : `It sent this wallet its earliest observed funds${sol(e.totalSol)}.`;
+      return fromFocus ? `This wallet sent it its earliest observed funds${sol(e.totalSol, e.chain)}.` : `It sent this wallet its earliest observed funds${sol(e.totalSol, e.chain)}.`;
     case "transfer":
-      return fromFocus ? `This wallet sent it value ${times(e.evidenceCount)}${sol(e.totalSol)}.` : `It sent this wallet value ${times(e.evidenceCount)}${sol(e.totalSol)}.`;
+      return fromFocus ? `This wallet sent it value ${times(e.evidenceCount)}${sol(e.totalSol, e.chain)}.` : `It sent this wallet value ${times(e.evidenceCount)}${sol(e.totalSol, e.chain)}.`;
     case "shared_counterparty":
       return "Both dealt with the same third address. This is common between strangers.";
     case "shared_token":

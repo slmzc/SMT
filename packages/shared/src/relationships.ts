@@ -1,5 +1,6 @@
 import type { Chain } from "./types";
-import { SOL_MINT } from "./analytics";
+import { isNativeAsset } from "./analytics";
+import { nativeSymbol } from "./evm";
 
 /**
  * M3 relationship model.
@@ -20,7 +21,7 @@ export type EvidenceDirection = "forward" | "from_leg" | "to_leg";
 export interface EvidenceRecord {
   signature: string;
   blockTime: string; // ISO
-  /** Mint address; SOL_MINT for native SOL. */
+  /** Mint address; SOL_MINT for native SOL, "native" for an EVM chain's coin. */
   asset: string;
   amount: number;
   direction: EvidenceDirection;
@@ -118,7 +119,7 @@ export function finalizeEdge(
   const list = [...uniq.values()].sort((a, b) => a.blockTime.localeCompare(b.blockTime) || a.signature.localeCompare(b.signature));
   if (list.length === 0) throw new EdgeWithoutEvidenceError(`${base.chain}|${from}|${to}|${base.type}`);
   const days = new Set(list.map((e) => e.blockTime.slice(0, 10)));
-  const native = list.filter((e) => e.asset === SOL_MINT && e.direction === "forward");
+  const native = list.filter((e) => isNativeAsset(e.asset) && e.direction === "forward");
   const p = PARAMS[base.type];
   return {
     chain: base.chain,
@@ -145,7 +146,7 @@ export function summarizeEdge(e: RelationshipEdge): string {
   const parts: string[] = [];
   const what = e.type === "transfer" ? "transfer" : e.type === "funding" ? "funding transfer" : e.type === "shared_counterparty" ? "interaction with the shared address" : "shared-token trade";
   parts.push(`${e.evidenceCount} ${what}${e.evidenceCount === 1 ? "" : "s"}`);
-  if (e.totalSol !== null) parts.push(`${e.totalSol >= 100 ? e.totalSol.toFixed(1) : e.totalSol.toFixed(3)} SOL`);
+  if (e.totalSol !== null) parts.push(`${e.totalSol >= 100 ? e.totalSol.toFixed(1) : e.totalSol.toFixed(3)} ${nativeSymbol(e.chain)}`);
   parts.push(`${e.distinctDays} day${e.distinctDays === 1 ? "" : "s"}`);
   return parts.join(" · ");
 }

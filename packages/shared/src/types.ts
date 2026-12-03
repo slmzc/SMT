@@ -1,6 +1,9 @@
 import type { CandidateStatus } from "./discovery-types";
-export const CHAINS = ["solana", "base", "ethereum", "bnb"] as const;
+export const CHAINS = ["solana", "base", "ethereum", "bnb", "robinhood"] as const;
 export type Chain = (typeof CHAINS)[number];
+export const CHAIN_NAMES: Record<Chain, string> = { solana: "Solana", base: "Base", ethereum: "Ethereum", bnb: "BNB Smart Chain", robinhood: "Robinhood Chain" };
+/** DexScreener's name for a chain. */
+export const dexSlug = (chain: string) => (chain === "bnb" ? "bsc" : chain);
 
 export const WALLET_STATUSES = ["active", "archived", "excluded"] as const;
 export type WalletStatus = (typeof WALLET_STATUSES)[number];

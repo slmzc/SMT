@@ -1,3 +1,4 @@
+import type { TransferNormalizeSummary } from "./helius-transfers";
 import type { NormalizeSummary } from "./helius-normalize";
 
 /** Provider abstraction: UI and services depend on this, never on a specific vendor. */
@@ -37,6 +38,12 @@ export class ProviderError extends Error {
 /** M3: transfer history for tracing. Same page/rate-limit semantics as trade history. */
 export interface TransferHistoryProvider {
   readonly id: string;
+  /** Chains served; Solana when absent. */
+  readonly chains?: readonly string[];
+  /** True when some incoming money can be invisible to this provider, so "first funding" can never be claimed. */
+  readonly fundingMayBeHidden?: boolean;
+  /** Provider's own reading of its transactions; the Helius reading when absent. */
+  normalizeTransfers?(transactions: readonly unknown[], address: string): TransferNormalizeSummary;
   fetchTransferHistory(address: string, opts: { maxPages: number }): Promise<RawHistoryPage>;
 }
 

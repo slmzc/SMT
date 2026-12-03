@@ -12,7 +12,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
-  isEvmChain, buildEntityIndex, explorerUrl, matchThroughExchange, shortAddress, utcDay, LIFECYCLE_LABELS, type LifecycleHistoryEntry, type LifecycleState, type WalletLifecycleRecord } from "@smia/shared";
+  isEvmChain, nativeSymbol, buildEntityIndex, explorerUrl, matchThroughExchange, shortAddress, utcDay, LIFECYCLE_LABELS, type LifecycleHistoryEntry, type LifecycleState, type WalletLifecycleRecord } from "@smia/shared";
 import { computeWalletUnrealizedPnl } from "@/lib/wallet-unrealized";
 import { computeWalletScoreV2 } from "@/lib/wallet-score-v2";
 import { getDiscoveryRepository, getRepository, getWalletLifecycleRepository } from "@/lib/repository";
@@ -80,7 +80,7 @@ export default async function WalletProfilePage({ params, searchParams }: { para
     repo.listRelationships({ chain: w.chain, address: w.address, limit: 100 }),
     repo.listKnownEntities(w.chain),
     repo.listTraceRuns({ walletId: w.id, limit: 5 }),
-    repo.getProviderUsage("helius", utcDay(new Date())),
+    repo.getProviderUsage(isEvmChain(w.chain) ? `alchemy:${w.chain}` : "helius", utcDay(new Date())),
   ]);
   // M4.9e: candidate summary + status history. A missing / failing discovery store only hides the panel.
   const candidate = await (async () => {
@@ -103,7 +103,7 @@ export default async function WalletProfilePage({ params, searchParams }: { para
   const ops = w.chain === "solana" ? await loadOperators([w.address, ...edges.filter((e) => e.directed && e.from === w.address).map((e) => e.to)]) : null;
   const trail = ops?.trails.get(w.address);
   const asMain = ops?.operators.filter((o) => o.main === w.address && o.funded.length) ?? [];
-  const status = w.chain === "solana" ? (await loadActivity([{ address: w.address, walletId: w.id }])).get(w.address) : undefined;
+  const status = (await loadActivity([{ address: w.address, walletId: w.id, chain: w.chain }])).get(w.address);
   const movedMap = status ? await loadMoved() : null;
   const cameFrom = movedMap ? [...movedMap].filter(([, list]) => list.some((m) => m.address === w.address)).map(([from]) => from) : [];
   const provenance = w.provenance.map((p) => toProvenanceView(p, { synthetic: w.isSynthetic, chain: w.chain }));
@@ -116,7 +116,8 @@ export default async function WalletProfilePage({ params, searchParams }: { para
   const exchangeMatches = payingExchanges.length ? matchThroughExchange(w.address, exchangeEdges, isExchange).slice(0, 5) : [];
   const traceDisabled =
     cfg.mode !== "live" ? "Demo mode: no live provider is connected, so tracing is disabled (synthetic relationships may still be shown)."
-    : !cfg.heliusKey ? "Set HELIUS_API_KEY in the server environment to enable tracing."
+    : isEvmChain(w.chain) && !cfg.alchemyKeys[w.chain] ? `Set the Alchemy key for ${w.chain} in the server environment to enable tracing.`
+    : !isEvmChain(w.chain) && !cfg.heliusKey ? "Set HELIUS_API_KEY in the server environment to enable tracing."
     : w.status === "excluded" ? "Excluded wallets are not traced. Change its status first."
     : null;
 
@@ -166,7 +167,8 @@ export default async function WalletProfilePage({ params, searchParams }: { para
             {status.asOf ? `History read ${formatDateTime(status.asOf)}.` : ""}
           </p>
           {cameFrom.length ? <p className="text-sm">May continue from {cameFrom.map((a) => <Link key={a} className="mr-2 font-mono underline" href={`/search?q=${a}`}>{shortAddress(a, 5, 5)}</Link>)}<span className="text-muted"><T s={"(inferred from money received)"} /></span></p> : null}
-          {status.state !== "active" || movedMap?.get(w.address)?.length ? <MovedFinder address={w.address} known={movedMap?.get(w.address) ?? []} /> : null}
+          {/* Following a moved wallet reads Solana history only. */}
+          {w.chain === "solana" && (status.state !== "active" || movedMap?.get(w.address)?.length) ? <MovedFinder address={w.address} known={movedMap?.get(w.address) ?? []} /> : null}
         </section>
       ) : null}
 
@@ -211,7 +213,7 @@ export default async function WalletProfilePage({ params, searchParams }: { para
       {trades.length ? (
         <section className="card card-pad mb-4 space-y-2" aria-labelledby="wtl-h">
           <h2 id="wtl-h" className="text-sm font-semibold"><T s={"When it bought and sold"} /></h2>
-          <TradeTimeline title="This wallet's trades" points={trades.slice(0, 500).map((t) => ({ at: t.blockTime, side: t.side, sol: t.quoteKind === "SOL" ? t.quoteAmount : null, label: tokens.get(t.tokenMint)?.symbol ?? shortAddress(t.tokenMint, 4, 4), href: `/search?q=${t.tokenMint}`, dev: created.some((d) => d.mint === t.tokenMint) }))} />
+          <TradeTimeline title="This wallet's trades" unit={nativeSymbol(w.chain)} points={trades.slice(0, 500).map((t) => ({ at: t.blockTime, side: t.side, sol: t.quoteKind === "SOL" || t.quoteKind === "NATIVE" ? t.quoteAmount : null, label: tokens.get(t.tokenMint)?.symbol ?? shortAddress(t.tokenMint, 4, 4), href: `/search?q=${t.tokenMint}`, dev: created.some((d) => d.mint === t.tokenMint) }))} />
           {trades.length > 500 ? <p className="text-xs text-muted"><T s={"The newest 500 trades are drawn."} /></p> : null}
         </section>
       ) : null}
@@ -233,7 +235,7 @@ export default async function WalletProfilePage({ params, searchParams }: { para
         {/* Controls */}
         <section className="card card-pad space-y-3" aria-labelledby="ctl-h">
           <h2 id="ctl-h" className="text-sm font-semibold"><T s={"Controls"} /></h2>
-          {isEvmChain(w.chain) ? <p className="text-xs text-warn"><T s={"EVM: press Monitor to have this wallet checked by the scheduled run. Radar signals stay Solana only."} /></p> : null}
+          {isEvmChain(w.chain) ? <p className="text-xs text-warn"><T s={"EVM: press Monitor to have this wallet checked by the scheduled run. The buy radar on the home page includes it."} /></p> : null}
           <div className="flex flex-wrap gap-2">
             <FlagButton id={w.id} flag="watchlist" on={w.isWatchlisted} labelOn="Remove from watchlist" labelOff="Add to watchlist" />
             <FlagButton id={w.id} flag="monitor" on={w.isMonitored} labelOn="Stop monitoring" labelOff="Monitor" />

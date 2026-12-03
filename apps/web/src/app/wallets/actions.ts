@@ -3,7 +3,9 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import {
+  chainSchema,
   isEvmChain,
+  type TransferHistoryProvider,
   manualAddSchema,
   noteSchema,
   tagSchema,
@@ -27,7 +29,9 @@ import {
   overrideWalletLifecycle,
   clearLifecycleOverride,
 } from "@smia/shared";
+import { AlchemyProvider } from "@/lib/alchemy";
 import { refreshEvmWallet } from "@/lib/evm-history";
+import { EvmTransferProvider } from "@/lib/evm-transfers";
 import { getConfig, getRepository, getWalletLifecycleRepository } from "@/lib/repository";
 import { getRuntimeConfig } from "@/lib/runtime-settings";
 import { HeliusProvider } from "@/lib/helius";
@@ -237,13 +241,22 @@ export async function traceRelationshipsAction(_prev: ActionState | null, formDa
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Invalid input" };
   const cfg = await getRuntimeConfig();
   if (cfg.mode !== "live") return { ok: false, message: "Live tracing is unavailable in demo mode (no provider connected)." };
-  if (!cfg.heliusKey) return { ok: false, message: "HELIUS_API_KEY is not set on the server. Add it in your hosting environment variables and redeploy." };
   try {
     const repo = await getRepository();
     const wallet = await repo.getWallet(parsed.data.id);
     if (!wallet) return { ok: false, message: "Wallet not found." };
     const { id, ...limits } = parsed.data;
-    const s = await runTrace(repo, new HeliusProvider(cfg.heliusKey), wallet, { limits, dailyCap: cfg.dailyApiCap });
+    let provider: TransferHistoryProvider;
+    if (isEvmChain(wallet.chain)) {
+      const key = cfg.alchemyKeys[wallet.chain];
+      if (!key) return { ok: false, message: `No Alchemy key is set for ${wallet.chain} on the server. Add it in your hosting environment variables and redeploy.` };
+      // The tracer counts its own calls against the cap; the extra margin covers contract and block-time checks.
+      provider = new EvmTransferProvider(wallet.chain, new AlchemyProvider(wallet.chain, key, { maxCalls: 400 }));
+    } else {
+      if (!cfg.heliusKey) return { ok: false, message: "HELIUS_API_KEY is not set on the server. Add it in your hosting environment variables and redeploy." };
+      provider = new HeliusProvider(cfg.heliusKey);
+    }
+    const s = await runTrace(repo, provider, wallet, { limits, dailyCap: cfg.dailyApiCap });
     refreshRel(id);
     const r = s.result;
     const parts = [
@@ -270,33 +283,36 @@ const entitySchema = z.object({
 
 /** Registry changes are audited by the repository (audit_log). */
 export async function addKnownEntityAction(formData: FormData) {
+  const chain = chainSchema.catch("solana").parse(formData.get("chain") ?? "solana");
   const parsed = entitySchema.safeParse({ address: formData.get("address"), kind: formData.get("kind"), label: formData.get("label") });
   if (!parsed.success) return;
   let address: string;
   try {
-    address = normalizeAddress("solana", parsed.data.address);
+    address = normalizeAddress(chain, parsed.data.address);
   } catch {
     return;
   }
-  await (await getRepository()).upsertKnownEntity({ chain: "solana", address, kind: parsed.data.kind, label: parsed.data.label, source: "manual" });
+  await (await getRepository()).upsertKnownEntity({ chain, address, kind: parsed.data.kind, label: parsed.data.label, source: "manual" });
   refreshRel();
 }
 
 export async function removeKnownEntityAction(formData: FormData) {
   const address = z.string().min(1).max(64).parse(formData.get("address"));
-  await (await getRepository()).removeKnownEntity("solana", address);
+  const chain = chainSchema.catch("solana").parse(formData.get("chain") ?? "solana");
+  await (await getRepository()).removeKnownEntity(chain, address);
   refreshRel();
 }
 
 /** Adds a traced counterparty to the wallet database (explicit user action; tracing itself never adds wallets). */
 export async function addCounterpartyAction(formData: FormData) {
-  const address = normalizeAddress("solana", String(formData.get("address") ?? ""));
+  const chain = chainSchema.catch("solana").parse(formData.get("chain") ?? "solana");
+  const address = normalizeAddress(chain, String(formData.get("address") ?? ""));
   const from = String(formData.get("from") ?? "").slice(0, 44);
   const repo = await getRepository();
-  const known = buildEntityIndex(await repo.listKnownEntities("solana"));
-  if (known.has("solana", address)) return; // infrastructure is never added as a wallet candidate
+  const known = buildEntityIndex(await repo.listKnownEntities(chain));
+  if (known.has(chain, address)) return; // infrastructure is never added as a wallet candidate
   await repo.ingestDiscovery({
-    chain: "solana",
+    chain,
     address,
     source: "trace:counterparty",
     reason: `Counterparty found by a relationship trace${from ? ` of ${from.slice(0, 4)}…${from.slice(-4)}` : ""} (not evidence of common ownership)`,

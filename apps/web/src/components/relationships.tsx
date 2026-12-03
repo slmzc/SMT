@@ -1,8 +1,12 @@
 import {
   CAVEATS,
   ENTITY_KIND_LABEL,
-  SOL_MINT,
+  explorerTxUrl,
+  explorerUrl,
+  isNativeAsset,
+  nativeSymbol,
   shortAddress,
+  type Chain,
   summarizeEdge,
   type EntityIndex,
   type RelationshipEdge,
@@ -24,8 +28,8 @@ const TYPE_LABEL: Record<RelationshipEdge["type"], string> = {
 
 const isSynthSig = (s: string) => s.startsWith("synthetic-");
 
-export function AddressChip({ address, lookup, entities, perspective }: { address: string; lookup?: WalletLookup; entities: EntityIndex; perspective?: string }) {
-  const ent = entities.get("solana", address);
+export function AddressChip({ address, lookup, entities, perspective, chain = "solana" }: { address: string; lookup?: WalletLookup; entities: EntityIndex; perspective?: string; chain?: Chain }) {
+  const ent = entities.get(chain, address);
   const short = shortAddress(address, 5, 5);
   if (address === perspective) return <span className="rounded-md bg-accent/10 px-1.5 py-0.5 text-xs font-medium text-accent"><T s={"this wallet"} /></span>;
   return (
@@ -38,7 +42,7 @@ export function AddressChip({ address, lookup, entities, perspective }: { addres
       ) : isSynthSig(address) ? (
         <span className="font-mono text-xs" title={address}>{short}</span>
       ) : (
-        <a href={`https://solscan.io/account/${address}`} target="_blank" rel="noopener noreferrer" className="font-mono text-xs hover:text-accent" title={address}>{short} ↗</a>
+        <a href={explorerUrl(chain, address)} target="_blank" rel="noopener noreferrer" className="font-mono text-xs hover:text-accent" title={address}>{short} ↗</a>
       )}
     </span>
   );
@@ -61,10 +65,10 @@ function EvidenceTable({ edge, tokens }: { edge: RelationshipEdge; tokens?: Read
                 {isSynthSig(e.signature) ? (
                   <span title="Synthetic demo reference — no explorer link">{shortAddress(e.signature, 10, 4)}</span>
                 ) : (
-                  <a className="text-accent hover:underline" href={`https://solscan.io/tx/${e.signature}`} target="_blank" rel="noopener noreferrer">{shortAddress(e.signature, 5, 5)} ↗</a>
+                  <a className="text-accent hover:underline" href={explorerTxUrl(edge.chain, e.signature)} target="_blank" rel="noopener noreferrer">{shortAddress(e.signature, 5, 5)} ↗</a>
                 )}
               </td>
-              <td className="td font-mono" title={e.asset}>{e.asset === SOL_MINT ? "SOL" : (tokens?.get(e.asset)?.symbol ?? shortAddress(e.asset, 4, 4))}</td>
+              <td className="td font-mono" title={e.asset}>{isNativeAsset(e.asset) ? nativeSymbol(edge.chain) : (tokens?.get(e.asset)?.symbol ?? shortAddress(e.asset, 4, 4))}</td>
               <td className="td text-right tabular-nums">{formatAmount(e.amount)}</td>
               <td className="td text-muted">
                 {e.direction === "forward" ? "from → to" : e.direction === "from_leg" ? "first wallet" : "second wallet"}
@@ -94,7 +98,7 @@ export function EdgeList({
       {edges.map((e) => {
         const key = `${e.from}|${e.to}|${e.type}`;
         const other = perspective ? (e.from === perspective ? e.to : e.from) : null;
-        const addable = canAdd && other && !lookup.has(other) && !entities.has("solana", other) && !e.isSynthetic;
+        const addable = canAdd && other && !lookup.has(other) && !entities.has(e.chain, other) && !e.isSynthetic;
         return (
           <li key={key} className="rounded-lg border border-line px-3 py-2.5">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-sm">
@@ -102,9 +106,9 @@ export function EdgeList({
               <EvidenceBadge kind={e.isSynthetic ? "synthetic" : e.basis === "observed" ? "observed" : "inference"} />
               {e.viaInfrastructure ? <Badge tone="warn" title="An endpoint is a known entity or a detected hub; confidence is cut and this edge can never seed a cluster"><T s={"shared infrastructure"} /></Badge> : null}
               <span className="inline-flex flex-wrap items-center gap-1.5">
-                <AddressChip address={e.from} lookup={lookup.get(e.from)} entities={entities} perspective={perspective} />
+                <AddressChip chain={e.chain} address={e.from} lookup={lookup.get(e.from)} entities={entities} perspective={perspective} />
                 <span aria-label={e.directed ? "to" : "and"} className="text-muted">{e.directed ? "→" : "↔"}</span>
-                <AddressChip address={e.to} lookup={lookup.get(e.to)} entities={entities} perspective={perspective} />
+                <AddressChip chain={e.chain} address={e.to} lookup={lookup.get(e.to)} entities={entities} perspective={perspective} />
               </span>
               <span className="ml-auto text-xs" title="Evidence strength that this relationship exists. It is NOT a measure of common ownership and is separate from any wallet score.">
                 Confidence <span className="font-semibold tabular-nums">{formatPct(e.confidence)}</span>
@@ -122,6 +126,7 @@ export function EdgeList({
                   <form action={addCounterpartyAction} className="flex items-center gap-2">
                     <input type="hidden" name="address" value={other!} />
                     <input type="hidden" name="from" value={perspective} />
+                    <input type="hidden" name="chain" value={e.chain} />
                     <button className="btn text-xs"><T s={"Add counterparty to wallet database"} /></button>
                     <span className="text-[11px] text-muted"><T s={"Recorded as a discovery with provenance — never as proof of common ownership."} /></span>
                   </form>

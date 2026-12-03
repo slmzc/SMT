@@ -1,5 +1,6 @@
 "use client";
 
+import { CHAINS, CHAIN_NAMES } from "@smia/shared";
 import { useActionState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { intakeTokenAction, type TokenIntakeState } from "@/app/tokens/actions";
@@ -17,10 +18,7 @@ export function AddTokenForm() {
       <div>
         <label className="label" htmlFor="token-chain"><T s={"Chain"} /></label>
         <select id="token-chain" name="chain" defaultValue="solana" className="input">
-          <TOption value="solana" s={"Solana"} />
-          <option value="ethereum">Ethereum</option>
-          <option value="base">Base</option>
-          <option value="bnb">BNB</option>
+          {CHAINS.map((c) => <option key={c} value={c}>{CHAIN_NAMES[c]}</option>)}
         </select>
       </div>
       <div>

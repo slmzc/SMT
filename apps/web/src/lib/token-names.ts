@@ -1,8 +1,9 @@
 import "server-only";
 import {
   BUILTIN_TOKENS, EVM_NATIVE, EVM_STABLES, NATIVE_SYMBOL, isValidAddress, makeIdentity, parseDexScreenerTokens, parseHeliusAssets, resolveTokenIdentities,
-  type EvmChain, type TokenIdentity, type TokenIdentitySource,
+  decodeAbiString, type EvmChain, type TokenIdentity, type TokenIdentitySource,
 } from "@smia/shared";
+import { getEvmMarket, publicBatch } from "./evm-market";
 import { logger } from "./logger";
 import { leaseHelius } from "./provider-budget";
 import { getConfig, getTokenIdentityRepository, getTokenRepository } from "./repository";
@@ -82,27 +83,41 @@ export async function withTokenNames<T extends { mint: string; label?: string | 
   return items.map((i) => ({ ...i, label: i.label ?? names.get(i.mint)?.symbol ?? null }));
 }
 
-/** EVM token names from DexScreener, not stored. Unknown tokens keep their address. */
+const evmNames = new Map<string, TokenIdentity>();
+
+/**
+ * EVM token names: DexScreener first (deepest listing), then symbol() / name() read from the token contract through the
+ * public RPC for tokens no market lists. Kept in memory only. A token that answers neither keeps its address.
+ */
 export async function getEvmTokenNames(chain: EvmChain, addresses: readonly string[]): Promise<Map<string, TokenIdentity>> {
   const now = new Date().toISOString();
   const out = new Map<string, TokenIdentity>([[EVM_NATIVE, makeIdentity(EVM_NATIVE, { symbol: NATIVE_SYMBOL[chain], name: "Native coin" }, "registry", now)]]);
   for (const [address, symbol] of Object.entries(EVM_STABLES[chain])) out.set(address, makeIdentity(address, { symbol }, "registry", now));
   const cfg = getConfig();
   if (cfg.mode !== "live" || cfg.tokenMetadataProvider === "none") return out;
-  const wanted = [...new Set(addresses)].filter((a) => !out.has(a) && isValidAddress(chain, a)).slice(0, 90);
-  const slug = chain === "bnb" ? "bsc" : chain;
+  let wanted = [...new Set(addresses.map((a) => a.toLowerCase()))].filter((a) => !out.has(a) && isValidAddress(chain, a));
+  for (const a of wanted) {
+    const hit = evmNames.get(`${chain}:${a}`);
+    if (hit) out.set(a, hit);
+  }
+  wanted = wanted.filter((a) => !out.has(a)).slice(0, 120);
+  const keep = (address: string, identity: TokenIdentity) => {
+    if (evmNames.size > 5000) evmNames.clear();
+    evmNames.set(`${chain}:${address}`, identity);
+    out.set(address, identity);
+  };
+  for (const [address, m] of await getEvmMarket(chain, wanted)) {
+    if (m.symbol) keep(address, makeIdentity(address, { symbol: m.symbol, name: m.name, logoUrl: m.logoUrl }, "dexscreener", now));
+  }
+  const unnamed = wanted.filter((a) => !out.has(a)).slice(0, 40);
   try {
-    for (let i = 0; i < wanted.length; i += 30) {
-      const res = await fetch(`https://api.dexscreener.com/tokens/v1/${slug}/${wanted.slice(i, i + 30).join(",")}`, { headers: { accept: "application/json" }, cache: "no-store", signal: AbortSignal.timeout(TIMEOUT_MS) });
-      if (!res.ok) break;
-      for (const pair of (await res.json()) as { baseToken?: { address?: string; symbol?: string; name?: string } }[]) {
-        const t = pair.baseToken;
-        const address = t?.address?.toLowerCase();
-        if (address && wanted.includes(address) && t?.symbol && !out.has(address)) out.set(address, makeIdentity(address, { symbol: t.symbol, name: t.name }, "dexscreener", now));
-      }
-    }
+    const answers = await publicBatch(chain, unnamed.flatMap((to) => [["eth_call", [{ to, data: "0x95d89b41" }, "latest"]], ["eth_call", [{ to, data: "0x06fdde03" }, "latest"]]] as [string, unknown[]][]));
+    unnamed.forEach((address, i) => {
+      const symbol = decodeAbiString(answers[i * 2], 16);
+      if (symbol) keep(address, makeIdentity(address, { symbol, name: decodeAbiString(answers[i * 2 + 1]) }, "contract", now));
+    });
   } catch (e) {
-    logger.warn("evm token names unavailable", { error: e instanceof Error ? e.message : String(e) });
+    logger.warn("evm contract names unavailable", { error: e instanceof Error ? e.name : "error" });
   }
   return out;
 }

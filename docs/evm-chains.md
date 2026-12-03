@@ -1,17 +1,37 @@
-# EVM chains (v0.7.25)
+# EVM chains (Ethereum, Base, BNB, Robinhood Chain)
 
-## What works where (v0.7.27)
-| Feature | Solana | Ethereum / Base / BNB |
+## What works where (v0.7.28)
+| Feature | Solana | EVM |
 |---|---|---|
 | Add wallet / token, search, details, supply | yes | yes |
-| Wallet balances, trade history, PnL | yes | yes |
-| Early buyers, dev | yes | basic: first 20 buyers; dev = first mint receiver (inferred) |
-| Winners | yes | basic: first 5 buyers' result on that token (not on the Winners page) |
-| Money trail, clusters | yes | basic: first funding, native counterparties, shared first funder |
-| Entity profile, graph | yes | no |
-| Live monitoring, Telegram alerts | yes | basic: followed wallets, 3 per scheduled run |
-| Radar, signal results, automatic discovery | yes | no |
-| Token risk checks | yes | basic contract facts; no honeypot or holder test; qualification risk stays unknown |
+| Holdings with names, amounts, estimated USD | yes | yes: 30 tokens listed, priced pools only |
+| Trade history, timeline, realized and unrealized PnL | yes | yes |
+| Relationship tracing, flow graph, relationship explorer | yes | yes: coin, wrapped coin and listed stablecoins between plain accounts |
+| Clusters | yes | yes, one set of runs per chain |
+| Buy radar | yes | basic: stored trades of followed wallets |
+| Live monitoring, Telegram | yes (webhook and polling) | basic: 3 wallets per scheduled run |
+| Early buyers, dev, winners | yes | basic: first 20 buyers; first 5 results; not on the Winners page |
+| Token risk checks | yes | basic contract facts; no honeypot or holder test |
+| Entity profile page, expandable graph | yes | no |
+| Signal results, automatic token / wallet discovery, campaigns, backtesting | yes | no |
+| Name service (.sol / ENS) | .sol | no |
+
+## Robinhood Chain
+Chain ID 4663, gas in ETH, explorer robinhoodchain.blockscout.com, Alchemy `robinhood-mainnet`, DexScreener `robinhood`,
+public RPC rpc.mainnet.chain.robinhood.com (rate limited). Needs migration 0032 and, in the Alchemy app, the network enabled.
+Listed stablecoin: USDG only (no verified USDC address). Taken from public documentation; not verified against the live chain.
+
+## Relationship tracing: limits
+- Only plain accounts are linked. Contracts (pools, routers, bridges, smart-contract wallets) are left out; EIP-7702
+  accounts are kept. At most 80 new counterparties are checked per wallet; the rest make the history "partial".
+- Other tokens are ignored because any contract can emit a transfer naming someone else's address.
+- "First funding" is never claimed: money from contracts and internal transfers cannot be seen.
+- No built-in exchange labels exist for EVM. Exchange hot wallets are plain accounts: add them under known entities.
+- Thresholds: dust 0.0005 ETH / 0.002 BNB, link at 0.01 ETH / 0.05 BNB or 3 transfers. Stablecoins under 1 are ignored.
+
+## Holdings
+Names come from DexScreener, then the token contract's own symbol()/name(). Names are not verified (look-alikes are
+marked). USD is an estimate from a pool holding at least $1,000; anything else shows "no price".
 
 ## EVM analysis and monitoring: limits
 - Early buyers read at most 2,000 first transfers. The pool is DexScreener's pair address, else guessed (labelled in the UI);
@@ -23,7 +43,7 @@
   With many followed wallets each one is checked rarely. The overlap guard covers one server instance only.
 
 ## Keys (server only)
-`ALCHEMY_API_KEY_ETH`, `ALCHEMY_API_KEY_BASE`, `ALCHEMY_API_KEY_BNB`; `ALCHEMY_API_KEY` is the fallback for a chain
+`ALCHEMY_API_KEY_ETH`, `ALCHEMY_API_KEY_BASE`, `ALCHEMY_API_KEY_BNB`, `ALCHEMY_API_KEY_ROBINHOOD`; `ALCHEMY_API_KEY` is the fallback for a chain
 without its own. There is no automatic rotation between keys. Each network must be enabled for the Alchemy app.
 Requests are counted per chain (`alchemy:<chain>`) against the same daily cap value as Helius, in separate counters.
 

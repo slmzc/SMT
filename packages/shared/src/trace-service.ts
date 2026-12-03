@@ -1,7 +1,7 @@
 import { buildEntityIndex } from "./known-entities";
 import type { TransferHistoryProvider } from "./providers";
 import type { WalletRepository } from "./repository";
-import { sharedTokenEdges, resolveLimits, traceRelationships, type TraceLimits, type TraceResult } from "./tracer";
+import { chainTraceDefaults, sharedTokenEdges, resolveLimits, traceRelationships, type TraceLimits, type TraceResult } from "./tracer";
 import type { RelationshipEdge } from "./relationships";
 import type { Trade } from "./analytics";
 import type { WalletDetail } from "./types";
@@ -37,7 +37,7 @@ export async function runTrace(
 ): Promise<TraceSummary> {
   const now = opts.now ?? (() => new Date());
   const actor = opts.actor ?? "user";
-  if (wallet.chain !== "solana") throw new TraceRefusedError(`Relationship tracing supports Solana only in this version (wallet is on ${wallet.chain}).`);
+  if (!(provider.chains ?? ["solana"]).includes(wallet.chain)) throw new TraceRefusedError(`Relationship tracing is not available from this provider for a ${wallet.chain} wallet.`);
   if (wallet.status === "excluded") throw new TraceRefusedError("Excluded wallets are not traced. Change its status first.");
 
   const [lastRun] = await repo.listTraceRuns({ walletId: wallet.id, limit: 1 });
@@ -51,7 +51,7 @@ export async function runTrace(
   const remaining = Math.max(0, opts.dailyCap - used);
   if (remaining <= 0) throw new TraceRefusedError(`Daily API budget reached (${used}/${opts.dailyCap} calls today, UTC). Tracing resumes tomorrow or raise SMIA_DAILY_API_CAP.`);
 
-  const { limits, notes } = resolveLimits({ ...opts.limits, apiCallsAvailable: remaining });
+  const { limits, notes } = resolveLimits({ ...chainTraceDefaults(wallet.chain), ...opts.limits, apiCallsAvailable: remaining });
   const entities = buildEntityIndex(await repo.listKnownEntities(wallet.chain));
   const excludedCache = new Map<string, boolean>();
   const isExcluded = async (address: string) => {

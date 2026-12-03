@@ -55,6 +55,7 @@ export default async function SettingsPage({ searchParams }: { searchParams?: Pr
     ["ALCHEMY_API_KEY_ETH (Ethereum)", Boolean(cfg.alchemyKeys.ethereum)],
     ["ALCHEMY_API_KEY_BASE (Base)", Boolean(cfg.alchemyKeys.base)],
     ["ALCHEMY_API_KEY_BNB (BNB Smart Chain)", Boolean(cfg.alchemyKeys.bnb)],
+    ["ALCHEMY_API_KEY_ROBINHOOD (Robinhood Chain)", Boolean(cfg.alchemyKeys.robinhood)],
     ["SMIA_CRON_SECRET (scheduled endpoints)", Boolean(cfg.cronSecret)],
     ["SMIA_ACCESS_PASSWORD", cfg.hasAccessPassword],
     ["Telegram bot token and chat id (alerts)", telegramReady()],

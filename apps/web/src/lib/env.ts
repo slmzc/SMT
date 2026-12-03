@@ -16,6 +16,7 @@ const schema = z.object({
   ALCHEMY_API_KEY_ETH: z.string().min(8).optional(),
   ALCHEMY_API_KEY_BASE: z.string().min(8).optional(),
   ALCHEMY_API_KEY_BNB: z.string().min(8).optional(),
+  ALCHEMY_API_KEY_ROBINHOOD: z.string().min(8).optional(),
   HELIUS_MAX_PAGES: z.coerce.number().int().min(1).max(20).default(5),
   SMIA_DAILY_API_CAP: z.coerce.number().int().min(1).max(1_000_000).default(500),
   /** M4.7: history pages fetched per candidate investigation. 1-10, default 2. */
@@ -53,7 +54,7 @@ export interface AppConfig {
   supabaseUrl?: string;
   supabaseKey?: string;
   heliusKey?: string;
-  alchemyKeys: Partial<Record<"ethereum" | "base" | "bnb", string>>;
+  alchemyKeys: Partial<Record<"ethereum" | "base" | "bnb" | "robinhood", string>>;
   heliusMaxPages: number;
   /** Hard daily cap on provider API calls (UTC day). Enforced server-side before every provider request batch. */
   dailyApiCap: number;
@@ -94,6 +95,7 @@ export function loadConfig(source: Record<string, string | undefined> = process.
     ALCHEMY_API_KEY_ETH: source.ALCHEMY_API_KEY_ETH?.trim() || undefined,
     ALCHEMY_API_KEY_BASE: source.ALCHEMY_API_KEY_BASE?.trim() || undefined,
     ALCHEMY_API_KEY_BNB: source.ALCHEMY_API_KEY_BNB?.trim() || undefined,
+    ALCHEMY_API_KEY_ROBINHOOD: source.ALCHEMY_API_KEY_ROBINHOOD?.trim() || undefined,
     HELIUS_MAX_PAGES: source.HELIUS_MAX_PAGES || undefined,
     SMIA_DAILY_API_CAP: source.SMIA_DAILY_API_CAP || undefined,
     SMIA_CANDIDATE_MAX_PAGES: source.SMIA_CANDIDATE_MAX_PAGES || undefined,
@@ -136,6 +138,7 @@ export function loadConfig(source: Record<string, string | undefined> = process.
       ethereum: e.ALCHEMY_API_KEY_ETH ?? e.ALCHEMY_API_KEY,
       base: e.ALCHEMY_API_KEY_BASE ?? e.ALCHEMY_API_KEY,
       bnb: e.ALCHEMY_API_KEY_BNB ?? e.ALCHEMY_API_KEY,
+      robinhood: e.ALCHEMY_API_KEY_ROBINHOOD ?? e.ALCHEMY_API_KEY,
     },
     heliusMaxPages: e.HELIUS_MAX_PAGES,
     dailyApiCap: e.SMIA_DAILY_API_CAP,

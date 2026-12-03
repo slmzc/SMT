@@ -1,37 +1,73 @@
 import "server-only";
-import { leaseBudget, utcDay, type EvmChain } from "@smia/shared";
+import { WRAPPED_NATIVE, leaseBudget, utcDay, type EvmChain } from "@smia/shared";
 import { AlchemyProvider } from "./alchemy";
+import { PUBLIC_RPC, MIN_LIQUIDITY_USD, getEvmMarket, type EvmMarket } from "./evm-market";
 import { logger } from "./logger";
 import { getRepository } from "./repository";
 import { getRuntimeConfig } from "./runtime-settings";
 
-/** Tokens listed per wallet; each costs one metadata request. Unsolicited spam tokens are common, so the list is not value. */
-const MAX_TOKENS = 8;
-export interface EvmBalances { native: number; sent: number; tokens: { address: string; symbol: string | null; amount: number }[]; tokenCount: number | null }
+/** Tokens listed per wallet. Unsolicited spam tokens are common, so a long list is not value. */
+const MAX_TOKENS = 30;
+const PAGES = 2;
+export { MIN_LIQUIDITY_USD };
+export interface EvmToken { address: string; symbol: string | null; name: string | null; amount: number; priceUsd: number | null; valueUsd: number | null }
+export interface EvmBalances { native: number; nativeUsd: number | null; sent: number; tokens: EvmToken[]; tokenCount: number | null; /** More tokens exist than were checked. */ more: boolean }
 export interface EvmSupply { supply: number; decimals: number }
 
 const cache = new Map<string, { at: number; value: unknown }>();
 const hex = (v: unknown) => (typeof v === "string" && /^0x[0-9a-fA-F]+$/.test(v) ? BigInt(v) : null);
 const units = (raw: bigint, decimals: number) => Number(raw) / 10 ** decimals;
+const priceOf = (m: EvmMarket | undefined) => (m?.priceUsd && (m.liquidityUsd ?? 0) >= MIN_LIQUIDITY_USD ? m.priceUsd : null);
 
-export async function readBalances(rpc: AlchemyProvider["rpc"], address: string): Promise<EvmBalances | null> {
+export async function readBalances(
+  rpc: AlchemyProvider["rpc"],
+  address: string,
+  opts: { batch: AlchemyProvider["batch"]; market: (addresses: string[]) => Promise<Map<string, EvmMarket>>; wrapped: string },
+): Promise<EvmBalances | null> {
   const native = hex(await rpc("eth_getBalance", [address, "latest"]));
   const sent = hex(await rpc("eth_getTransactionCount", [address, "latest"]));
   if (native === null || sent === null) return null;
-  let tokens: EvmBalances["tokens"] = [];
+  let tokens: EvmToken[] = [];
   let tokenCount: number | null = null;
+  let more = false;
+  let nativeUsd: number | null = null;
   try {
-    const r = (await rpc("alchemy_getTokenBalances", [address, "erc20"])) as { tokenBalances?: { contractAddress?: string; tokenBalance?: string }[] };
-    const held = (r?.tokenBalances ?? []).filter((b) => b.contractAddress && (hex(b.tokenBalance) ?? 0n) > 0n);
-    tokenCount = held.length;
-    for (const b of held.slice(0, MAX_TOKENS)) {
-      const m = (await rpc("alchemy_getTokenMetadata", [b.contractAddress])) as { decimals?: number | null; symbol?: string | null };
-      if (typeof m?.decimals === "number") tokens = [...tokens, { address: b.contractAddress!.toLowerCase(), symbol: m.symbol?.slice(0, 24) || null, amount: units(hex(b.tokenBalance)!, m.decimals) }];
+    const held: { contractAddress: string; raw: bigint }[] = [];
+    let pageKey: string | undefined;
+    for (let page = 0; page < PAGES; page++) {
+      const r = (await rpc("alchemy_getTokenBalances", [address, "erc20", ...(pageKey ? [{ pageKey }] : [])])) as { tokenBalances?: { contractAddress?: string; tokenBalance?: string }[]; pageKey?: string };
+      for (const b of r?.tokenBalances ?? []) {
+        const raw = hex(b.tokenBalance) ?? 0n;
+        if (b.contractAddress && raw > 0n) held.push({ contractAddress: b.contractAddress.toLowerCase(), raw });
+      }
+      pageKey = r?.pageKey;
+      if (!pageKey) break;
     }
+    more = Boolean(pageKey);
+    tokenCount = held.length;
+    const market = await opts.market([opts.wrapped, ...held.map((h) => h.contractAddress)]);
+    const coin = priceOf(market.get(opts.wrapped));
+    nativeUsd = coin === null ? null : units(native, 18) * coin;
+    // Tokens a real market prices come first, so spam does not push them off the list.
+    const chosen = [...held].sort((a, b) => Number(priceOf(market.get(b.contractAddress)) !== null) - Number(priceOf(market.get(a.contractAddress)) !== null)).slice(0, MAX_TOKENS);
+    const metadata = await opts.batch(chosen.map((h) => ["alchemy_getTokenMetadata", [h.contractAddress]]));
+    tokens = chosen.flatMap((h, i) => {
+      const meta = metadata[i] as { decimals?: number | null; symbol?: string | null; name?: string | null } | null;
+      if (typeof meta?.decimals !== "number") return [];
+      const listed = market.get(h.contractAddress);
+      const amount = units(h.raw, meta.decimals);
+      const priceUsd = priceOf(listed);
+      return [{
+        address: h.contractAddress,
+        symbol: (listed?.symbol || meta.symbol)?.slice(0, 24) || null,
+        name: (listed?.name || meta.name)?.slice(0, 48) || null,
+        amount, priceUsd, valueUsd: priceUsd === null ? null : amount * priceUsd,
+      }];
+    }).sort((a, b) => (b.valueUsd ?? -1) - (a.valueUsd ?? -1));
   } catch (e) {
     logger.warn("evm token balances unavailable", { error: e instanceof Error ? e.name : "error" });
   }
-  return { native: units(native, 18), sent: Number(sent), tokens, tokenCount };
+  return { native: units(native, 18), nativeUsd, sent: Number(sent), tokens, tokenCount, more };
 }
 
 /** ERC-20 totalSupply() and decimals(). null when the address does not answer like a token. */
@@ -44,7 +80,7 @@ export async function readSupply(rpc: AlchemyProvider["rpc"], address: string): 
 }
 
 /** Runs one read within the chain's daily cap, cached for 5 minutes. A failure only leaves the figure out. */
-export async function budgeted<T>(chain: EvmChain, name: string, calls: number, run: (rpc: AlchemyProvider["rpc"]) => Promise<T | null>): Promise<T | null> {
+export async function budgeted<T>(chain: EvmChain, name: string, calls: number, run: (rpc: AlchemyProvider["rpc"], batch: AlchemyProvider["batch"]) => Promise<T | null>): Promise<T | null> {
   const cfg = await getRuntimeConfig();
   const key = cfg.alchemyKeys[chain];
   if (cfg.mode !== "live" || !key) return null;
@@ -58,7 +94,7 @@ export async function budgeted<T>(chain: EvmChain, name: string, calls: number, 
     const provider = new AlchemyProvider(chain, key, { maxCalls: lease.granted });
     try {
       if (lease.granted < calls) return null;
-      const value = await run(provider.rpc.bind(provider));
+      const value = await run(provider.rpc.bind(provider), provider.batch.bind(provider));
       if (value !== null) {
         if (cache.size > 500) cache.clear();
         cache.set(id, { at: Date.now(), value });
@@ -75,10 +111,10 @@ export async function budgeted<T>(chain: EvmChain, name: string, calls: number, 
   }
 }
 
-export const getEvmBalances = (chain: EvmChain, address: string) => budgeted(chain, `bal:${address}`, 3 + MAX_TOKENS, (rpc) => readBalances(rpc, address));
-/** Keyless public endpoints, used only for the two token constants when Alchemy cannot answer. */
-const PUBLIC_RPC: Record<EvmChain, string> = { ethereum: "https://ethereum-rpc.publicnode.com", base: "https://mainnet.base.org", bnb: "https://bsc-dataseed.bnbchain.org" };
-
+export const getEvmBalances = (chain: EvmChain, address: string) =>
+  budgeted(chain, `bal:${address}`, 2 + PAGES + Math.ceil(MAX_TOKENS / 10), (rpc, batch) =>
+    readBalances(rpc, address, { batch, wrapped: WRAPPED_NATIVE[chain], market: (list) => getEvmMarket(chain, list) }));
+/** Single reads through the keyless public endpoint, used for token constants when Alchemy cannot answer. */
 export const publicRpc = (chain: EvmChain): AlchemyProvider["rpc"] => async (method, params) => {
   const res = await fetch(PUBLIC_RPC[chain], {
     method: "POST", headers: { "content-type": "application/json" }, cache: "no-store", signal: AbortSignal.timeout(5_000),

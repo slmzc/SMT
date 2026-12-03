@@ -1,11 +1,11 @@
 import "server-only";
-import { MOVED_SOURCE, activityStatus, type ActivityStatus } from "@smia/shared";
+import { MOVED_SOURCE, activityStatus, type ActivityStatus, type Chain } from "@smia/shared";
 import { getRepository, getWalletMonitorRepository } from "./repository";
 
 export interface Moved { address: string; sol: number; at: string; via: string[]; traded: boolean }
 
 /** Whether each saved wallet still trades, from stored history and what the monitor has seen. No provider calls. */
-export async function loadActivity(wallets: readonly { address: string; walletId: string }[]) {
+export async function loadActivity(wallets: readonly { address: string; walletId: string; chain?: Chain }[]) {
   const repo = await getRepository();
   const monitor = await getWalletMonitorRepository();
   const list = wallets.slice(0, 120);
@@ -15,7 +15,7 @@ export async function loadActivity(wallets: readonly { address: string; walletId
   const out = new Map<string, ActivityStatus>();
   for (let i = 0; i < list.length; i += 10) {
     await Promise.all(list.slice(i, i + 10).map(async (w) => {
-      const [trades, detail] = await Promise.all([repo.listTrades(w.walletId, 2000), repo.findWallet("solana", w.address)]);
+      const [trades, detail] = await Promise.all([repo.listTrades(w.walletId, 2000), repo.findWallet(w.chain ?? "solana", w.address)]);
       const reads = [readByMonitor.get(w.walletId), ...(detail?.metricsSnapshots.map((s) => s.capturedAt) ?? [])].filter((x): x is string => Boolean(x)).sort();
       out.set(w.address, activityStatus({
         tradeTimes: [...trades.map((t) => t.blockTime), ...events.filter((e) => e.walletId === w.walletId).map((e) => e.blockTime)],

@@ -1,8 +1,8 @@
 import "server-only";
-import { tokenResults, type RelationshipEdge, type StoredCluster } from "@smia/shared";
+import { isEvmChain, tokenResults, type RelationshipEdge, type StoredCluster } from "@smia/shared";
 import { buildNetworkView } from "./network-view";
 import { getRepository } from "./repository";
-import { getTokenNames } from "./token-names";
+import { getEvmTokenNames, getTokenNames } from "./token-names";
 
 /** What the cluster page draws for one cluster: the map, the reasons in words, and tokens the members have in common. */
 export async function describeCluster(cluster: StoredCluster) {
@@ -32,9 +32,11 @@ export async function describeCluster(cluster: StoredCluster) {
     members.map((address) => ({ address })),
     unique,
     new Map(members.map((a) => [a, { verdict: verdicts.has(a) ? ("winner" as const) : null, detail: verdicts.has(a) ? [`Won on ${verdicts.get(a)} token(s).`] : [] }])),
+    [],
+    cluster.chain,
   );
   const reasons = view.network.groups.flatMap((g) => g.sentences);
   if (!reasons.length) reasons.push("The stored links between these wallets are weak or indirect; open a wallet to see its evidence.");
   if (cluster.members.length > members.length) reasons.push(`Only the first ${members.length} of ${cluster.members.length} wallets are drawn.`);
-  return { ...view, reasons, shared, tokens: await getTokenNames(shared.map((s) => s.mint)) };
+  return { ...view, reasons, shared, tokens: isEvmChain(cluster.chain) ? await getEvmTokenNames(cluster.chain, shared.map((s) => s.mint)) : await getTokenNames(shared.map((s) => s.mint)) };
 }

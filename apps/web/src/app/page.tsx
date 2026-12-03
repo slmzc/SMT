@@ -2,6 +2,8 @@ import Link from "next/link";
 import { CANDIDATE_STATUSES, RADAR_WINDOWS, type RadarWindow } from "@smia/shared";
 import { BuyRadarPanel } from "@/components/buy-radar-panel";
 import { loadBuyRadar, loadRadarExtras } from "@/lib/buy-radar";
+import { loadEvmRadar } from "@/lib/evm-radar";
+import { EvmRadarPanel } from "@/components/evm-radar-panel";
 import { HealthCard } from "@/components/health-card";
 import { SellPanel } from "@/components/sell-panel";
 import { loadHealth } from "@/lib/health";
@@ -60,6 +62,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
   const radarWindow: RadarWindow = typeof w === "string" && w in RADAR_WINDOWS ? (w as RadarWindow) : "6h";
   const radar = await safe("Buy radar", () => loadBuyRadar(radarWindow, { hideBots }));
   const extras = radar.ok ? await safe("Radar details", () => loadRadarExtras(radar.value, radarWindow)) : null;
+  const evmRadar = await safe("EVM buy radar", () => loadEvmRadar(radarWindow));
   const health = await safe("Status", () => loadHealth());
   const cfg = getConfig();
   const v = getVersion();
@@ -108,7 +111,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
     <>
       <PageHeader
         title={`${PRODUCT} · Autonomous Smart Money Radar`}
-        subtitle={t("Look up a Solana wallet or token, see who it trades and who it sends money to, and follow the wallets you care about. Research only: no trading.")}
+        subtitle={t("Look up a Solana or EVM wallet or token, see who it trades and who it sends money to, and follow the wallets you care about. Research only: no trading.")}
       />
 
       <section className="card card-pad mb-4" aria-label={t("Search")}>
@@ -118,6 +121,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
 
       {radar.ok ? <BuyRadarPanel data={radar.value} window={radarWindow} extras={extras?.ok ? extras.value : null} hideBots={hideBots} /> : <div className="mb-4"><Notice tone="warn" title={t("The buy radar is unavailable")}>{radar.error}</Notice></div>}
       {extras?.ok ? <SellPanel data={extras.value} window={radarWindow} /> : null}
+      {evmRadar.ok ? <EvmRadarPanel view={evmRadar.value} window={radarWindow} /> : null}
       {health.ok ? <HealthCard health={health.value} /> : null}
 
       <section aria-label={t("What do you want to do?")} className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">

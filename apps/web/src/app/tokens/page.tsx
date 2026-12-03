@@ -1,3 +1,4 @@
+import { CHAINS, CHAIN_NAMES } from "@smia/shared";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { shortAddress, type Chain, type TokenRecord, type TokenStatus } from "@smia/shared";
@@ -43,10 +44,7 @@ export default async function TokensPage({ searchParams }: { searchParams: Promi
             <label className="label" htmlFor="t-chain"><T s={"Chain"} /></label>
             <select id="t-chain" name="chain" defaultValue={q.chain ?? ""} className="input">
               <TOption value="" s={"All"} />
-              <TOption value="solana" s={"Solana"} />
-              <TOption value="base" s={"Base"} />
-              <TOption value="ethereum" s={"Ethereum"} />
-              <option value="bnb">BNB</option>
+              {CHAINS.map((c) => <option key={c} value={c}>{CHAIN_NAMES[c]}</option>)}
             </select>
           </div>
           <div>

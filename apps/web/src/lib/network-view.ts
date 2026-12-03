@@ -1,5 +1,5 @@
 import "server-only";
-import { buildEntityIndex, buildNetwork, formatLKDateTime, shortAddress, type NetworkMember, type RelationshipEdge, type TokenVerdict } from "@smia/shared";
+import { buildEntityIndex, buildNetwork, formatLKDateTime, nativeSymbol, shortAddress, type Chain, type NetworkMember, type RelationshipEdge, type TokenVerdict } from "@smia/shared";
 import type { NetworkInfo } from "@/components/network-graph";
 import { loadDevs } from "./dev-intel";
 import { getRepository } from "./repository";
@@ -10,13 +10,14 @@ export async function buildNetworkView(
   edges: readonly RelationshipEdge[],
   extra: ReadonlyMap<string, { verdict?: TokenVerdict | null; detail?: string[] }> = new Map(),
   pairs: ReadonlyArray<{ a: string; b: string; note: string }> = [],
+  chain: Chain = "solana",
 ) {
   const devs = await loadDevs();
   const repo = await getRepository();
-  const entities = buildEntityIndex(await repo.listKnownEntities("solana"));
-  const lookup = await repo.lookupWallets("solana", [...new Set([...members.map((m) => m.address), ...edges.flatMap((e) => [e.from, e.to])])]);
-  const nameOf = (a: string) => entities.get("solana", a)?.label ?? lookup.get(a)?.displayLabel ?? shortAddress(a, 4, 4);
-  const network = buildNetwork(members, edges, { isService: (a) => entities.has("solana", a), nameOf, pairs, isDev: (a) => devs.byAddress.has(a) });
+  const entities = buildEntityIndex(await repo.listKnownEntities(chain));
+  const lookup = await repo.lookupWallets(chain, [...new Set([...members.map((m) => m.address), ...edges.flatMap((e) => [e.from, e.to])])]);
+  const nameOf = (a: string) => entities.get(chain, a)?.label ?? lookup.get(a)?.displayLabel ?? shortAddress(a, 4, 4);
+  const network = buildNetwork(members, edges, { isService: (a) => entities.has(chain, a), nameOf, pairs, isDev: (a) => devs.byAddress.has(a) });
   const info: Record<string, NetworkInfo> = {};
   for (const n of network.nodes) {
     const x = extra.get(n.address);
@@ -29,7 +30,7 @@ export async function buildNetworkView(
         if (l.from === n.address || l.to === n.address) detail.push(`With ${nameOf(l.from === n.address ? l.to : l.from)}: ${l.note}`);
         continue;
       }
-      const sol = `${l.totalSol ? ` (${l.totalSol.toFixed(2)} SOL)` : ""}${l.firstAt ? ` on ${formatLKDateTime(l.firstAt)}${l.lastAt && l.lastAt !== l.firstAt ? `, latest ${formatLKDateTime(l.lastAt)}` : ""}` : ""}`;
+      const sol = `${l.totalSol ? ` (${l.totalSol.toFixed(chain === "solana" ? 2 : 4)} ${nativeSymbol(chain)})` : ""}${l.firstAt ? ` on ${formatLKDateTime(l.firstAt)}${l.lastAt && l.lastAt !== l.firstAt ? `, latest ${formatLKDateTime(l.lastAt)}` : ""}` : ""}`;
       if (l.from === n.address) detail.push(`${l.style === "funding" ? "First funded" : "Sent money to"} ${nameOf(l.to)}${sol}.`);
       if (l.to === n.address) detail.push(`${l.style === "funding" ? "First funded by" : "Received money from"} ${nameOf(l.from)}${sol}.`);
     }

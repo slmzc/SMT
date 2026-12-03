@@ -1,5 +1,6 @@
 "use client";
 
+import { CHAINS, CHAIN_NAMES } from "@smia/shared";
 import { useActionState } from "react";
 import Link from "next/link";
 import { addWalletAction, type ActionState } from "@/app/wallets/actions";
@@ -12,10 +13,7 @@ export function AddWalletForm() {
       <div>
         <label className="label" htmlFor="add-chain"><T s={"Chain"} /></label>
         <select id="add-chain" name="chain" className="input" defaultValue="solana">
-          <option value="solana">solana</option>
-          <option value="ethereum">ethereum</option>
-          <option value="base">base</option>
-          <option value="bnb">bnb</option>
+          {CHAINS.map((c) => <option key={c} value={c}>{CHAIN_NAMES[c]}</option>)}
         </select>
       </div>
       <div>

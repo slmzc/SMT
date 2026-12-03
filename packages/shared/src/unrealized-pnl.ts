@@ -5,6 +5,8 @@ export interface UnrealizedPnlPrices {
   tokenUsd?: Record<string, number>;
   /** Current SOL price in USD; required to price SOL-denominated cost basis. */
   solUsd?: number;
+  /** Current USD price of an EVM wallet's own coin; required to price cost paid in ETH / BNB. */
+  nativeUsd?: number;
 }
 
 export interface UnrealizedPosition {
@@ -41,7 +43,7 @@ export function computeUnrealizedPnl(positions: readonly Position[], prices: Unr
     const tokenPrice = prices.tokenUsd?.[p.tokenMint];
     const solPrice = prices.solUsd;
     // Cost paid in ETH / BNB is not converted here; counting it as zero would show a false profit.
-    if (p.openCostBasis.NATIVE > 0) {
+    if (p.openCostBasis.NATIVE > 0 && !prices.nativeUsd) {
       out.push({ tokenMint: p.tokenMint, netQuantity: p.netQuantity, costBasisUsd: null, currentPriceUsd: tokenPrice ?? null, unrealizedPnlUsd: null, roiPct: null, pricing: "unsupported_cost_currency" });
       unpriced += 1;
       continue;
@@ -62,7 +64,7 @@ export function computeUnrealizedPnl(positions: readonly Position[], prices: Unr
       totalPnl = totalPnl === null ? null : totalPnl;
       continue;
     }
-    const costBasisUsd = usdCost + solCost * (solPrice ?? 0);
+    const costBasisUsd = usdCost + solCost * (solPrice ?? 0) + p.openCostBasis.NATIVE * (prices.nativeUsd ?? 0);
     const marketValueUsd = p.netQuantity * tokenPrice;
     const pnl = marketValueUsd - costBasisUsd;
     const roi = costBasisUsd > 0 ? (pnl / costBasisUsd) * 100 : null;

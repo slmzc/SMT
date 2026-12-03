@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ENTITY_KINDS, ENTITY_KIND_LABEL, RELATIONSHIP_TYPES, buildEntityIndex, pickFocus, shortAddress, utcDay, type RelationshipType } from "@smia/shared";
+import { ENTITY_KINDS, ENTITY_KIND_LABEL, RELATIONSHIP_TYPES, buildEntityIndex, pickFocus, shortAddress, utcDay, CHAINS, CHAIN_NAMES, chainSchema, chainTraceDefaults, isEvmChain, nativeSymbol, type Chain, type RelationshipType } from "@smia/shared";
 import { getRepository } from "@/lib/repository";
 import { getRuntimeConfig } from "@/lib/runtime-settings";
 import { formatInt } from "@/lib/format";
@@ -8,7 +8,7 @@ import { Badge, EmptyState, Notice, PageHeader, Stat } from "@/components/ui";
 import { EdgeList } from "@/components/relationships";
 import { RunLog } from "@/components/relationship-panel";
 import { FlowSection } from "@/components/flow-section";
-import { getTokenNames } from "@/lib/token-names";
+import { getEvmTokenNames, getTokenNames } from "@/lib/token-names";
 import { addKnownEntityAction, removeKnownEntityAction } from "../wallets/actions";
 import { T, TOption } from "@/components/t";
 
@@ -25,19 +25,21 @@ export default async function RelationshipsPage({ searchParams }: { searchParams
   const minRaw = Number(one(sp.min));
   const minConfidence = Number.isFinite(minRaw) && minRaw > 0 ? Math.min(minRaw, 1) : undefined;
 
+  const chain: Chain = chainSchema.catch("solana").parse(one(sp.chain) ?? "solana");
   const cfg = await getRuntimeConfig();
   const repo = await getRepository();
   const [edges, entityList, runs, used] = await Promise.all([
-    repo.listRelationships({ chain: "solana", type, minConfidence, limit: 100 }),
-    repo.listKnownEntities("solana"),
+    repo.listRelationships({ chain, type, minConfidence, limit: 100 }),
+    repo.listKnownEntities(chain),
     repo.listTraceRuns({ limit: 10 }),
-    repo.getProviderUsage("helius", utcDay(new Date())),
+    repo.getProviderUsage(isEvmChain(chain) ? `alchemy:${chain}` : "helius", utcDay(new Date())),
   ]);
   const entities = buildEntityIndex(entityList);
-  const lookup = await repo.lookupWallets("solana", [...new Set(edges.flatMap((e) => [e.from, e.to]))]);
-  const tokens = await getTokenNames(edges.flatMap((e) => e.evidence.map((x) => x.asset)));
+  const lookup = await repo.lookupWallets(chain, [...new Set(edges.flatMap((e) => [e.from, e.to]))]);
+  const assets = edges.flatMap((e) => e.evidence.map((x) => x.asset));
+  const tokens = isEvmChain(chain) ? await getEvmTokenNames(chain, assets) : await getTokenNames(assets);
   const asked = one(sp.focus);
-  const focus = asked && edges.some((e) => e.from === asked || e.to === asked) ? asked : pickFocus(edges, (a) => entities.has("solana", a));
+  const focus = asked && edges.some((e) => e.from === asked || e.to === asked) ? asked : pickFocus(edges, (a) => entities.has(chain, a));
   const observed = edges.filter((e) => e.basis === "observed").length;
   const demo = cfg.mode === "demo";
 
@@ -51,6 +53,10 @@ export default async function RelationshipsPage({ searchParams }: { searchParams
         <Notice tone="warn" title={<T s={"Relationships are leads, not conclusions"} />}><T s={"A transfer, a shared funder or a shared counterparty does not show that one person controls several wallets. Observed edges and inferences are labelled separately, confidence is evidence strength only, and shared exchanges, routers and hubs never form relationships on their own."} /></Notice>
       </div>
 
+      <nav aria-label="Chain" className="mb-3 flex flex-wrap gap-2">
+        {CHAINS.map((c) => <Link key={c} className={`btn ${c === chain ? "btn-primary" : ""}`} href={`/relationships?chain=${c}`}>{CHAIN_NAMES[c]}</Link>)}
+      </nav>
+
       <section aria-label="Summary" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label={<T s={"Relationships"} />} value={formatInt(edges.length)} hint={type || minConfidence ? "filtered view (max 100)" : "highest confidence first (max 100)"} />
         <Stat label={<T s={"Observed / inferred"} />} value={`${observed} / ${edges.length - observed}`} hint={<T s={"inferences are capped at lower confidence"} />} />
@@ -61,7 +67,7 @@ export default async function RelationshipsPage({ searchParams }: { searchParams
       {focus ? (
         <section className="card card-pad mt-3" aria-labelledby="flow-h">
           <h2 id="flow-h" className="mb-2 text-sm font-semibold"><T s={"Connection picture"} /></h2>
-          <FlowSection edges={edges} focus={focus} entities={entities} lookup={lookup} recenterBase="/relationships?focus=" />
+          <FlowSection edges={edges} focus={focus} entities={entities} lookup={lookup} recenterBase={`/relationships?chain=${chain}&focus=`} />
         </section>
       ) : null}
 
@@ -69,6 +75,7 @@ export default async function RelationshipsPage({ searchParams }: { searchParams
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h2 id="rel-list-h" className="text-sm font-semibold"><T s={"All relationships"} /></h2>
           <form className="flex flex-wrap items-center gap-2" method="get">
+            <input type="hidden" name="chain" value={chain} />
             <label className="sr-only" htmlFor="f-type"><T s={"Type"} /></label>
             <select id="f-type" name="type" defaultValue={type ?? ""} className="input !w-auto">
               <TOption value="" s={"All types"} />
@@ -81,7 +88,7 @@ export default async function RelationshipsPage({ searchParams }: { searchParams
               <option value="0.5">≥ 50%</option>
             </select>
             <button className="btn"><T s={"Filter"} /></button>
-            {type || minConfidence ? <Link href="/relationships" className="btn"><T s={"Reset"} /></Link> : null}
+            {type || minConfidence ? <Link href={`/relationships?chain=${chain}`} className="btn"><T s={"Reset"} /></Link> : null}
           </form>
         </div>
         {edges.length === 0 ? (
@@ -102,8 +109,9 @@ export default async function RelationshipsPage({ searchParams }: { searchParams
             For labels from files or other sources, with provenance and conflict handling, use <Link href="/relationships/labels" className="underline"><T s={"Entity labels"} /></Link>.
           </p>
           <form action={addKnownEntityAction} className="mb-3 grid gap-2 sm:grid-cols-[1fr_auto_auto]">
+            <input type="hidden" name="chain" value={chain} />
             <div className="sm:col-span-3 grid gap-2 sm:grid-cols-[2fr_1fr_1fr_auto]">
-              <div><label className="label" htmlFor="e-addr"><T s={"Address"} /></label><input id="e-addr" name="address" required maxLength={64} className="input font-mono" placeholder="Solana address" /></div>
+              <div><label className="label" htmlFor="e-addr"><T s={"Address"} /></label><input id="e-addr" name="address" required maxLength={64} className="input font-mono" placeholder={`${CHAIN_NAMES[chain]} address`} /></div>
               <div><label className="label" htmlFor="e-kind"><T s={"Kind"} /></label>
                 <select id="e-kind" name="kind" className="input">{ENTITY_KINDS.map((k) => <option key={k} value={k}>{ENTITY_KIND_LABEL[k]}</option>)}</select></div>
               <div><label className="label" htmlFor="e-label"><T s={"Label"} /></label><input id="e-label" name="label" required maxLength={80} className="input" placeholder="e.g. Exchange hot wallet" /></div>
@@ -119,7 +127,7 @@ export default async function RelationshipsPage({ searchParams }: { searchParams
                 <span className="ml-auto flex items-center gap-2 text-[11px] text-muted">
                   {e.source}
                   {e.source !== "builtin" ? (
-                    <form action={removeKnownEntityAction}><input type="hidden" name="address" value={e.address} /><button className="text-bad hover:underline" aria-label={`Remove ${e.label}`}><T s={"remove"} /></button></form>
+                    <form action={removeKnownEntityAction}><input type="hidden" name="chain" value={e.chain} /><input type="hidden" name="address" value={e.address} /><button className="text-bad hover:underline" aria-label={`Remove ${e.label}`}><T s={"remove"} /></button></form>
                   ) : null}
                 </span>
               </li>
@@ -135,7 +143,7 @@ export default async function RelationshipsPage({ searchParams }: { searchParams
             <dt className="text-muted"><T s={"API calls per run"} /></dt><dd><T s={"15 default · 60 hard max"} /></dd>
             <dt className="text-muted"><T s={"Daily API hard cap"} /></dt><dd>{formatInt(cfg.dailyApiCap)} calls (SMIA_DAILY_API_CAP)</dd>
             <dt className="text-muted"><T s={"Repeat-scan cooldown"} /></dt><dd><T s={"5 min per wallet"} /></dd>
-            <dt className="text-muted"><T s={"Dust / frequency filter"} /></dt><dd><T s={"< 0.005 SOL ignored; edge needs ≥ 0.1 SOL or ≥ 3 transfers"} /></dd>
+            <dt className="text-muted"><T s={"Dust / frequency filter"} /></dt><dd>{chain === "solana" ? <T s={"< 0.005 SOL ignored; edge needs ≥ 0.1 SOL or ≥ 3 transfers"} /> : `< ${chainTraceDefaults(chain).minTransferSol} ${nativeSymbol(chain)} ignored; edge needs ≥ ${chainTraceDefaults(chain).minEdgeSol} ${nativeSymbol(chain)} or ≥ 3 transfers`}</dd>
             <dt className="text-muted"><T s={"Hub rule"} /></dt><dd><T s={"seen by ≥ 6 traced wallets → infrastructure"} /></dd>
           </dl>
           <h3 className="text-xs font-semibold uppercase tracking-wide text-muted"><T s={"Recent trace runs"} /></h3>

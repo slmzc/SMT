@@ -1,4 +1,4 @@
-import { EVM_CHAINS, NATIVE_SYMBOL, explorerUrl, type EvmChain } from "@smia/shared";
+import { CHAIN_NAMES, EVM_CHAINS, NATIVE_SYMBOL, explorerUrl, shortAddress, type EvmChain } from "@smia/shared";
 import { getEvmBalances, type EvmBalances } from "@/lib/evm-read";
 import { DexScreenerMarketProvider } from "@/lib/dexscreener-market";
 import { formatAmount } from "@/lib/format";
@@ -7,16 +7,26 @@ import { logger } from "@/lib/logger";
 import { QuickAdd } from "./quick-add";
 import { T } from "./t";
 
-export const CHAIN_NAME: Record<EvmChain, string> = { ethereum: "Ethereum", base: "Base", bnb: "BNB Smart Chain" };
+export const CHAIN_NAME: Record<EvmChain, string> = CHAIN_NAMES;
+
+const usdText = (n: number) => `$${new Intl.NumberFormat("en-US", { notation: n >= 10_000 ? "compact" : "standard", maximumFractionDigits: 2 }).format(n)}`;
 
 export function EvmBalanceList({ chain, value }: { chain: EvmChain; value: EvmBalances }) {
+  const total = (value.nativeUsd ?? 0) + value.tokens.reduce((sum, t) => sum + (t.valueUsd ?? 0), 0);
   return (
-    <div className="space-y-1 text-sm">
-      <p className="font-semibold tabular-nums">{formatAmount(value.native)} {NATIVE_SYMBOL[chain]} <span className="font-normal text-muted">· <T s={"Transactions sent"} />: {value.sent}</span></p>
-      {value.tokens.length ? <ul className="space-y-0.5">{value.tokens.map((t) => (
-        <li key={t.address} className="flex justify-between gap-3"><span className="truncate" title={t.address}>{t.symbol ?? t.address}</span><span className="tabular-nums">{formatAmount(t.amount)}</span></li>
+    <div className="space-y-2 text-sm">
+      {total > 0 ? <p className="text-lg font-semibold tabular-nums">≈ {usdText(total)} <span className="text-xs font-normal text-muted"><T s={"estimated from market prices"} /></span></p> : null}
+      <p className="font-semibold tabular-nums">{formatAmount(value.native)} {NATIVE_SYMBOL[chain]}{value.nativeUsd !== null ? ` · ${usdText(value.nativeUsd)}` : ""} <span className="font-normal text-muted">· <T s={"Transactions sent"} />: {value.sent}</span></p>
+      {value.tokens.length ? <ul className="divide-y divide-line">{value.tokens.map((t) => (
+        <li key={t.address} className="flex items-center justify-between gap-3 py-1">
+          <span className="min-w-0">
+            <a className="block truncate font-medium hover:underline" href={`/search?q=${t.address}`}>{t.symbol ?? shortAddress(t.address, 6, 6)}</a>
+            <span className="block truncate text-[11px] text-muted" title={t.address}>{t.name ? `${t.name} · ` : ""}<span className="font-mono">{shortAddress(t.address, 4, 4)}</span></span>
+          </span>
+          <span className="shrink-0 text-right tabular-nums">{formatAmount(t.amount)}<span className="block text-[11px] text-muted">{t.valueUsd === null ? <T s={"no price"} /> : usdText(t.valueUsd)}</span></span>
+        </li>
       ))}</ul> : null}
-      {value.tokenCount !== null && value.tokenCount > value.tokens.length ? <p className="text-xs text-muted">+{value.tokenCount - value.tokens.length}</p> : null}
+      {value.tokenCount !== null && value.tokenCount > value.tokens.length ? <p className="text-xs text-muted">+{value.tokenCount - value.tokens.length}{value.more ? "+" : ""} <T s={"more tokens not listed"} /></p> : null}
       <p className="text-xs text-muted"><T s={"Token names are not verified; unsolicited spam tokens are common."} /></p>
     </div>
   );
@@ -39,7 +49,7 @@ export async function EvmSearch({ address }: { address: string }) {
   return (
     <div className="space-y-3">
       {cfg.mode !== "live" ? <p className="text-sm text-muted"><T s={"Demo mode: no live provider is connected, so nothing is looked up."} /></p> : null}
-      <div className="grid gap-3 lg:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {rows.map(({ chain, token, pair, isBase, balances }) => (
           <section key={chain} className="card card-pad space-y-2">
             <h2 className="text-sm font-semibold">{CHAIN_NAME[chain]}</h2>

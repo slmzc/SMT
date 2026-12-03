@@ -23,7 +23,7 @@ const star = (x: number, y: number, r: number) => Array.from({ length: 10 }, (_,
  * Bubble map of wallets and the money between them. Drag dots to rearrange, filter by kind and size of link,
  * and replay the transfers in the order they happened. Arrows show which way money went.
  */
-export function NetworkGraph({ network, info, showLegend = true }: { network: Network; info: Record<string, NetworkInfo>; showLegend?: boolean }) {
+export function NetworkGraph({ network, info, showLegend = true, unit = "SOL" }: { network: Network; info: Record<string, NetworkInfo>; showLegend?: boolean; unit?: string }) {
   const [selected, setSelected] = useState<string | null>(null);
   const [link, setLink] = useState<NetworkLink | null>(null);
   const [moved, setMoved] = useState<Record<string, { x: number; y: number }>>({});
@@ -77,7 +77,7 @@ export function NetworkGraph({ network, info, showLegend = true }: { network: Ne
         {showLegend ? LEGEND.map(([c, t]) => <span key={t} className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full" style={{ background: `rgb(var(${c}))` }} />{t}</span>)
           : <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full" style={{ background: "rgb(var(--good))" }} />has a winning trade</span>}
         {network.nodes.some((n) => n.dev) ? <span className="font-semibold text-warn"><T s={"★ DEV (token creator)"} /></span> : null}
-        <span><T s={"◇ shared address"} /></span><span><T s={"□ exchange / service"} /></span><span><T s={"bigger dot = more SOL moved"} /></span>
+        <span><T s={"◇ shared address"} /></span><span><T s={"□ exchange / service"} /></span><span><T s={"bigger dot = more coins moved"} /></span>
       </div>
 
       <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -89,7 +89,7 @@ export function NetworkGraph({ network, info, showLegend = true }: { network: Ne
         <button type="button" aria-pressed={labels} className="btn" onClick={() => setLabels(!labels)}>{labels ? <T s={"Hide amounts"} /> : <T s={"Show amounts"} />}</button>
         {maxSol > 0 ? (
           <label className="flex items-center gap-2 text-xs">
-            Min SOL <input type="range" min={0} max={maxSol} step={maxSol / 100} value={minSol} onChange={(e) => setMinSol(Number(e.target.value))} />
+            Min {unit} <input type="range" min={0} max={maxSol} step={maxSol / 100} value={minSol} onChange={(e) => setMinSol(Number(e.target.value))} />
             <span className="w-14 tabular-nums">{minSol.toFixed(2)}</span>
           </label>
         ) : null}
@@ -148,9 +148,9 @@ export function NetworkGraph({ network, info, showLegend = true }: { network: Ne
                       opacity={l.style === "same-time" ? 0.55 : 0.85} style={{ stroke: live || l.style === "behaviour" ? "rgb(var(--accent))" : "rgb(var(--muted))" }} markerEnd={l.directed ? "url(#net-arrow)" : undefined}>
                       {live ? <animate attributeName="stroke-dashoffset" from="24" to="0" dur="0.8s" repeatCount="indefinite" /> : null}
                     </line>
-                    <title>{`${STYLE_TEXT[l.style]}: ${nameOf(l.from)} → ${nameOf(l.to)}${l.totalSol ? `\n${l.totalSol.toFixed(2)} SOL` : ""}${l.firstAt ? `\n${formatLKDateTime(l.firstAt)}` : ""}${l.note ? `\n${l.note}` : ""}`}</title>
+                    <title>{`${STYLE_TEXT[l.style]}: ${nameOf(l.from)} → ${nameOf(l.to)}${l.totalSol ? `\n${l.totalSol.toFixed(unit === "SOL" ? 2 : 4)} ${unit}` : ""}${l.firstAt ? `\n${formatLKDateTime(l.firstAt)}` : ""}${l.note ? `\n${l.note}` : ""}`}</title>
                     {labels && l.directed && l.totalSol && on && len > 80 ? (
-                      <text x={(x1 + x2) / 2} y={(y1 + y2) / 2 - 3} textAnchor="middle" fontSize="10" strokeWidth={3} paintOrder="stroke" style={{ fill: "rgb(var(--fg))", stroke: "rgb(var(--bg))" }}>{l.totalSol.toFixed(2)} SOL</text>
+                      <text x={(x1 + x2) / 2} y={(y1 + y2) / 2 - 3} textAnchor="middle" fontSize="10" strokeWidth={3} paintOrder="stroke" style={{ fill: "rgb(var(--fg))", stroke: "rgb(var(--bg))" }}>{l.totalSol.toFixed(unit === "SOL" ? 2 : 4)} {unit}</text>
                     ) : null}
                   </g>
                 );
@@ -200,7 +200,7 @@ export function NetworkGraph({ network, info, showLegend = true }: { network: Ne
         ) : link ? (
           <div className="space-y-1">
             <div><b>{STYLE_TEXT[link.style]}</b>: {nameOf(link.from)} {link.directed ? "→" : "—"} {nameOf(link.to)}</div>
-            {link.totalSol ? <div className="tabular-nums">{link.totalSol.toFixed(2)} SOL in {link.count} transaction(s)</div> : null}
+            {link.totalSol ? <div className="tabular-nums">{link.totalSol.toFixed(unit === "SOL" ? 2 : 4)} {unit} in {link.count} transaction(s)</div> : null}
             {link.firstAt ? <div className="text-muted">First: {formatLKDateTime(link.firstAt)} · Latest: {formatLKDateTime(link.lastAt)}</div> : null}
             {link.note ? <div>{link.note}</div> : null}
           </div>

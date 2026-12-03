@@ -73,10 +73,10 @@ describe("runTrace (guards, persistence, audit)", () => {
     expect(s.result.status).toBe("partial");
   });
 
-  it("refuses excluded wallets and non-Solana chains", async () => {
+  it("refuses excluded wallets and chains the provider does not serve", async () => {
     const { repo, wallet } = await setup();
     await expect(runTrace(repo, new FakeProvider({}), { ...wallet, status: "excluded" }, { dailyCap: 10, now: () => NOW })).rejects.toThrow(/Excluded/);
-    await expect(runTrace(repo, new FakeProvider({}), { ...wallet, chain: "base" }, { dailyCap: 10, now: () => NOW })).rejects.toThrow(/Solana only/);
+    await expect(runTrace(repo, new FakeProvider({}), { ...wallet, chain: "base" }, { dailyCap: 10, now: () => NOW })).rejects.toThrow(/not available from this provider/);
   });
 
   it("skips excluded neighbours (stored status) during traversal", async () => {

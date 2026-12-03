@@ -6,24 +6,27 @@
 import type { Trade, QuoteKind } from "./analytics";
 import type { NormalizeSummary } from "./helius-normalize";
 
-export const EVM_CHAINS = ["ethereum", "base", "bnb"] as const;
+export const EVM_CHAINS = ["ethereum", "base", "bnb", "robinhood"] as const;
 export type EvmChain = (typeof EVM_CHAINS)[number];
 export const isEvmChain = (c: string): c is EvmChain => (EVM_CHAINS as readonly string[]).includes(c);
 
-export const NATIVE_SYMBOL: Record<EvmChain, string> = { ethereum: "ETH", base: "ETH", bnb: "BNB" };
+export const NATIVE_SYMBOL: Record<EvmChain, string> = { ethereum: "ETH", base: "ETH", bnb: "BNB", robinhood: "ETH" };
+export const nativeSymbol = (chain: string): string => (isEvmChain(chain) ? NATIVE_SYMBOL[chain] : "SOL");
 /** `quoteMint` stored for the native coin (wrapped native is counted as the same coin). */
 export const EVM_NATIVE = "native";
 export const EVM_SOURCE = "evm-transfers";
 
-const WRAPPED: Record<EvmChain, string> = {
+export const WRAPPED_NATIVE: Record<EvmChain, string> = {
   ethereum: "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
   base: "0x4200000000000000000000000000000000000006",
   bnb: "0xbb4cdb9cbd36b01bd1cbaebf2de08d9173bc095c",
+  robinhood: "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
 };
 export const EVM_STABLES: Record<EvmChain, Record<string, string>> = {
   ethereum: { "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": "USDC", "0xdac17f958d2ee523a2206206994597c13d831ec7": "USDT", "0x6b175474e89094c44da98b954eedeac495271d0f": "DAI" },
   base: { "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913": "USDC", "0xd9aaec86b65d86f6a7b5b1b0c42ffa531710b6ca": "USDbC" },
   bnb: { "0x55d398326f99059ff775485246999027b3197955": "USDT", "0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d": "USDC" },
+  robinhood: { "0x5fc5360d0400a0fd4f2af552add042d716f1d168": "USDG" },
 };
 /** Smaller than this is dust or a refund, not a payment. */
 const MIN_NATIVE = 1e-6;
@@ -48,7 +51,7 @@ export function normalizeEvmTx(tx: EvmTx, wallet: string): { status: "parsed"; t
   for (const t of tx.transfers) {
     const sign = (t.to === me ? 1 : 0) - (t.from === me ? 1 : 0);
     if (!sign) continue;
-    const asset = t.token === null || t.token === WRAPPED[tx.chain] ? EVM_NATIVE : t.token;
+    const asset = t.token === null || t.token === WRAPPED_NATIVE[tx.chain] ? EVM_NATIVE : t.token;
     delta.set(asset, (delta.get(asset) ?? 0) + sign * t.amount);
   }
   const stables = EVM_STABLES[tx.chain];
@@ -96,4 +99,19 @@ export function groupEvmTransfers(chain: EvmChain, transfers: readonly EvmTransf
     by.set(t.hash, [...(by.get(t.hash) ?? []), t]);
   }
   return [...by].map(([hash, list]) => ({ chain, hash, transfers: list })).sort((a, b) => b.transfers[0]!.block - a.transfers[0]!.block);
+}
+
+/** A string answer of symbol() / name(): the usual ABI string, or the older bytes32 form. null when it is neither. */
+export function decodeAbiString(result: unknown, max = 48): string | null {
+  if (typeof result !== "string" || !/^0x([0-9a-fA-F]{64})+$/.test(result)) return null;
+  const bytes = Uint8Array.from(result.slice(2).match(/../g)!, (h) => parseInt(h, 16));
+  let data = bytes.subarray(0, 32);
+  if (bytes.length >= 64) {
+    const length = Number(BigInt(`0x${result.slice(66, 130)}`));
+    if (BigInt(`0x${result.slice(2, 66)}`) !== 32n || length > bytes.length - 64) return null;
+    data = bytes.subarray(64, 64 + length);
+  }
+  // Control and direction-override characters can disguise a name.
+  const text = new TextDecoder().decode(data).replace(/[\p{Cc}\p{Cf}\ufffd]/gu, "").trim();
+  return text ? text.slice(0, max) : null;
 }

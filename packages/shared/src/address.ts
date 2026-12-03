@@ -53,6 +53,7 @@ const EXPLORERS: Record<Chain, (a: string) => string> = {
   base: (a) => `https://basescan.org/address/${a}`,
   ethereum: (a) => `https://etherscan.io/address/${a}`,
   bnb: (a) => `https://bscscan.com/address/${a}`,
+  robinhood: (a) => `https://robinhoodchain.blockscout.com/address/${a}`,
 };
 
 export function explorerTxUrl(chain: Chain, signature: string): string {

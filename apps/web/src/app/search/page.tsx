@@ -1,3 +1,4 @@
+import { EVM_CHAINS } from "@smia/shared";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PreviewCard } from "@/components/address-preview";
@@ -93,7 +94,7 @@ export default async function SearchPage({ searchParams }: { searchParams?: Prom
   if (chain) {
     const address = normalizeAddress(chain, q);
     const repo = await getRepository();
-    for (const c of chain === "solana" ? (["solana"] as const) : (["ethereum", "base", "bnb"] as const)) {
+    for (const c of chain === "solana" ? (["solana"] as const) : EVM_CHAINS) {
       const w = await repo.findWallet(c, address);
       if (w) redirect(`/wallets/${w.id}`);
     }

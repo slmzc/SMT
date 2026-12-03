@@ -4,12 +4,16 @@ import {
   type EvmChain, type EvmTransfer, type RawHistoryPage, type TradeHistoryProvider,
 } from "@smia/shared";
 
-const HOST: Record<EvmChain, string> = { ethereum: "eth-mainnet", base: "base-mainnet", bnb: "bnb-mainnet" };
+const HOST: Record<EvmChain, string> = { ethereum: "eth-mainnet", base: "base-mainnet", bnb: "bnb-mainnet", robinhood: "robinhood-mainnet" };
 const MAX_BLOCK_LOOKUPS = 100;
 type Rec = Record<string, unknown>;
 
 class RpcError extends Error {}
-class Limited extends Error {}
+class Limited extends ProviderError {
+  constructor() {
+    super("Alchemy rate limit or call limit reached.", 429);
+  }
+}
 
 /**
  * Alchemy Transfers API adapter (server only). Written from Alchemy's documented API; NOT yet exercised against the live
@@ -43,7 +47,7 @@ export class AlchemyProvider implements TradeHistoryProvider {
     this.calls++;
     let res: Response;
     try {
-      res = await (this.opts.fetchImpl ?? fetch)(`https://${HOST[this.chain]}.g.alchemy.com/v2/${encodeURIComponent(this.apiKey)}`, {
+      res = await (this.opts.fetchImpl ?? fetch)(this.url(), {
         method: "POST", headers: { "content-type": "application/json", accept: "application/json" }, cache: "no-store",
         body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }), signal: AbortSignal.timeout(15_000),
       });
@@ -59,7 +63,27 @@ export class AlchemyProvider implements TradeHistoryProvider {
     return body.result;
   }
 
-  private async transfersPage(filter: Rec): Promise<{ rows: Rec[]; pageKey?: string }> {
+  /** Several reads in one request (counted as one request per ten reads). A read that fails answers null. */
+  async batch(calls: [string, unknown[]][]): Promise<unknown[]> {
+    if (!calls.length) return [];
+    const cost = Math.ceil(calls.length / 10);
+    if (this.calls + cost > this.opts.maxCalls) throw new Limited();
+    this.calls += cost;
+    const res = await (this.opts.fetchImpl ?? fetch)(this.url(), {
+      method: "POST", headers: { "content-type": "application/json", accept: "application/json" }, cache: "no-store",
+      body: JSON.stringify(calls.map(([method, params], id) => ({ jsonrpc: "2.0", id, method, params }))), signal: AbortSignal.timeout(15_000),
+    }).catch(() => null);
+    const body = res?.ok ? ((await res.json().catch(() => null)) as { id: number; result?: unknown }[] | null) : null;
+    if (!Array.isArray(body)) throw new ProviderError("Alchemy batch request failed.", res?.status);
+    const byId = new Map(body.map((r) => [r.id, r.result ?? null]));
+    return calls.map((_, i) => byId.get(i) ?? null);
+  }
+
+  private url(): string {
+    return `https://${HOST[this.chain]}.g.alchemy.com/v2/${encodeURIComponent(this.apiKey)}`;
+  }
+
+  async transfersPage(filter: Rec): Promise<{ rows: Rec[]; pageKey?: string }> {
     for (let attempt = 0; ; attempt++) {
       const category = ["external", "erc20", ...(this.internalIncluded ? ["internal"] : [])];
       try {
@@ -114,7 +138,7 @@ export class AlchemyProvider implements TradeHistoryProvider {
   }
 
   /** For networks that return no block time: one lookup per block, newest first, bounded. */
-  private async addTimestamps(transfers: EvmTransfer[]): Promise<void> {
+  async addTimestamps(transfers: EvmTransfer[]): Promise<void> {
     const blocks = [...new Set(transfers.filter((t) => !t.at).map((t) => t.block))].slice(0, MAX_BLOCK_LOOKUPS);
     const times = new Map<number, string>();
     try {
