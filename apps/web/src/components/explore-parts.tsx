@@ -17,7 +17,7 @@ export function ReadBar({ stored, here, flag }: { stored: Stored<unknown>; here:
   return (
     <p className="flex flex-wrap items-center gap-2 text-xs text-muted">
       <span><T s={stored.saved ? "Saved result, read" : "Read"} /> {formatDateTime(stored.observedAt)}</span>
-      <a className="underline" href={exploreHref(here, here.trail, { [flag]: "again" })}><T s={"Search again"} /></a>
+      <a className="underline" href={exploreHref(here, here.trail, { ...(flag === "buyers" ? { as: "token" } : {}), [flag]: "again" })}><T s={"Search again"} /></a>
     </p>
   );
 }

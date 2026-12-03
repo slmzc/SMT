@@ -1,5 +1,5 @@
 import "server-only";
-import { GECKO_NETWORK, parseGeckoTokenWithPools, parseGeckoTokens, type Chain, type GeckoToken } from "@smia/shared";
+import { GECKO_NETWORK, parseGeckoPools, parseGeckoTokenWithPools, parseGeckoTokens, type Chain, type GeckoToken, type PoolSnapshot } from "@smia/shared";
 
 const BASE = "https://api.geckoterminal.com/api/v2";
 /** The keyless limit is documented differently in different places (about 5 to 30 a minute); this stays near the low end. */
@@ -32,4 +32,10 @@ export async function geckoTokens(chain: Chain, addresses: readonly string[]): P
 export async function geckoTokenWithPool(chain: Chain, address: string) {
   const body = await ask(`/networks/${GECKO_NETWORK[chain]}/tokens/${encodeURIComponent(address)}?include=top_pools`);
   return body === null ? null : parseGeckoTokenWithPools(body);
+}
+
+/** The public trending (last 5 minutes) or newest pools of one network. One request. */
+export async function geckoPools(chain: Chain, list: "trending" | "new"): Promise<PoolSnapshot[]> {
+  const query = list === "trending" ? "trending_pools?include=base_token&duration=5m" : "new_pools?include=base_token";
+  return parseGeckoPools(chain, await ask(`/networks/${GECKO_NETWORK[chain]}/${query}`));
 }

@@ -35,7 +35,7 @@ describe("SMR-M14 scheduler", () => {
     expect(order).toEqual([]);
     advance(6);
     await runScheduler(deps, { trigger: "tick" });
-    expect(order).toEqual(["monitoring", "signals"]);
+    expect(order).toEqual(["monitoring", "signals", "trending"]);
   });
   it("backs off, suspends after repeated failures, hides keys and can be resumed", async () => {
     const { deps, jobs, advance } = setup({ signals: true });

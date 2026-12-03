@@ -926,3 +926,11 @@ describe("Explore snapshots (0035)", () => {
     await expect(db.query(save, ["elsewhere"])).rejects.toThrow(/check constraint/);
   });
 });
+
+describe("Momentum snapshots (0036)", () => {
+  it("accepts the new kind and keeps the earlier ones", async () => {
+    const save = "insert into analysis_snapshots (kind, chain, address, data, observed_at) values ($1, 'ethereum', 'feed', '{}', now())";
+    for (const kind of ["momentum", "links"]) await db.query(save, [kind]);
+    await expect(db.query(save, ["pumps"])).rejects.toThrow(/check constraint/);
+  });
+});

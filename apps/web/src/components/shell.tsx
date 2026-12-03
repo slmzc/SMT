@@ -9,7 +9,7 @@ import { ThemeToggle } from "./theme-toggle";
 import { SearchBox } from "./search-box";
 
 /** The everyday pages, in order. Every other module stays reachable under "Advanced". */
-const EVERYDAY = ["", "explore", "winners", "tokens", "wallets", "activity", "backtesting", "alerts", "settings"];
+const EVERYDAY = ["", "trending", "explore", "winners", "tokens", "wallets", "activity", "backtesting", "alerts", "settings"];
 
 function NavList({ onNavigate }: { onNavigate?: () => void }) {
   const path = usePathname();

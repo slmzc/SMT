@@ -109,7 +109,9 @@ export default async function ExplorePage({ searchParams }: { searchParams?: Pro
   const flags = Object.fromEntries(["links", "trades", "buyers", "risk"].map((k) => [k, one(params[k])]));
 
   let kind: "token" | "wallet" | "contract";
-  if (isEvmChain(chain)) kind = await evmKind(chain, address, presence.find((p) => p.chain === chain));
+  // Links from a pool list say it is a token, which also covers a brand new one the other look-ups miss.
+  if (one(params.as) === "token") kind = "token";
+  else if (isEvmChain(chain)) kind = await evmKind(chain, address, presence.find((p) => p.chain === chain));
   else kind = verifiedCoin("solana", address) || (await previewAddress(address)).kind === "token" ? "token" : "wallet";
 
   const repo = await getRepository();

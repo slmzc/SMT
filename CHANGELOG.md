@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.34] - 2026-12-03
+
+### Added
+- Trending page: tokens starting to move, already running or falling back on all five chains (GeckoTerminal pool lists), with warnings and links to analyse them.
+- A remembered 48-hour list of what was noticed and the prices seen after. Migration `0036_momentum_snapshots.sql`.
+- Optional in-page notice, scheduler job "Trend detection", and Telegram trend alerts (all off until switched on; the scheduler starts paused).
+
 ## [0.7.33] - 2026-12-03
 
 ### Added

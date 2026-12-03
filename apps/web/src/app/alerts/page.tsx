@@ -8,13 +8,13 @@ import { loadHealth } from "@/lib/health";
 import { getSignalLogRepository } from "@/lib/repository";
 import { getTokenNames } from "@/lib/token-names";
 import { TokenLabel } from "@/components/token-label";
-import { setAlertLanguageAction, setAlertsAction, testAlertAction } from "./actions";
+import { setAlertLanguageAction, setAlertsAction, setTrendAlertsAction, testAlertAction } from "./actions";
 import { getT } from "@/lib/lang-server";
 
 export const metadata: Metadata = { title: "Alerts" };
 export const dynamic = "force-dynamic";
 
-const SAVED: Record<string, string> = { on: "Alerts are ON.", off: "Alerts are OFF. Nothing is sent.", test: "Test message sent. Look in Telegram.", language: "Message language saved." };
+const SAVED: Record<string, string> = { on: "Alerts are ON.", off: "Alerts are OFF. Nothing is sent.", test: "Test message sent. Look in Telegram.", language: "Message language saved.", trendOn: "Trend alerts are ON.", trendOff: "Trend alerts are OFF." };
 
 export default async function AlertsPage({ searchParams }: { searchParams?: Promise<{ saved?: string; error?: string }> }) {
   const sp = (await searchParams) ?? {};
@@ -52,6 +52,12 @@ export default async function AlertsPage({ searchParams }: { searchParams?: Prom
             </form>
           </div>
           <p className="text-xs text-muted">{t("Messages go out only while something is checking: the webhook, scheduled monitoring, or the front page being open.")}</p>
+          <form action={setTrendAlertsAction} className="flex flex-wrap items-center gap-2 border-t border-line pt-3 text-sm">
+            <input type="hidden" name="on" value={s.trend ? "0" : "1"} />
+            <span className="font-medium">{s.trend ? t("Also message when a token starts to move: ON") : t("Also message when a token starts to move: OFF")}</span>
+            <button type="submit" className="btn">{s.trend ? t("Turn trend alerts OFF") : t("Turn trend alerts ON")}</button>
+            <p className="w-full text-xs text-muted">{t("Needs alerts ON and the scheduler running (Queue page); without it nothing checks while the app is closed.")}</p>
+          </form>
           <form action={setAlertLanguageAction} className="flex flex-wrap items-center gap-2 text-sm">
             <span>{t("Telegram message language:")}</span>
             <button type="submit" name="lang" value="en" aria-pressed={s.lang === "en"} className={`btn ${s.lang === "en" ? "btn-primary" : ""}`}>English</button>

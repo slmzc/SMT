@@ -277,3 +277,6 @@ EVM gaps audited (table in docs/evm-chains.md). Still Solana only: early buyers,
 
 ## Checkpoint v0.7.33 (2026-12-03)
 v0.7.33 Explore page done: 878 shared + 201 web tests, demo browser check (desktop, 390px). Not verified live. Apply migration 0035. Next: v0.7.34 trend/pump detection.
+
+## Checkpoint v0.7.34 (2026-12-03)
+v0.7.34 trend detection done: 885 shared + 204 web tests, demo browser check. Thresholds not backtested, nothing verified live. Apply migrations 0035 and 0036.

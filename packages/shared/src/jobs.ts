@@ -8,6 +8,7 @@
 export const JOB_DEFS = [
   { id: "monitoring", title: "Live wallet monitoring", intervalMinutes: 5, dailyCallQuota: 300 },
   { id: "signals", title: "Consensus signals", intervalMinutes: 5, dailyCallQuota: 0 },
+  { id: "trending", title: "Trend detection", intervalMinutes: 5, dailyCallQuota: 0 },
   { id: "token_discovery", title: "Token discovery", intervalMinutes: 60, dailyCallQuota: 0 },
   { id: "token_screening", title: "Token screening and queueing", intervalMinutes: 30, dailyCallQuota: 90 },
   { id: "extraction", title: "Early buyer extraction", intervalMinutes: 15, dailyCallQuota: 150 },

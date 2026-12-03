@@ -34,7 +34,7 @@ function Fact({ label, value }: { label: string; value: string }) {
 
 const Ask = ({ here, flag, label, cost }: { here: Here; flag: string; label: string; cost: string }) => (
   <div className="space-y-1">
-    <a className="btn" href={exploreHref(here, here.trail, { [flag]: "1" })}><T s={label} /></a>
+    <a className="btn" href={exploreHref(here, here.trail, { as: "token", [flag]: "1" })}><T s={label} /></a>
     <p className="text-xs text-muted"><T s={cost} /></p>
   </div>
 );

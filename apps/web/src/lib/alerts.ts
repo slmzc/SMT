@@ -18,12 +18,14 @@ import { getTokenNames } from "./token-names";
 export const ALERTS_KEY = "alertsEnabled";
 /** Present (1) = messages in Tamil. Webhooks and ticks have no browser, so this is stored, not read from the page. */
 export const ALERTS_TAMIL_KEY = "alertsTamil";
+/** Present (1) = also message when a token starts to move. Needs the main switch too. Absent means OFF. */
+export const ALERTS_TREND_KEY = "alertsTrend";
 const PER_RUN = 5;
 const MEASURE_PER_RUN = 30;
 
 export async function alertSettings() {
   const v = await getSettingValues();
-  return { enabled: v[ALERTS_KEY] === 1, minBuyers: v.alertMinBuyers ?? 2, minSellers: v.alertMinSellers ?? 1, skipBots: (v.alertSkipBots ?? 1) === 1, ready: telegramReady(), lang: (v[ALERTS_TAMIL_KEY] === 1 ? "ta" : "en") as Lang };
+  return { enabled: v[ALERTS_KEY] === 1, minBuyers: v.alertMinBuyers ?? 2, minSellers: v.alertMinSellers ?? 1, skipBots: (v.alertSkipBots ?? 1) === 1, ready: telegramReady(), trend: v[ALERTS_TREND_KEY] === 1, lang: (v[ALERTS_TAMIL_KEY] === 1 ? "ta" : "en") as Lang };
 }
 
 /** "When did this last happen" marks for the status card. Never fails the caller. */

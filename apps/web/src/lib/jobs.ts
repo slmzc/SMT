@@ -12,6 +12,7 @@ import {
 } from "./repository";
 import { getRuntimeConfig, getSchedulerSettings } from "./runtime-settings";
 import { recomputeSignals } from "./signals";
+import { runTrendScan } from "./trending";
 import { queueQualifiedTokens } from "./token-candidate-queue";
 import { runTokenDiscovery } from "./token-discovery";
 import { extractNextQueuedToken } from "./token-extraction";
@@ -101,6 +102,13 @@ export const JOB_HANDLERS: JobHandlers = {
   signals: async () => {
     const r = await recomputeSignals();
     return ok(`${r.created} new, ${r.updated} updated, ${r.expired} expired, ${r.withdrawn} withdrawn.`);
+  },
+  trending: async () => {
+    const cfg = await getRuntimeConfig();
+    if (cfg.mode !== "live") return skip(NEEDS_LIVE);
+    const r = await runTrendScan();
+    if (!r.read) return skip("No pool list was read (GeckoTerminal switched off or not answering).");
+    return ok(`${r.read} chains read, ${r.starting} starting to move, ${r.sent} alerts sent.`);
   },
   token_discovery: async () => {
     const r = await runTokenDiscovery();
