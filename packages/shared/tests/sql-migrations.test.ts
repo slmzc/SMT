@@ -934,3 +934,20 @@ describe("Momentum snapshots (0036)", () => {
     await expect(db.query(save, ["pumps"])).rejects.toThrow(/check constraint/);
   });
 });
+
+describe("Holder snapshots (0037)", () => {
+  it("accepts the holders kind, on Solana too", async () => {
+    const save = "insert into analysis_snapshots (kind, chain, address, data, observed_at) values ($1, 'solana', 'mint', '{}', now())";
+    await db.query(save, ["holders"]);
+    await db.query(save.replace("'solana'", "'solana'"), ["momentum"]);
+    await expect(db.query(save, ["whales"])).rejects.toThrow(/check constraint/);
+  });
+});
+
+describe("Cross-network snapshots (0038)", () => {
+  it("accepts the cross_chain kind and keeps the earlier ones", async () => {
+    const save = "insert into analysis_snapshots (kind, chain, address, data, observed_at) values ($1, 'base', 'token', '{}', now())";
+    for (const kind of ["cross_chain", "holders"]) await db.query(save, [kind]);
+    await expect(db.query(save, ["bridges"])).rejects.toThrow(/check constraint/);
+  });
+});

@@ -283,3 +283,9 @@ v0.7.34 trend detection done: 885 shared + 204 web tests, demo browser check. Th
 
 ## Checkpoint v0.7.35 (2026-12-03)
 v0.7.35: Explore history instead of coin list. Tests and demo browser check pass; not verified live. No new migration.
+
+## Checkpoint v0.7.36 (2026-12-03)
+v0.7.36 big holders and early-buyer match: 892 shared + 206 web tests, demo browser check. Not verified live. Apply migration 0037.
+
+## Checkpoint v0.7.37 (2026-12-03)
+Cross-network coin view (price, liquidity, spread, saved with history). Migration 0038. Not verified against live DexScreener.

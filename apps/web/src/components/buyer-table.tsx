@@ -24,7 +24,7 @@ const value: Record<Key, (v: BuyerView) => number> = {
 };
 
 /** The early buyers, sortable by any column and filterable. */
-export function BuyerTable({ views, tokens, dev, trails, repeatOperators, activity, entryCaps }: { entryCaps?: Record<string, number>; views: BuyerView[]; tokens: ReadonlyMap<string, TokenIdentity>; dev?: string | null; trails?: ReadonlyMap<string, Trail>; repeatOperators?: ReadonlySet<string>; activity?: Record<string, ActivityStatus> }) {
+export function BuyerTable({ holders, views, tokens, dev, trails, repeatOperators, activity, entryCaps }: { holders?: Record<string, number | null>; entryCaps?: Record<string, number>; views: BuyerView[]; tokens: ReadonlyMap<string, TokenIdentity>; dev?: string | null; trails?: ReadonlyMap<string, Trail>; repeatOperators?: ReadonlySet<string>; activity?: Record<string, ActivityStatus> }) {
   const [sort, setSort] = useState<{ key: Key; flip: boolean }>({ key: "verdict", flip: false });
   const [filter, setFilter] = useState<TokenVerdict | "all">("all");
   const [query, setQuery] = useState("");
@@ -62,6 +62,7 @@ export function BuyerTable({ views, tokens, dev, trails, repeatOperators, activi
                   <td className="td tabular-nums">{buyer.rank}</td>
                   <td className="td">
                     {walletId ? <Link href={`/wallets/${walletId}`} className="font-mono underline">{shortAddress(buyer.walletAddress, 5, 5)}</Link> : <span className="font-mono">{shortAddress(buyer.walletAddress, 5, 5)}</span>}
+                    {holders && buyer.walletAddress in holders ? <> <Badge tone="accent"><T s={"big holder"} />{holders[buyer.walletAddress] === null ? "" : ` ${holders[buyer.walletAddress]}%`}</Badge></> : null}
                     {dev === buyer.walletAddress ? <> <Badge tone="warn">★ DEV</Badge></> : null}
                     {tier === "qualified" || tier === "elite" ? <> <Badge tone="good">{tier}</Badge></> : null}
                     {otherWins.length && here?.verdict === "winner" ? <> <Badge tone="accent"><T s={"repeat winner"} /></Badge></> : null}

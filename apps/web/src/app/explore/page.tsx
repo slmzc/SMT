@@ -103,7 +103,7 @@ export default async function ExplorePage({ searchParams }: { searchParams?: Pro
   const chain: Chain = solana ? "solana" : evmAsked ?? firstUsed(presence);
   const trail = parseTrail(one(params.trail));
   const here: Here = { chain, address, trail, next: trailWith(trail, { chain, address }) };
-  const flags = Object.fromEntries(["links", "trades", "buyers", "risk"].map((k) => [k, one(params[k])]));
+  const flags = Object.fromEntries(["links", "trades", "buyers", "risk", "holders", "cross"].map((k) => [k, one(params[k])]));
 
   let kind: "token" | "wallet" | "contract";
   // Links from a pool list say it is a token, which also covers a brand new one the other look-ups miss.

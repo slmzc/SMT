@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.7.37] - 2026-12-03
+
+### Added
+- **Other networks**: for a saved or explored token, finds the same coin on the other supported networks and shows price, liquidity level, 24h volume, a rough $1,000-swap price impact and the price gap between networks. Each row says how it was matched (verified list / same address / same name and symbol / same symbol only / lookalike of a verified coin); only the stronger matches with pools of at least $5,000 enter the comparison. Saved as snapshot kind `cross_chain` (migration 0038) with a capped history of earlier readings. Keyless DexScreener, 2 to 4 calls. See docs/cross-chain.md.
+### Fixed
+- Big holders: the 'not saved' hint named migration 0033 instead of 0037.
+
+## [0.7.36] - 2026-12-03
+
+### Added
+- Big holders: the largest holders of a token (Solana: 20 largest token accounts grouped by owner; EVM chains: GoPlus top 10), read on request and saved (migration `0037_holders_snapshots.sql`).
+- Early buyers that are still among the big holders are marked in both lists, with a count and combined share. On saved token pages and Explore.
+
 ## [0.7.35] - 2026-12-03
 
 ### Changed

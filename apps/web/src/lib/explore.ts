@@ -19,7 +19,7 @@ import { getRuntimeConfig } from "./runtime-settings";
 /** `history` is absent in results stored before it was added. */
 export interface LinksData { parties: LinkedAddress[]; read: number; truncated: boolean; contracts: string[]; history?: HistoryEntry[] }
 export interface TradesData { trades: Trade[]; truncated: boolean }
-export interface BuyersData { buyers: { address: string; at: string; amount: number | null; paid: number | null; paidIn: string | null }[]; launchReached: boolean; read: number }
+export interface BuyersData { buyers: { address: string; rank?: number; at: string; amount: number | null; paid: number | null; paidIn: string | null }[]; launchReached: boolean; read: number }
 
 export type EvmKind = "token" | "contract" | "wallet";
 export interface ChainPresence { chain: EvmChain; answered: boolean; contract: boolean; sent: number; coin: number }

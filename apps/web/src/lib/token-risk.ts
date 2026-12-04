@@ -1,5 +1,7 @@
 import "server-only";
-import { ProviderError, type AuthorityState, type TokenRiskEvidence } from "@smia/shared";
+import { ProviderError, type AuthorityState, type OwnerProgram, type TokenRiskEvidence } from "@smia/shared";
+
+const SYSTEM_PROGRAM = "11111111111111111111111111111111";
 
 interface RpcOk<T> { result?: T; error?: { message?: string } }
 
@@ -41,6 +43,32 @@ export class SolanaTokenRiskProvider {
     const body = (await res.json()) as RpcOk<T>;
     if (body.error) throw new ProviderError(`Solana RPC ${method} error: ${String(body.error.message ?? "unknown").slice(0, 120)}`);
     return body.result ?? null;
+  }
+
+  /**
+   * The largest holders: 4 requests (mint, largest token accounts, their owners, what the owners are).
+   * Owners that are not plain wallets are pools, vaults or other program accounts.
+   */
+  async fetchHolders(mint: string): Promise<{ largest: { address: string; amount: string; decimals: number }[]; owners: (string | null)[]; ownerProgram: Map<string, OwnerProgram>; supply: string | null } | null> {
+    const auth = parseMintAuthorities(await this.rpc("getAccountInfo", [mint, { encoding: "jsonParsed" }]));
+    const raw = await this.rpc<{ value?: Array<{ address?: string; amount?: string; decimals?: number }> }>("getTokenLargestAccounts", [mint]);
+    const largest = (raw?.value ?? []).flatMap((v) => (typeof v.address === "string" && typeof v.amount === "string" ? [{ address: v.address, amount: v.amount, decimals: Number(v.decimals ?? 0) }] : []));
+    if (!largest.length) return null;
+    const accounts = await this.rpc<{ value?: Array<{ data?: { parsed?: { info?: { owner?: unknown } } } } | null> }>("getMultipleAccounts", [largest.map((l) => l.address), { encoding: "jsonParsed" }]);
+    const owners = largest.map((_, i) => {
+      const o = accounts?.value?.[i]?.data?.parsed?.info?.owner;
+      return typeof o === "string" ? o : null;
+    });
+    const distinct = [...new Set(owners.filter((o): o is string => o !== null))];
+    const ownerProgram = new Map<string, OwnerProgram>();
+    if (distinct.length) {
+      const info = await this.rpc<{ value?: Array<{ owner?: string } | null> }>("getMultipleAccounts", [distinct, { encoding: "base64", dataSlice: { offset: 0, length: 0 } }]);
+      distinct.forEach((o, i) => {
+        const a = info?.value?.[i];
+        ownerProgram.set(o, !a ? "missing" : a.owner === SYSTEM_PROGRAM ? "system" : "program");
+      });
+    }
+    return { largest, owners, ownerProgram, supply: auth?.supply ?? null };
   }
 
   /** Returns null for non-Solana chains (not attempted). Partial failures yield `unknown` fields, not guesses. */

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { NATIVE_SYMBOL, computePortfolio, explorerTxUrl, shortAddress, type EvmChain } from "@smia/shared";
 import { checkEvmBuyersAction } from "@/app/tokens/evm-actions";
 import { loadEvmLaunch, loadEvmMoney, loadEvmRisk } from "@/lib/evm-intel";
+import { holderShares } from "@/lib/holders";
 import { getEvmTokenNames } from "@/lib/token-names";
 import { formatAmount, formatDateTime, formatSigned } from "@/lib/format";
 import { getRepository } from "@/lib/repository";
@@ -63,6 +64,7 @@ export async function EvmLaunchPanel({ chain, tokenId, token, show, again = fals
     const p = computePortfolio(await repo.listTrades(w.id, 2000)).positions.find((x) => x.tokenMint === token);
     return [address, p] as const;
   })));
+  const holders = await holderShares(chain, token);
   const funder = new Map(l.funderOf);
   const group = new Set(l.groups.flatMap((g) => g.wallets));
   return (
@@ -98,6 +100,7 @@ export async function EvmLaunchPanel({ chain, tokenId, token, show, again = fals
                       <td className="td">{b.rank}</td>
                       <td className="td">
                         {w ? <Link className="font-mono underline" href={`/wallets/${w.id}`}>{w.displayLabel ?? shortAddress(b.address, 6, 6)}</Link> : <QuickAdd chain={chain} address={b.address} mode="wallet" label={shortAddress(b.address, 6, 6)} />}
+                        {b.address in holders ? <Badge tone="accent"><T s={"big holder"} />{holders[b.address] === null ? "" : ` ${holders[b.address]}%`}</Badge> : null}
                         {group.has(b.address) ? <Badge tone="warn"><T s={"shared funder"} /></Badge> : null}
                         {funder.get(b.address) === l.firstMintTo ? <Badge tone="warn"><T s={"funded by first mint receiver"} /></Badge> : null}
                       </td>

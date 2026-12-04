@@ -2,7 +2,7 @@
  * The last result of an on-demand chain read (early buyers, money trail, contract checks), kept so a page does not read
  * the chain again each time it is opened. A copy of third-party data as it was at `observedAt`; safe to delete.
  */
-export const SNAPSHOT_KINDS = ["evm_launch", "evm_money", "evm_risk", "goplus", "links", "trades", "sol_buyers", "momentum"] as const;
+export const SNAPSHOT_KINDS = ["evm_launch", "evm_money", "evm_risk", "goplus", "links", "trades", "sol_buyers", "momentum", "holders", "cross_chain"] as const;
 export type SnapshotKind = (typeof SNAPSHOT_KINDS)[number];
 
 export interface AnalysisSnapshot {

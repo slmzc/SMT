@@ -93,3 +93,5 @@ export * from "./market-providers";
 export * from "./verified-coins";
 export * from "./explore";
 export * from "./momentum";
+export * from "./holders";
+export * from "./cross-chain";
