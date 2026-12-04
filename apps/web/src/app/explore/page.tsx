@@ -17,6 +17,7 @@ import { TokenIcon } from "@/components/token-icon";
 import { Badge, PageHeader } from "@/components/ui";
 import { VerifiedBadge } from "@/components/verified-badge";
 import { T } from "@/components/t";
+import { savedNames } from "@/lib/holder-names";
 import { previewAddress } from "@/lib/address-preview";
 import { evmKind, evmPresence, firstUsed, type ChainPresence } from "@/lib/explore";
 import { getT } from "@/lib/lang-server";
@@ -103,7 +104,7 @@ export default async function ExplorePage({ searchParams }: { searchParams?: Pro
   const chain: Chain = solana ? "solana" : evmAsked ?? firstUsed(presence);
   const trail = parseTrail(one(params.trail));
   const here: Here = { chain, address, trail, next: trailWith(trail, { chain, address }) };
-  const flags = Object.fromEntries(["links", "trades", "buyers", "risk", "holders", "cross"].map((k) => [k, one(params[k])]));
+  const flags = Object.fromEntries(["links", "trades", "buyers", "risk", "holders", "cross", "live"].map((k) => [k, one(params[k])]));
 
   let kind: "token" | "wallet" | "contract";
   // Links from a pool list say it is a token, which also covers a brand new one the other look-ups miss.
@@ -115,6 +116,7 @@ export default async function ExplorePage({ searchParams }: { searchParams?: Pro
   const wallet = await safe(() => repo.findWallet(chain, address), null);
   const token = (await safe(async () => (await (await getTokenRepository()).listTokens({ q: address, status: "all", pageSize: 5 })).items, [])).find((t) => t.address === address && t.chain === chain);
   const t = await getT();
+  const given = kind === "token" ? undefined : (await savedNames(chain, [address])).get(address);
   const identity = kind === "token" ? (await namesFor(chain, [address])).get(address) : undefined;
 
   return (
@@ -126,10 +128,11 @@ export default async function ExplorePage({ searchParams }: { searchParams?: Pro
         <div className="flex flex-wrap items-start gap-3">
           {kind === "token" ? <TokenIcon url={identity?.logoUrl} text={identity?.symbol ?? "?"} size={48} /> : <Identicon value={address} size={48} />}
           <div className="min-w-0 flex-1 basis-56">
-            <h1 className="truncate text-xl font-semibold tracking-tight">{identity?.symbol ?? wallet?.displayLabel ?? shortAddress(address, 6, 6)}{identity?.name && identity.name !== identity.symbol ? <span className="ml-2 text-sm font-normal text-muted">{identity.name}</span> : null}</h1>
+            <h1 className="truncate text-xl font-semibold tracking-tight">{identity?.symbol ?? wallet?.displayLabel ?? given?.label ?? shortAddress(address, 6, 6)}{identity?.name && identity.name !== identity.symbol ? <span className="ml-2 text-sm font-normal text-muted">{identity.name}</span> : null}</h1>
             <p className="break-all font-mono text-xs text-muted">{address} <CopyButton value={address} label="Copy address" /></p>
             <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
               <Badge tone="info"><T s={kind} /></Badge>
+              {given ? <Badge tone="warn" title={`${given.source}${given.sourceId ? ` · ${given.sourceId}` : ""}`}>{given.category}</Badge> : null}
               <ChainTag chain={chain} />
               <VerifiedBadge chain={chain} address={address} />
               {wallet || token ? <Badge tone="accent"><T s={"saved"} /></Badge> : <Badge><T s={"not saved"} /></Badge>}

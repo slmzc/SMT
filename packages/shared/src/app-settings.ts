@@ -52,6 +52,9 @@ export const SETTING_DEFS: readonly SettingDef[] = [
   def("providers", "useDexScreener", "DexScreener: prices, pools, icons (0 = off, 1 = on)", 0, 1),
   def("providers", "useGeckoTerminal", "GeckoTerminal: fills what DexScreener lacks (0 = off, 1 = on)", 0, 1, "No key. A low request limit, so some tokens fill in on a later visit."),
   def("providers", "useAlchemyPrices", "Alchemy prices: EVM tokens with no listing (0 = off, 1 = on)", 0, 1, "Uses your Alchemy keys and daily budget."),
+  def("extraction", "holdersShown", "Big holders to list besides exchanges and pools (the biggest holders read are 20 on Solana, 10 on EVM chains)", 1, 50),
+  def("extraction", "buyersShown", "Early buyers to list besides exchanges and pools", 1, 100),
+  def("providers", "autoLoadReads", "Load early buyers, big holders, risk checks and other networks by themselves when a token page opens (0 = only when asked, 1 = automatic)", 0, 1, "Saved results cost nothing. A first read of a token uses a few calls of the daily key budget, once per token."),
   def("providers", "useGoPlus", "GoPlus: EVM token risk report (0 = off, 1 = on)", 0, 1, "No key. Sends the token address to GoPlus."),
 ];
 

@@ -81,6 +81,9 @@ function demo(chain: Chain, token: string, previous: CrossChainData | null): Cro
   return buildCrossChain({ base: { chain, address: token, symbol: "SYNTH", name: "Synthetic Coin" }, pairs, source: "demo", previous });
 }
 
+/** Demo mode saves nothing, so a demo read is only remembered by this server process, to behave like a saved one. */
+const demoKept = ((globalThis as { __smiaDemoCross?: Map<string, Stored<CrossChainData>> }).__smiaDemoCross ??= new Map());
+
 export interface CrossChoice { read: boolean; again?: boolean }
 
 /** Stored result without being asked; a read only when asked (`read`) or replaced (`again`). */
@@ -88,7 +91,13 @@ export async function loadCrossChain(chain: Chain, token: string, o: CrossChoice
   const cfg = await getRuntimeConfig();
   const asked = o.read || Boolean(o.again);
   const old = await storedResult<CrossChainData>("cross_chain", chain, token);
-  if (cfg.mode === "demo") return asked ? { data: demo(chain, token, old?.data ?? null), observedAt: new Date().toISOString(), saved: false } : old;
+  if (cfg.mode === "demo") {
+    const k = `${chain}|${token}`;
+    if (!asked) return demoKept.get(k) ?? old;
+    const fresh: Stored<CrossChainData> = { data: demo(chain, token, demoKept.get(k)?.data ?? old?.data ?? null), observedAt: new Date().toISOString(), saved: false };
+    demoKept.set(k, fresh);
+    return fresh;
+  }
   if (!asked) return old;
   return loadOrRead<CrossChainData>("cross_chain", chain, token, async () => (cfg.mode === "live" ? readLive(chain, token, old?.data ?? null) : null), o.again);
 }

@@ -95,3 +95,4 @@ export * from "./explore";
 export * from "./momentum";
 export * from "./holders";
 export * from "./cross-chain";
+export * from "./holder-names";

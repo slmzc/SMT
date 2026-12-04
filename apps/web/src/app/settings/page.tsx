@@ -48,7 +48,7 @@ export default async function SettingsPage({ searchParams }: { searchParams?: Pr
     qualifiedConfidence: DEFAULT_LIFECYCLE_CONFIG.minConfidence.qualified, eliteConfidence: DEFAULT_LIFECYCLE_CONFIG.minConfidence.elite,
     consensusWindowMinutes: DEFAULT_CONSENSUS_CONFIG.windowMinutes, consensusCooldownMinutes: DEFAULT_CONSENSUS_CONFIG.cooldownMinutes,
     consensusMinGroups: DEFAULT_CONSENSUS_CONFIG.minGroups,
-    useDexScreener: 1, useGeckoTerminal: 1, useAlchemyPrices: 1, useGoPlus: 1,
+    useDexScreener: 1, useGeckoTerminal: 1, useAlchemyPrices: 1, useGoPlus: 1, autoLoadReads: 1, holdersShown: 10, buyersShown: 20,
     alertMinBuyers: 2, alertMinSellers: 1, alertSkipBots: 1,
   };
   const secrets: [string, boolean][] = [

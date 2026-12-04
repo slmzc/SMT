@@ -2,7 +2,6 @@ import type { EvmChain, GoPlusReport } from "@smia/shared";
 import { loadGoPlus } from "@/lib/evm-intel";
 import { formatDateTime, formatInt } from "@/lib/format";
 import { getMarketSwitches } from "@/lib/market-switches";
-import Link from "next/link";
 import { Badge } from "./ui";
 import { T } from "./t";
 
@@ -36,7 +35,7 @@ export async function GoPlusCard({ chain, tokenId, token, again = false }: { cha
       {stored ? <Rows r={stored.data} /> : <p className="text-sm text-muted"><T s={"No GoPlus report: demo mode, the service did not answer, or it has none for this token. This does not mean the token is safe."} /></p>}
       <p className="text-xs text-muted"><T s={"Reported by GoPlus, an outside service. It can be wrong in both directions and is not a safety verdict."} /></p>
       {stored ? <p className="text-xs text-muted">{formatDateTime(stored.observedAt)}{stored.saved ? "" : " · Not saved: apply database migration 0034."}</p> : null}
-      <Link className="text-xs underline" prefetch={false} href={`/tokens/${tokenId}?goplus=again`}><T s={"Search again"} /></Link>
+      <a className="text-xs underline" data-live href={`/tokens/${tokenId}?goplus=again`}><T s={"Search again"} /></a>
     </section>
   );
 }

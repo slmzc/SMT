@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { NATIVE_SYMBOL, computePortfolio, explorerTxUrl, shortAddress, type EvmChain } from "@smia/shared";
 import { checkEvmBuyersAction } from "@/app/tokens/evm-actions";
-import { loadEvmLaunch, loadEvmMoney, loadEvmRisk } from "@/lib/evm-intel";
+import { loadEvmMoney, loadEvmRisk } from "@/lib/evm-intel";
+import { launchOf } from "@/lib/cached-reads";
 import { holderShares } from "@/lib/holders";
 import { getEvmTokenNames } from "@/lib/token-names";
 import { formatAmount, formatDateTime, formatSigned } from "@/lib/format";
 import { getRepository } from "@/lib/repository";
+import { ProfileLink } from "./profile-link";
 import { QuickAdd } from "./quick-add";
 import { ReloadForm } from "./reload-form";
 import { Badge } from "./ui";
@@ -16,7 +18,7 @@ function ReadAt({ at, saved, again }: { at: string; saved: boolean; again: strin
   return (
     <p className="flex flex-wrap items-center gap-2 text-xs text-muted">
       <span><T s={saved ? "Saved result, read" : "Read"} /> {formatDateTime(at)}</span>
-      <Link className="underline" href={again} prefetch={false}><T s={"Search again"} /></Link>
+      <a className="underline" data-live href={again}><T s={"Search again"} /></a>
       {saved ? null : <span className="text-warn"><T s={"Not saved: apply database migration 0033."} /></span>}
     </p>
   );
@@ -47,11 +49,11 @@ export async function EvmRiskCard({ chain, tokenId, token, again = false }: { ch
 
 export async function EvmLaunchPanel({ chain, tokenId, token, show, again = false }: { chain: EvmChain; tokenId: string; token: string; show: boolean; again?: boolean }) {
   // A stored result is shown without being asked for: it costs nothing.
-  const stored = await loadEvmLaunch(chain, token, { read: show, again });
+  const stored = await launchOf(chain, token, show, again);
   if (!stored && !show && !again) {
     return (
       <section className="card card-pad space-y-2">
-        <Link className="btn btn-primary" href={`/tokens/${tokenId}?buyers=1`}><T s={"Find early buyers"} /></Link>
+        <a className="btn btn-primary" data-live href={`/tokens/${tokenId}?buyers=1`}><T s={"Find early buyers"} /></a>
         <p className="text-xs text-muted"><T s={"Reads the token's first transfers; uses up to about 35 calls of today's budget."} /></p>
       </section>
     );
@@ -99,7 +101,7 @@ export async function EvmLaunchPanel({ chain, tokenId, token, show, again = fals
                     <tr key={b.address}>
                       <td className="td">{b.rank}</td>
                       <td className="td">
-                        {w ? <Link className="font-mono underline" href={`/wallets/${w.id}`}>{w.displayLabel ?? shortAddress(b.address, 6, 6)}</Link> : <QuickAdd chain={chain} address={b.address} mode="wallet" label={shortAddress(b.address, 6, 6)} />}
+                        {w ? <Link className="font-mono underline" href={`/wallets/${w.id}`}>{w.displayLabel ?? shortAddress(b.address, 6, 6)}</Link> : <><QuickAdd chain={chain} address={b.address} mode="wallet" label={shortAddress(b.address, 6, 6)} /> <ProfileLink chain={chain} address={b.address} /></>}
                         {b.address in holders ? <Badge tone="accent"><T s={"big holder"} />{holders[b.address] === null ? "" : ` ${holders[b.address]}%`}</Badge> : null}
                         {group.has(b.address) ? <Badge tone="warn"><T s={"shared funder"} /></Badge> : null}
                         {funder.get(b.address) === l.firstMintTo ? <Badge tone="warn"><T s={"funded by first mint receiver"} /></Badge> : null}
@@ -131,7 +133,7 @@ export async function EvmMoneyPanel({ chain, walletId, address, show, again = fa
   const saved = m ? await repo.lookupWallets(chain, m.parties.map((p) => p.address)) : new Map<string, { id: string; displayLabel: string | null }>();
   const who = (a: string) => {
     const w = saved.get(a);
-    return w ? <Link className="font-mono underline" href={`/wallets/${w.id}`}>{w.displayLabel ?? shortAddress(a, 6, 6)}</Link> : <QuickAdd chain={chain} address={a} mode="wallet" label={shortAddress(a, 6, 6)} />;
+    return w ? <Link className="font-mono underline" href={`/wallets/${w.id}`}>{w.displayLabel ?? shortAddress(a, 6, 6)}</Link> : <><QuickAdd chain={chain} address={a} mode="wallet" label={shortAddress(a, 6, 6)} /> <ProfileLink chain={chain} address={a} /></>;
   };
   return (
     <section className="card card-pad lg:col-span-3 space-y-2" aria-labelledby="em-h">

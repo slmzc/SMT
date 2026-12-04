@@ -15,6 +15,10 @@ export const BUILTIN_ENTITIES: readonly KnownEntity[] = [
   { chain: "solana", address: "JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4", kind: "router", label: "Jupiter Aggregator v6", source: "builtin" },
   { chain: "solana", address: "675kPX9MHTjS2zt1qfr1NYHuzeLXfQM9H24wFSUt1Mp8", kind: "lp", label: "Raydium AMM v4", source: "builtin" },
   { chain: "solana", address: "whirLbMiicVdio4qvUfM5KAg6Ct8VwpYzGff3uctyCc", kind: "lp", label: "Orca Whirlpools", source: "builtin" },
+  // The accounts that own the token vaults of every Raydium pool of that type. Derived from the seeds and program ids in
+  // https://docs.raydium.io/solana-fundamentals/pdas-and-cpis (AMM v4: "amm authority"; CPMM: "vault_and_lp_mint_auth_seed").
+  { chain: "solana", address: "5Q544fKrFoe6tsEbD7S8EmxGTJYAKtTVhAW5Q5pge4j1", kind: "lp", label: "Raydium AMM v4 pools", source: "builtin" },
+  { chain: "solana", address: "GpMZbSM2GgvTKHJirzeGfMFoaZ8UR2X7F4v8vHTvxFbL", kind: "lp", label: "Raydium CPMM pools", source: "builtin" },
 ];
 
 export interface EntityIndex {

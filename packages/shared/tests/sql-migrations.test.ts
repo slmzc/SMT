@@ -951,3 +951,11 @@ describe("Cross-network snapshots (0038)", () => {
     await expect(db.query(save, ["bridges"])).rejects.toThrow(/check constraint/);
   });
 });
+
+describe("Solana token check snapshots (0039)", () => {
+  it("accepts the sol_risk kind and keeps the earlier ones", async () => {
+    const save = "insert into analysis_snapshots (kind, chain, address, data, observed_at) values ($1, 'solana', 'mint', '{}', now())";
+    for (const kind of ["sol_risk", "cross_chain"]) await db.query(save, [kind]);
+    await expect(db.query(save, ["nothing"])).rejects.toThrow(/check constraint/);
+  });
+});

@@ -27,6 +27,8 @@ export interface HoldersData {
   totalHolders: number | null;
   /** Share held by the listed holders. */
   listedPct: number | null;
+  /** Holders read but not kept because the "other holders shown" setting was lower. */
+  leftOut?: number;
 }
 
 const toPct = (part: bigint, total: bigint) => Number((part * 10000n) / total) / 100;

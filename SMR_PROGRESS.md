@@ -289,3 +289,9 @@ v0.7.36 big holders and early-buyer match: 892 shared + 206 web tests, demo brow
 
 ## Checkpoint v0.7.37 (2026-12-03)
 Cross-network coin view (price, liquidity, spread, saved with history). Migration 0038. Not verified against live DexScreener.
+
+## Checkpoint v0.7.38 (2026-12-03)
+Auto-loading, in-place refresh of chain-read sections (explore + saved token page). Migration 0039. Not verified against live providers.
+
+## Checkpoint v0.7.39 (2026-12-03)
+Exchange/pool naming + auto labels + list limits for holders and early buyers. Not verified against live providers.

@@ -4,6 +4,7 @@ import {
   type BigHolder, type Chain, type HoldersData,
 } from "@smia/shared";
 import { loadOrRead, storedResult, type Stored } from "./evm-snapshot";
+import { nameAndTrim } from "./holder-names";
 import { logger } from "./logger";
 import { getMarketSwitches } from "./market-switches";
 import { HELIUS, leaseHelius } from "./provider-budget";
@@ -54,17 +55,27 @@ function demo(chain: Chain, seed: readonly string[]): HoldersData {
   return { holders, source: chain === "solana" ? "solana-rpc" : "goplus", totalHolders: 812, listedPct: Math.round(pcts.reduce((n, p) => n + p, 0) * 10) / 10 };
 }
 
+/** Demo mode saves nothing, so a demo read is only remembered by this server process, to behave like a saved one. */
+const demoKept = ((globalThis as { __smiaDemoHolders?: Map<string, Stored<HoldersData>> }).__smiaDemoHolders ??= new Map());
+
 export interface HolderChoice { read: boolean; again?: boolean; seed?: readonly string[] }
 
 /** Stored result without being asked; a read only when asked (`read`) or replaced (`again`). */
 export async function loadHolders(chain: Chain, token: string, o: HolderChoice): Promise<Stored<HoldersData> | null> {
   const cfg = await getRuntimeConfig();
   const asked = o.read || Boolean(o.again);
-  if (cfg.mode === "demo") return asked ? { data: demo(chain, o.seed ?? []), observedAt: new Date().toISOString(), saved: false } : null;
+  if (cfg.mode === "demo") {
+    const k = `${chain}|${token}`;
+    if (!asked) return demoKept.get(k) ?? null;
+    const fresh: Stored<HoldersData> = { data: await nameAndTrim(chain, token, demo(chain, o.seed ?? [])), observedAt: new Date().toISOString(), saved: false };
+    demoKept.set(k, fresh);
+    return fresh;
+  }
   if (!asked) return storedResult<HoldersData>("holders", chain, token);
   return loadOrRead<HoldersData>("holders", chain, token, async () => {
     if (cfg.mode !== "live") return null;
-    return isEvmChain(chain) ? readEvm(chain, token) : cfg.heliusKey ? readSolana(token, cfg.heliusKey) : null;
+    const data = isEvmChain(chain) ? await readEvm(chain, token) : cfg.heliusKey ? await readSolana(token, cfg.heliusKey) : null;
+    return data ? nameAndTrim(chain, token, data) : null;
   }, o.again);
 }
 

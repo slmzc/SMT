@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.7.39] - 2026-12-03
+
+### Added
+- **Exchanges and pools in Big holders**: holders are split into 'Exchanges and pools' and 'Other holders'. Names come from stored labels, the token's DEX pool addresses (DexScreener) or the source's tag; each row says which. Automatic names are saved as labels (lowest rank, with evidence and history), so later views show the name instead of the address. A removed name is never put back. Rename or remove a name in place ('edit name'); Settings chooses how many other holders and early buyers to list. Raydium AMM v4 / CPMM vault authorities added to the built-in registry (derived from the documented seeds). Every listed address links to its Explore profile. See docs/holder-names.md.
+
+## [0.7.38] - 2026-12-03
+
+### Added
+- **Parts of a token page load by themselves** (Explore token page and saved token page): Early buyers, Big holders, Risk checks and Other networks fill in one by one while the page is already shown, using Suspense streaming; new setting *Settings → Data providers → autoLoadReads* (default on) switches this off. A read that gave nothing is not retried by itself for 10 minutes.
+- **Buttons and Search again refresh only their part** (no page reload): Explore swaps the `reads` region from a `live=1` fetch, the saved token page re-renders its region through the router. Falls back to a normal link without JavaScript or on any failure. See docs/live-sections.md.
+- Solana token risk checks are saved (snapshot kind `sol_risk`, migration 0039) so automatic loading does not spend calls on every visit.
+### Changed
+- Demo reads of Big holders and Other networks are remembered by the server process so a refresh behaves like a saved result.
+
 ## [0.7.37] - 2026-12-03
 
 ### Added

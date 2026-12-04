@@ -2,6 +2,7 @@ import Link from "next/link";
 import { OperatorList } from "@/components/operator-list";
 import { loadOperators } from "@/lib/operators";
 import type { Metadata } from "next";
+import { SavedTokenReads } from "@/components/saved-token-reads";
 import { notFound } from "next/navigation";
 import { isEvmChain, shortAddress, type BuyerRef } from "@smia/shared";
 import { getEarlyBuyerRepository, getExtractionProgressRepository, getRepository, getTokenQualificationSettingsRepository, getTokenRepository, getTokenResearchRepository } from "@/lib/repository";
@@ -13,12 +14,8 @@ import { deriveTokenTier, effectiveQualification } from "@smia/shared";
 import { Badge, EmptyState, PageHeader } from "@/components/ui";
 import { AnalyzeToken } from "@/components/analyze-token";
 import { BuyerSummary, VERDICT, pct } from "@/components/buyer-results";
-import { BigHolders } from "@/components/big-holders";
-import { CrossChain } from "@/components/cross-chain";
 import { BuyerTable } from "@/components/buyer-table";
-import { loadEvmLaunch } from "@/lib/evm-intel";
-import { loadCrossChain } from "@/lib/cross-chain";
-import { loadHolders } from "@/lib/holders";
+import { holderShares } from "@/lib/holders";
 import { DevCard } from "@/components/dev-card";
 import { LiveRefresh } from "@/components/live-refresh";
 import { TradeTimeline } from "@/components/viz/trade-timeline";
@@ -35,8 +32,6 @@ import { getQuotes } from "@/lib/market";
 import { getTokenSupplies } from "@/lib/token-supply";
 import { getEvmSupply } from "@/lib/evm-read";
 import { TokenIcon } from "@/components/token-icon";
-import { EvmLaunchPanel, EvmRiskCard } from "@/components/evm-intel";
-import { GoPlusCard } from "@/components/goplus-card";
 import { loadActivity } from "@/lib/activity";
 import { T } from "@/components/t";
 import { ManageEntry } from "@/components/manage-entry";
@@ -46,7 +41,7 @@ export const dynamic = "force-dynamic";
 /** The analyze action runs in steps; each may take a while. */
 export const maxDuration = 60;
 
-export default async function TokenDetailPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ analyze?: string; buyers?: string; risk?: string; goplus?: string; holders?: string; cross?: string }> }) {
+export default async function TokenDetailPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ analyze?: string; buyers?: string; risk?: string; goplus?: string; holders?: string; cross?: string; live?: string }> }) {
   const { id } = await params;
   const repo = await getTokenRepository();
   const research = await getTokenResearchRepository();
@@ -69,17 +64,12 @@ export default async function TokenDetailPage({ params, searchParams }: { params
   const latestMarket = market[0];
   const sp = await searchParams;
   const autoStart = sp.analyze === "1" && buyers.length === 0;
-  const showBuyers = sp.buyers === "1";
   const topN = (await getSettingValues()).earlyBuyerTopN ?? 20;
   const { views, edges } = await loadTokenBuyers(token, buyers);
-  // Early buyers, whichever chain, for matching against the big holders.
-  const buyerRefs: BuyerRef[] = isEvmChain(token.chain)
-    ? ((await loadEvmLaunch(token.chain, token.address, { read: false }).catch(() => null))?.data.buyers ?? []).map((b) => ({ address: b.address, rank: b.rank }))
-    : views.filter((v) => !v.buyer.excluded && v.buyer.rank).map((v) => ({ address: v.buyer.walletAddress, rank: v.buyer.rank }));
-  const holdersAsked = sp.holders === "1" || sp.holders === "again";
-  const holdersStored = await loadHolders(token.chain, token.address, { read: sp.holders === "1", again: sp.holders === "again", seed: buyerRefs.map((b) => b.address) });
-  const crossStored = await loadCrossChain(token.chain, token.address, { read: sp.cross === "1", again: sp.cross === "again" });
-  const holderPct = Object.fromEntries((holdersStored?.data.holders ?? []).map((h) => [h.address, h.pct]));
+  // Early buyers of a Solana token come from the saved analysis; an EVM token's are read inside SavedTokenReads.
+  const savedBuyers: BuyerRef[] = isEvmChain(token.chain) ? [] : views.filter((v) => !v.buyer.excluded && v.buyer.rank).map((v) => ({ address: v.buyer.walletAddress, rank: v.buyer.rank }));
+  const flags: Record<string, string | undefined> = { ...sp };
+  const holderPct = await holderShares(token.chain, token.address);
   const { view: dev, edges: devEdges } = await loadDevView(token, views.map((v) => v.buyer.walletAddress));
   const allEdges = [...new Map([...edges, ...devEdges].map((e) => [`${e.type}|${e.from}|${e.to}`, e])).values()];
   const walletRepo = await getRepository();
@@ -156,15 +146,8 @@ export default async function TokenDetailPage({ params, searchParams }: { params
           <div><div className="label"><T s={"Market cap"} /></div><div className="font-medium">{latestMarket?.marketCapUsd != null ? `$${Math.round(latestMarket.marketCapUsd).toLocaleString("en-US")}` : "—"}</div></div>
           <div><div className="label">DEX</div><div className="font-medium">{latestMarket?.dex ?? "—"}</div></div>
         </section>
-        {isEvmChain(token.chain) ? (
-          <>
-            <EvmRiskCard chain={token.chain} tokenId={token.id} token={token.address} again={sp.risk === "again"} />
-            <GoPlusCard chain={token.chain} tokenId={token.id} token={token.address} again={sp.goplus === "again"} />
-            <EvmLaunchPanel chain={token.chain} tokenId={token.id} token={token.address} show={showBuyers} again={sp.buyers === "again"} />
-          </>
-        ) : <AnalyzeToken tokenId={token.id} autoStart={autoStart} hasBuyers={views.length > 0} topN={topN} />}
-        <BigHolders chain={token.chain} stored={holdersStored} asked={holdersAsked} buyers={buyerRefs} readHref={`/tokens/${token.id}?holders=1`} againHref={`/tokens/${token.id}?holders=again`} />
-        <CrossChain chain={token.chain} stored={crossStored} asked={sp.cross === "1" || sp.cross === "again"} readHref={`/tokens/${token.id}?cross=1`} againHref={`/tokens/${token.id}?cross=again`} />
+        {isEvmChain(token.chain) ? null : <AnalyzeToken tokenId={token.id} autoStart={autoStart} hasBuyers={views.length > 0} topN={topN} />}
+        <SavedTokenReads tokenId={token.id} chain={token.chain} address={token.address} flags={flags} savedBuyers={savedBuyers} />
         {extractionProgress?.lastError ? <p className="text-xs text-warn">Last queue extraction error: {extractionProgress.lastError}</p> : null}
         {dev ? <DevCard dev={dev} tokens={tokenNames} /> : views.length ? <p className="text-xs text-muted"><T s={"The creator (dev) has not been identified. Press “Update / continue analysis”; it needs the token's very first transaction."} /></p> : null}
         {views.length ? (

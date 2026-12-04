@@ -41,7 +41,7 @@ export function CrossChain({ chain, stored, asked, readHref, againHref, trail = 
       {!data ? (
         <>
           {asked ? <p className="text-sm text-warn"><T s={"Not available: it needs live mode, the chain’s data key and remaining daily budget."} /></p> : null}
-          <a className="btn" href={readHref}><T s={"Find on other networks"} /></a>
+          <a className="btn" data-live href={readHref}><T s={"Find on other networks"} /></a>
           <p className="text-xs text-muted"><T s={"Looks for the same coin on the other networks and reads price and liquidity there: 2 to 4 free DexScreener calls, no key budget used."} /></p>
         </>
       ) : (
@@ -108,7 +108,7 @@ export function CrossChain({ chain, stored, asked, readHref, againHref, trail = 
           {data.source === "demo" ? <p className="text-xs text-warn"><T s={"Synthetic demo data."} /></p> : null}
           <p className="flex flex-wrap items-center gap-2 text-xs text-muted">
             <span><T s={stored!.saved ? "Saved result, read" : "Read"} /> {formatDateTime(stored!.observedAt)}</span>
-            <a className="underline" href={againHref}><T s={"Search again"} /></a>
+            <a className="underline" data-live href={againHref}><T s={"Search again"} /></a>
             {stored!.saved ? null : <span className="text-warn"><T s={"Not saved: apply database migration 0038."} /></span>}
           </p>
         </>
