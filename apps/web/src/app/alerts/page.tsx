@@ -2,24 +2,26 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { HealthCard } from "@/components/health-card";
 import { Badge, Notice, PageHeader } from "@/components/ui";
-import { alertSettings } from "@/lib/alerts";
+import { ALERTS_PERPS_KEY, alertSettings } from "@/lib/alerts";
+import { getSettingValues } from "@/lib/runtime-settings";
 import { formatDateTime } from "@/lib/format";
 import { loadHealth } from "@/lib/health";
 import { getSignalLogRepository } from "@/lib/repository";
 import { getTokenNames } from "@/lib/token-names";
 import { TokenLabel } from "@/components/token-label";
-import { setAlertLanguageAction, setAlertsAction, setTrendAlertsAction, testAlertAction } from "./actions";
+import { setAlertLanguageAction, setAlertsAction, setPerpAlertsAction, setTrendAlertsAction, testAlertAction } from "./actions";
 import { getT } from "@/lib/lang-server";
 
 export const metadata: Metadata = { title: "Alerts" };
 export const dynamic = "force-dynamic";
 
-const SAVED: Record<string, string> = { on: "Alerts are ON.", off: "Alerts are OFF. Nothing is sent.", test: "Test message sent. Look in Telegram.", language: "Message language saved.", trendOn: "Trend alerts are ON.", trendOff: "Trend alerts are OFF." };
+const SAVED: Record<string, string> = { on: "Alerts are ON.", off: "Alerts are OFF. Nothing is sent.", test: "Test message sent. Look in Telegram.", language: "Message language saved.", trendOn: "Trend alerts are ON.", trendOff: "Trend alerts are OFF.", perpsOn: "Top-trader alerts are ON.", perpsOff: "Top-trader alerts are OFF." };
 
 export default async function AlertsPage({ searchParams }: { searchParams?: Promise<{ saved?: string; error?: string }> }) {
   const sp = (await searchParams) ?? {};
   const t = await getT();
   const s = await alertSettings();
+  const perpsOn = (await getSettingValues())[ALERTS_PERPS_KEY] === 1;
   const health = await loadHealth();
   const sent = await getSignalLogRepository().then((r) => r.list(500)).then((all) => all.filter((x) => x.notifiedAt).slice(0, 15)).catch(() => []);
   const names = await getTokenNames(sent.map((x) => x.mint));
@@ -57,6 +59,12 @@ export default async function AlertsPage({ searchParams }: { searchParams?: Prom
             <span className="font-medium">{s.trend ? t("Also message when a token starts to move: ON") : t("Also message when a token starts to move: OFF")}</span>
             <button type="submit" className="btn">{s.trend ? t("Turn trend alerts OFF") : t("Turn trend alerts ON")}</button>
             <p className="w-full text-xs text-muted">{t("Needs alerts ON and the scheduler running (Queue page); without it nothing checks while the app is closed.")}</p>
+          </form>
+          <form action={setPerpAlertsAction} className="flex flex-wrap items-center gap-2 border-t border-line pt-3 text-sm">
+            <input type="hidden" name="on" value={perpsOn ? "0" : "1"} />
+            <span className="font-medium">{perpsOn ? t("Also message when top-trader traders change a perp position: ON") : t("Also message when top-trader traders change a perp position: OFF")}</span>
+            <button type="submit" className="btn">{perpsOn ? t("Turn top-trader alerts OFF") : t("Turn top-trader alerts ON")}</button>
+            <p className="w-full text-xs text-muted">{t("Needs alerts ON and the scheduler running (Queue page). See the Top trader perps page.")}</p>
           </form>
           <form action={setAlertLanguageAction} className="flex flex-wrap items-center gap-2 text-sm">
             <span>{t("Telegram message language:")}</span>

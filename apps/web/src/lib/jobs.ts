@@ -12,6 +12,7 @@ import {
 } from "./repository";
 import { getRuntimeConfig, getSchedulerSettings } from "./runtime-settings";
 import { recomputeSignals } from "./signals";
+import { runPerpScan } from "./perps";
 import { runTrendScan } from "./trending";
 import { queueQualifiedTokens } from "./token-candidate-queue";
 import { runTokenDiscovery } from "./token-discovery";
@@ -109,6 +110,15 @@ export const JOB_HANDLERS: JobHandlers = {
     const r = await runTrendScan();
     if (!r.read) return skip("No pool list was read (GeckoTerminal switched off or not answering).");
     return ok(`${r.read} chains read, ${r.starting} starting to move, ${r.sent} alerts sent.`);
+  },
+  perps: async () => {
+    const cfg = await getRuntimeConfig();
+    if (cfg.mode !== "live") return skip(NEEDS_LIVE);
+    const r = await runPerpScan();
+    if (r.problem && !r.checked) return skip(r.problem);
+    if (!r.checked && !r.failed) return skip("No traders are followed yet (Top trader perps page).");
+    if (r.failed && !r.checked) throw new Error("Hyperliquid could not be read for any trader.");
+    return ok(`${r.checked} traders read, ${r.events} changes, ${r.failed} failed, ${r.sent} alerts sent.`);
   },
   token_discovery: async () => {
     const r = await runTokenDiscovery();

@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.7.40] - 2026-12-05
+
+Smart money perps: follows the biggest long/short perpetual positions of Hyperliquid leaderboard traders (and wallets you add and name), tells opened/closed/increased/reduced/flipped/leverage changes, stores positions, events and readings (migration 0040), scheduler job, optional Telegram alerts (off by default).
+
 ## [0.7.39] - 2026-12-03
 
 ### Added

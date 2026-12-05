@@ -295,3 +295,6 @@ Auto-loading, in-place refresh of chain-read sections (explore + saved token pag
 
 ## Checkpoint v0.7.39 (2026-12-03)
 Exchange/pool naming + auto labels + list limits for holders and early buyers. Not verified against live providers.
+
+## Checkpoint v0.7.40 (2026-12-05)
+v0.7.40 Smart money perps (Hyperliquid public API)

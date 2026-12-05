@@ -17,6 +17,7 @@ export const JOB_DEFS = [
   { id: "reevaluation", title: "Wallet re-evaluation", intervalMinutes: 360, dailyCallQuota: 0 },
   { id: "tracing", title: "Relationship tracing", intervalMinutes: 120, dailyCallQuota: 60 },
   { id: "clusters", title: "Cluster rebuild", intervalMinutes: 1440, dailyCallQuota: 0 },
+  { id: "perps", title: "Smart-money perp positions", intervalMinutes: 15, dailyCallQuota: 0 },
 ] as const;
 export type JobId = (typeof JOB_DEFS)[number]["id"];
 export const JOB_IDS: readonly JobId[] = JOB_DEFS.map((d) => d.id);

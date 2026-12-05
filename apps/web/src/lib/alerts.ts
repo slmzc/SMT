@@ -20,6 +20,8 @@ export const ALERTS_KEY = "alertsEnabled";
 export const ALERTS_TAMIL_KEY = "alertsTamil";
 /** Present (1) = also message when a token starts to move. Needs the main switch too. Absent means OFF. */
 export const ALERTS_TREND_KEY = "alertsTrend";
+/** Present (1) = also message when followed top-trader traders open, close or change a perpetual position. Needs the main switch too. Absent means OFF. */
+export const ALERTS_PERPS_KEY = "alertsPerps";
 const PER_RUN = 5;
 const MEASURE_PER_RUN = 30;
 

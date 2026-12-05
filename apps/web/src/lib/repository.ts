@@ -1,6 +1,8 @@
 import "server-only";
 import { MemoryAnalysisSnapshotRepository, type AnalysisSnapshotRepository } from "@smia/shared";
 import { SupabaseAnalysisSnapshotRepository } from "./supabase-snapshots";
+import { MemoryPerpRepository, type PerpRepository } from "@smia/shared";
+import { SupabasePerpRepository } from "./supabase-perps";
 import { MemoryClusterRepository, type ClusterRepository, MemoryDiscoveryRepository, MemoryWalletRepository, seedSynthetic, type DiscoveryRepository, type WalletRepository } from "@smia/shared";
 import { loadConfig, type AppConfig } from "./env";
 import { SupabaseWalletRepository } from "./supabase-repository";
@@ -379,4 +381,12 @@ export function getSnapshotRepository(): Promise<AnalysisSnapshotRepository> {
   const cfg = getConfig();
   g.__smiaSnapshots ??= Promise.resolve(cfg.mode === "live" ? new SupabaseAnalysisSnapshotRepository(cfg.supabaseUrl!, cfg.supabaseKey!) : new MemoryAnalysisSnapshotRepository());
   return g.__smiaSnapshots;
+}
+
+/** Top-trader perpetual positions. Demo mode keeps them in memory and fills them with clearly synthetic examples (see lib/perps.ts). */
+export function getPerpRepository(): PerpRepository {
+  const cfg = getConfig();
+  const gg = globalThis as unknown as { __smiaPerps?: PerpRepository };
+  gg.__smiaPerps ??= cfg.mode === "live" ? new SupabasePerpRepository(cfg.supabaseUrl!, cfg.supabaseKey!) : new MemoryPerpRepository();
+  return gg.__smiaPerps;
 }

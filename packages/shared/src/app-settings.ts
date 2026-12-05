@@ -13,6 +13,7 @@ export const SETTING_GROUPS = [
   { id: "extraction", title: "Early buyer extraction" },
   { id: "lifecycle", title: "Wallet qualification thresholds" },
   { id: "consensus", title: "Consensus signals" },
+  { id: "perps", title: "Smart-money perp positions" },
   { id: "alerts", title: "Alert rules" },
   { id: "providers", title: "Data providers" },
 ] as const;
@@ -54,6 +55,10 @@ export const SETTING_DEFS: readonly SettingDef[] = [
   def("providers", "useAlchemyPrices", "Alchemy prices: EVM tokens with no listing (0 = off, 1 = on)", 0, 1, "Uses your Alchemy keys and daily budget."),
   def("extraction", "holdersShown", "Big holders to list besides exchanges and pools (the biggest holders read are 20 on Solana, 10 on EVM chains)", 1, 50),
   def("extraction", "buyersShown", "Early buyers to list besides exchanges and pools", 1, 100),
+  def("perps", "perpTraders", "Smart-money traders to follow, taken from the Hyperliquid leaderboard (biggest profit this month first)", 1, 100),
+  def("perps", "perpMinAccount", "Smallest account value (USD) a leaderboard trader needs to be followed", 0, 100000000),
+  def("perps", "perpMinPosition", "Smallest position (USD) that is reported when it opens, closes or changes", 1000, 1000000000),
+  def("perps", "perpMinChangePct", "A size change below this share of the earlier size is not reported (percent)", 1, 100),
   def("providers", "autoLoadReads", "Load early buyers, big holders, risk checks and other networks by themselves when a token page opens (0 = only when asked, 1 = automatic)", 0, 1, "Saved results cost nothing. A first read of a token uses a few calls of the daily key budget, once per token."),
   def("providers", "useGoPlus", "GoPlus: EVM token risk report (0 = off, 1 = on)", 0, 1, "No key. Sends the token address to GoPlus."),
 ];

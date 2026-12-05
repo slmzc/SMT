@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { ALERTS_KEY, ALERTS_TAMIL_KEY, ALERTS_TREND_KEY } from "@/lib/alerts";
+import { ALERTS_KEY, ALERTS_PERPS_KEY, ALERTS_TAMIL_KEY, ALERTS_TREND_KEY } from "@/lib/alerts";
 import { logger } from "@/lib/logger";
 import { getAppSettingsRepository } from "@/lib/repository";
 import { sendTelegram, telegramReady } from "@/lib/telegram";
@@ -63,6 +63,23 @@ export async function setTrendAlertsAction(formData: FormData): Promise<void> {
     await repo.save(values, "user");
   } catch (e) {
     logger.error("setTrendAlertsAction failed", { error: e instanceof Error ? e.message : String(e) });
+    query = `error=${encodeURIComponent("The switch could not be saved. Check that migration 0028 is applied.")}`;
+  }
+  revalidatePath("/alerts");
+  redirect(`/alerts?${query}`);
+}
+
+export async function setPerpAlertsAction(formData: FormData): Promise<void> {
+  const on = formData.get("on") === "1";
+  let query = `saved=${on ? "perpsOn" : "perpsOff"}`;
+  try {
+    const repo = await getAppSettingsRepository();
+    const values = await repo.get();
+    if (on) values[ALERTS_PERPS_KEY] = 1;
+    else delete values[ALERTS_PERPS_KEY];
+    await repo.save(values, "user");
+  } catch (e) {
+    logger.error("setPerpAlertsAction failed", { error: e instanceof Error ? e.message : String(e) });
     query = `error=${encodeURIComponent("The switch could not be saved. Check that migration 0028 is applied.")}`;
   }
   revalidatePath("/alerts");

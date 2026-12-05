@@ -959,3 +959,18 @@ describe("Solana token check snapshots (0039)", () => {
     await expect(db.query(save, ["nothing"])).rejects.toThrow(/check constraint/);
   });
 });
+
+describe("Smart-money perpetual positions (0040)", () => {
+  const T = "0x" + "a".repeat(40);
+  it("stores traders, positions, events and history, and removes them together", async () => {
+    await db.query("insert into perp_traders (address, source) values ($1, 'leaderboard')", [T]);
+    await db.query("insert into perp_positions (address, coin, side, size, position_value, first_seen_at, updated_at) values ($1,'BTC','long',1,100000,now(),now())", [T]);
+    await db.query("insert into perp_events (address, coin, kind, observed_at) values ($1,'BTC','opened',now())", [T]);
+    await db.query("insert into perp_history (address, observed_at, account_value, total_notional, margin_used, positions) values ($1, now(), 1, 1, 1, '[]')", [T]);
+    await expect(db.query("insert into perp_positions (address, coin, side, size, position_value, first_seen_at, updated_at) values ($1,'ETH','flat',1,1,now(),now())", [T])).rejects.toThrow(/check constraint/);
+    await expect(db.query("insert into perp_traders (address, source) values ('0xABC', 'manual')")).rejects.toThrow(/check constraint/);
+    await expect(db.query("insert into perp_events (address, coin, kind, observed_at) values ($1,'BTC','moved',now())", [T])).rejects.toThrow(/check constraint/);
+    await db.query("delete from perp_traders where address = $1", [T]);
+    for (const t of ["perp_positions", "perp_events", "perp_history"]) expect((await db.query(`select 1 from ${t}`)).rows).toHaveLength(0);
+  });
+});
