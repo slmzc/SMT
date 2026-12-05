@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MemoryBtcRepository, btcAddressType, normalizeBtcAddress, parseBtcAddressStats, parseBtcTx, summarizeFlows, type BtcStoredTx } from "../src";
+import { MemoryBtcRepository, btcEntityCards, btcAddressType, normalizeBtcAddress, parseBtcAddressStats, parseBtcTx, summarizeFlows, type BtcStoredTx } from "../src";
 
 describe("btcAddressType", () => {
   it("accepts real mainnet addresses of each kind", () => {
@@ -88,5 +88,14 @@ describe("MemoryBtcRepository", () => {
     expect(await r.listTxs({ minAbsSats: 1000 })).toHaveLength(0);
     await r.removeWallet(ME);
     expect(await r.listTxs()).toEqual([]);
+  });
+});
+
+describe("btcEntityCards", () => {
+  const w = (address: string, label: string, category: "whale" | "exchange", bal: number | null) => ({ address, label, category, active: true, addedAt: "t", lastCheckedAt: bal === null ? null : "2026-12-05T00:00:00Z", lastError: null, balanceSats: bal, txCount: 0, baselineDone: true });
+  it("groups wallets that share a name into one entity and adds the balances", () => {
+    const cards = btcEntityCards([w("a", "Big Exchange", "exchange", 500), w("b", "big exchange ", "exchange", 700), w("c", "Whale", "whale", 2000), w("d", "Fresh", "whale", null)]);
+    expect(cards.map((c) => [c.name, c.wallets.length, c.balanceSats, c.incomplete])).toEqual([["Whale", 1, 2000, false], ["Big Exchange", 2, 1200, false], ["Fresh", 1, 0, true]]);
+    expect(cards[1]!.wallets[0]!.address).toBe("b");
   });
 });

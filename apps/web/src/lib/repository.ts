@@ -385,7 +385,7 @@ export function getSnapshotRepository(): Promise<AnalysisSnapshotRepository> {
   return g.__smiaSnapshots;
 }
 
-/** Top-trader perpetual positions. Demo mode keeps them in memory and fills them with clearly synthetic examples (see lib/perps.ts). */
+/** Top position perpetual positions. Demo mode keeps them in memory and fills them with clearly synthetic examples (see lib/perps.ts). */
 export function getPerpRepository(): PerpRepository {
   const cfg = getConfig();
   const gg = globalThis as unknown as { __smiaPerps?: PerpRepository };

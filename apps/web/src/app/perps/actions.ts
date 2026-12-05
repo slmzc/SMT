@@ -5,6 +5,8 @@ import { redirect } from "next/navigation";
 import { isPerpAddress } from "@smia/shared";
 import { logger } from "@/lib/logger";
 import { addManualTrader, refreshLeaderboard, runPerpScan } from "@/lib/perps";
+import { throttledScan } from "@/lib/auto-scan";
+import { getSettingValues } from "@/lib/runtime-settings";
 import { getConfig, getPerpRepository } from "@/lib/repository";
 
 const done = (q: string): never => {
@@ -53,7 +55,28 @@ export async function traderAction(formData: FormData): Promise<void> {
     if (op === "pause") await repo.setTraderActive(address, false);
     else if (op === "resume") await repo.setTraderActive(address, true);
     else if (op === "remove") await repo.removeTrader(address);
-    else if (op === "rename") await repo.setTraderLabel(address, String(formData.get("label") ?? "").replace(/[\p{Cc}\p{Cf}]/gu, " ").trim().slice(0, 40) || null);
+    else if (op === "rename") {
+      const name = String(formData.get("label") ?? "").replace(/[\p{Cc}\p{Cf}\s]+/gu, " ").trim().slice(0, 40);
+      await repo.setTraderLabel(address, name || null, name ? "user" : "none");
+    } else if (op === "unname") await repo.setTraderLabel(address, null, "none");
     return done(`saved=${op}`);
   } catch (e) { return done(fail(e, op)); }
+}
+
+/** Called by the open page on a timer. The server decides whether anything is stale enough to read; never throws to the page. */
+export async function autoCheckPerpsAction(): Promise<{ ran: boolean; checked: number; changes: number }> {
+  if (!live()) return { ran: false, checked: 0, changes: 0 };
+  try {
+    const v = await getSettingValues();
+    const minutes = v.perpAutoMinutes ?? 5;
+    const traders = await getPerpRepository().listTraders({ activeOnly: true });
+    const oldest = traders.reduce((m, x) => Math.min(m, x.lastCheckedAt ? Date.parse(x.lastCheckedAt) : 0), Date.now());
+    return await throttledScan("perps", { minutes, oldest: traders.length ? oldest : null }, async () => {
+      const r = await runPerpScan({ limit: 20 });
+      return { checked: r.checked, changes: r.events };
+    });
+  } catch (e) {
+    logger.warn("perps: automatic check failed", { error: e instanceof Error ? e.name : "error" });
+    return { ran: false, checked: 0, changes: 0 };
+  }
 }

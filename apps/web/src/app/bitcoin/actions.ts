@@ -5,7 +5,9 @@ import { redirect } from "next/navigation";
 import { btcAddressType, normalizeBtcAddress } from "@smia/shared";
 import { addBtcWallet, runBtcScan } from "@/lib/bitcoin";
 import { logger } from "@/lib/logger";
+import { throttledScan } from "@/lib/auto-scan";
 import { getBtcRepository, getConfig } from "@/lib/repository";
+import { getSettingValues } from "@/lib/runtime-settings";
 
 const done = (q: string): never => {
   revalidatePath("/bitcoin");
@@ -46,4 +48,21 @@ export async function walletAction(formData: FormData): Promise<void> {
     else if (op === "rename") await addBtcWallet(address, String(formData.get("label") ?? ""), String(formData.get("category") ?? "other"));
     return done(`saved=${op}`);
   } catch (e) { return done(fail(e, op)); }
+}
+
+/** Called by the open page on a timer. The server decides whether anything is stale enough to read; never throws to the page. */
+export async function autoCheckBitcoinAction(): Promise<{ ran: boolean; checked: number; changes: number }> {
+  if (getConfig().mode !== "live") return { ran: false, checked: 0, changes: 0 };
+  try {
+    const v = await getSettingValues();
+    const wallets = (await getBtcRepository().listWallets()).filter((w) => w.active);
+    const oldest = wallets.reduce((m, x) => Math.min(m, x.lastCheckedAt ? Date.parse(x.lastCheckedAt) : 0), Date.now());
+    return await throttledScan("bitcoin", { minutes: v.btcAutoMinutes ?? 5, oldest: wallets.length ? oldest : null }, async () => {
+      const r = await runBtcScan({ limit: 15 });
+      return { checked: r.checked, changes: r.newTxs };
+    });
+  } catch (e) {
+    logger.warn("bitcoin: automatic check failed", { error: e instanceof Error ? e.name : "error" });
+    return { ran: false, checked: 0, changes: 0 };
+  }
 }

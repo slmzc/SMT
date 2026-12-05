@@ -10,7 +10,7 @@ import { getT } from "@/lib/lang-server";
 import { getPerpRepository } from "@/lib/repository";
 import { EventRow, nameOf } from "@/components/perp-parts";
 
-export const metadata: Metadata = { title: "Top trader perps" };
+export const metadata: Metadata = { title: "Top position holders" };
 export const dynamic = "force-dynamic";
 
 const usd = (n: number | null) => (n === null ? "—" : `$${new Intl.NumberFormat("en-US", { notation: Math.abs(n) >= 1000 ? "compact" : "standard", maximumSignificantDigits: 3 }).format(n)}`);
@@ -26,7 +26,7 @@ export default async function PerpTraderPage({ params }: { params: Promise<{ add
   const sorted = [...positions].sort((a, b) => b.positionValue - a.positionValue);
   return (
     <div className="space-y-6">
-      <PageHeader title={nameOf(trader)} subtitle={<span className="inline-flex items-center gap-2 font-mono text-xs">{address}<CopyButton value={address} /></span>} actions={<Link className="btn" href="/perps">{t("Back to Top trader perps")}</Link>} />
+      <PageHeader title={nameOf(trader)} subtitle={<span className="inline-flex items-center gap-2 font-mono text-xs">{address}<CopyButton value={address} /></span>} actions={<Link className="btn" href="/perps">{t("Back to Top position holders")}</Link>} />
       <section className="card card-pad space-y-2" aria-labelledby="pos-h">
         <h2 id="pos-h" className="font-semibold"><T s={"Open positions at the last check"} /> <span className="text-xs font-normal text-muted">{trader.lastCheckedAt ? formatDateTime(trader.lastCheckedAt) : ""}</span></h2>
         {sorted.length ? <ul>{sorted.map((p) => (

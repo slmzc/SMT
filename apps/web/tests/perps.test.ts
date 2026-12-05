@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryPerpRepository } from "@smia/shared";
 
-const state = vi.hoisted(() => ({ repo: null as unknown, sent: [] as string[], settings: {} as Record<string, number>, alertsOn: true }));
+const state = vi.hoisted(() => ({ names: {} as Record<string, string>, repo: null as unknown, sent: [] as string[], settings: {} as Record<string, number>, alertsOn: true }));
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/runtime-settings", () => ({ getSettingValues: async () => state.settings }));
 vi.mock("@/lib/alerts", () => ({ ALERTS_PERPS_KEY: "alertsPerps", alertSettings: async () => ({ enabled: state.alertsOn, ready: true, lang: "en" }) }));
+vi.mock("@/lib/holder-names", () => ({ savedNames: async (chain: string, list: string[]) => new Map(chain === "ethereum" ? list.filter((a) => state.names[a]).map((a) => [a, { label: state.names[a]!, category: "x", source: "s", sourceId: "" }]) : []) }));
 vi.mock("@/lib/telegram", () => ({ sendTelegram: async (t: string) => { state.sent.push(t); return { ok: true }; } }));
 vi.mock("@/lib/repository", () => ({ getConfig: () => ({ mode: "live" }), getPerpRepository: () => state.repo }));
 
@@ -17,7 +18,7 @@ async function load() { vi.resetModules(); return import("@/lib/perps"); }
 
 describe("smart-money scan", () => {
   beforeEach(async () => {
-    Object.assign(state, { repo: new MemoryPerpRepository(), sent: [], settings: { alertsPerps: 1 }, alertsOn: true });
+    Object.assign(state, { names: {}, repo: new MemoryPerpRepository(), sent: [], settings: { alertsPerps: 1 }, alertsOn: true });
     await (state.repo as MemoryPerpRepository).upsertTraders([{ address: A, label: "W", source: "manual", rank: null, accountValue: null, pnlMonth: null, pnlAllTime: null, roiMonth: null }], "t0");
   });
 
@@ -89,5 +90,25 @@ describe("adding a wallet that is already followed", () => {
     const list = await repo.listTraders();
     expect(list).toHaveLength(1);
     expect(list[0]).toMatchObject({ label: "My friend", source: "leaderboard", rank: 4, active: true });
+  });
+});
+
+describe("names of followed traders", () => {
+  it("fills a missing name from the stored labels, never over the user's name, and not after the user removed it", async () => {
+    const repo = new MemoryPerpRepository();
+    const [P, Q, R] = ["0x" + "1".repeat(40), "0x" + "2".repeat(40), "0x" + "3".repeat(40)];
+    await repo.upsertTraders([P, Q, R].map((address) => ({ address, label: null, source: "leaderboard" as const, rank: 1, accountValue: 1, pnlMonth: 1, pnlAllTime: 1, roiMonth: 1 })), "t0");
+    await repo.setTraderLabel(Q, "Mine", "user");
+    await repo.setTraderLabel(R, null, "none");
+    state.repo = repo;
+    state.names = { [P]: "Some Fund", [Q]: "Other name", [R]: "Back again" };
+    const { autoNameTraders } = await load();
+    expect(await autoNameTraders(repo)).toBe(1);
+    const by = Object.fromEntries((await repo.listTraders()).map((t) => [t.address, t]));
+    expect(by[P]).toMatchObject({ label: "Some Fund", labelSource: "auto" });
+    expect(by[Q]).toMatchObject({ label: "Mine", labelSource: "user" });
+    expect(by[R]).toMatchObject({ label: null, labelSource: "none" });
+    await repo.upsertTraders([{ address: R, label: "Leaderboard name", source: "leaderboard", rank: 1, accountValue: 1, pnlMonth: 1, pnlAllTime: 1, roiMonth: 1 }], "t1");
+    expect((await repo.listTraders()).find((t) => t.address === R)!.label).toBeNull();
   });
 });

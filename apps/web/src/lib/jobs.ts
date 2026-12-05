@@ -125,7 +125,7 @@ export const JOB_HANDLERS: JobHandlers = {
     if (cfg.mode !== "live") return skip(NEEDS_LIVE);
     const r = await runPerpScan();
     if (r.problem && !r.checked) return skip(r.problem);
-    if (!r.checked && !r.failed) return skip("No traders are followed yet (Top trader perps page).");
+    if (!r.checked && !r.failed) return skip("No traders are followed yet (Top position holders page).");
     if (r.failed && !r.checked) throw new Error("Hyperliquid could not be read for any trader.");
     return ok(`${r.checked} traders read, ${r.events} changes, ${r.failed} failed, ${r.sent} alerts sent.`);
   },

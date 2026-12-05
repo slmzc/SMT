@@ -1,12 +1,12 @@
 import "server-only";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import type { PerpEvent, PerpEventKind, PerpHistoryPoint, PerpPosition, PerpRepository, PerpStoredPosition, PerpTrader } from "@smia/shared";
+import type { PerpLabelSource, PerpEvent, PerpEventKind, PerpHistoryPoint, PerpPosition, PerpRepository, PerpStoredPosition, PerpTrader } from "@smia/shared";
 
 type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const n = (v: unknown): number | null => (v === null || v === undefined ? null : Number(v));
 
 const trader = (r: Row): PerpTrader => ({
-  address: r.address, label: r.label, source: r.source, rank: r.rank, accountValue: n(r.account_value), pnlMonth: n(r.pnl_month), pnlAllTime: n(r.pnl_all_time),
+  address: r.address, label: r.label, labelSource: r.label_source ?? null, source: r.source, rank: r.rank, accountValue: n(r.account_value), pnlMonth: n(r.pnl_month), pnlAllTime: n(r.pnl_all_time),
   roiMonth: n(r.roi_month), active: r.active, addedAt: r.added_at, lastCheckedAt: r.last_checked_at, lastError: r.last_error, baselineDone: r.baseline_done,
 });
 const position = (r: Row): PerpStoredPosition => ({
@@ -40,8 +40,9 @@ export class SupabasePerpRepository implements PerpRepository {
     const existing = new Map((await this.listTraders()).map((t) => [t.address, t]));
     const rows = list.map((t) => {
       const cur = existing.get(t.address);
+      const give = !cur?.label && cur?.labelSource !== "none" && !!t.label;
       return {
-        address: t.address, source: cur?.source ?? t.source, label: cur?.label ?? t.label, rank: t.rank ?? cur?.rank ?? null, account_value: t.accountValue ?? cur?.accountValue ?? null,
+        address: t.address, source: cur?.source ?? t.source, label: give ? t.label : (cur?.label ?? null), label_source: give ? "auto" : (cur?.labelSource ?? (t.label && !cur ? "auto" : null)), rank: t.rank ?? cur?.rank ?? null, account_value: t.accountValue ?? cur?.accountValue ?? null,
         pnl_month: t.pnlMonth ?? cur?.pnlMonth ?? null, pnl_all_time: t.pnlAllTime ?? cur?.pnlAllTime ?? null, roi_month: t.roiMonth ?? cur?.roiMonth ?? null,
         ...(cur ? {} : { active: true, added_at: now }),
       };
@@ -52,8 +53,8 @@ export class SupabasePerpRepository implements PerpRepository {
   async setTraderActive(address: string, active: boolean) {
     this.check("update perp_traders", (await this.db.from("perp_traders").update({ active }).eq("address", address)).error);
   }
-  async setTraderLabel(address: string, label: string | null) {
-    this.check("update perp_traders", (await this.db.from("perp_traders").update({ label }).eq("address", address)).error);
+  async setTraderLabel(address: string, label: string | null, source: PerpLabelSource) {
+    this.check("update perp_traders", (await this.db.from("perp_traders").update({ label, label_source: source }).eq("address", address)).error);
   }
   async removeTrader(address: string) {
     this.check("delete perp_traders", (await this.db.from("perp_traders").delete().eq("address", address)).error);

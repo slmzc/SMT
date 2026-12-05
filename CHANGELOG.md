@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.7.44] - 2026-12-05
+
+Top position holders and Bitcoin wallets pages now update themselves while open: a Live indicator reads the least recently read traders/wallets when their last reading is older than a set time (Settings, default 5 minutes; 0 = redraw only) and redraws the page; the server limits it to one run at a time and one per minute so open tabs cannot flood a provider.
+
+## [0.7.43] - 2026-12-05
+
+Entity-style cards on top of the Bitcoin and Top position holders pages (name, addresses, total value, portfolio table); perps page renamed to Top position holders with changes grouped per address, named traders first; automatic names for followed traders (leaderboard name or stored labels) with your own name always winning and removable (migration 0042); Bitcoin counterparties that are followed wallets show their name, others can be named in one click.
+
 ## [0.7.42] - 2026-12-05
 
 Bitcoin wallets: follow Bitcoin addresses by name and type (whale, institution, exchange, miner, personal), every inflow/outflow per transaction (net of change), 24h/7d/30d flows per type, big movements, balance history (migration 0041), scheduler job, optional Telegram alerts (off by default).

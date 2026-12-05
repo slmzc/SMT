@@ -1,4 +1,4 @@
-# Smart money perps (v0.7.40)
+# Top position holders (perps, v0.7.40, names v0.7.43)
 
 Follows the biggest long/short perpetual positions of Hyperliquid traders and tells what they open, close or change.
 
@@ -15,3 +15,10 @@ Follows the biggest long/short perpetual positions of Hyperliquid traders and te
 - "Smart" is the app's own screen, not a forecast.
 - The public endpoint has a shared per-IP rate limit; a 429 is recorded and retried at the next run.
 - Not verified against the live service from the build sandbox; the leaderboard file is undocumented.
+
+## Names (v0.7.43)
+- A trader's name is automatic (the leaderboard display name, or a label the app already holds for that address on Ethereum, Base or BNB) or the user's own. The user's name always wins; "Remove name" keeps the trader unnamed and the automatic name does not come back (migration 0042 `label_source`).
+- The page shows one profile card per followed trader (account value, positions with price, holdings, value, unrealized result, leverage), named traders first, then position changes grouped per address in the same order.
+
+## Automatic update while the page is open (v0.7.44)
+The page shows a "Live" indicator. Every 45 seconds (hidden tabs skipped) it asks the server to read the least recently read traders (up to 20) if the oldest reading is older than `perpAutoMinutes` (default 5; 0 = redraw only), then redraws from stored data. The server allows one such run at a time and one per minute. The same applies to the Bitcoin page (`btcAutoMinutes`, 15 wallets per round). The scheduler job still does the reading when no page is open. Live mode only.

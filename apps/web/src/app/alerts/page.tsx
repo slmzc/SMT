@@ -15,7 +15,7 @@ import { getT } from "@/lib/lang-server";
 export const metadata: Metadata = { title: "Alerts" };
 export const dynamic = "force-dynamic";
 
-const SAVED: Record<string, string> = { on: "Alerts are ON.", off: "Alerts are OFF. Nothing is sent.", test: "Test message sent. Look in Telegram.", language: "Message language saved.", trendOn: "Trend alerts are ON.", trendOff: "Trend alerts are OFF.", perpsOn: "Top-trader alerts are ON.", perpsOff: "Top-trader alerts are OFF.", btcOn: "Bitcoin alerts are ON.", btcOff: "Bitcoin alerts are OFF." };
+const SAVED: Record<string, string> = { on: "Alerts are ON.", off: "Alerts are OFF. Nothing is sent.", test: "Test message sent. Look in Telegram.", language: "Message language saved.", trendOn: "Trend alerts are ON.", trendOff: "Trend alerts are OFF.", perpsOn: "Top position alerts are ON.", perpsOff: "Top position alerts are OFF.", btcOn: "Bitcoin alerts are ON.", btcOff: "Bitcoin alerts are OFF." };
 
 export default async function AlertsPage({ searchParams }: { searchParams?: Promise<{ saved?: string; error?: string }> }) {
   const sp = (await searchParams) ?? {};
@@ -64,8 +64,8 @@ export default async function AlertsPage({ searchParams }: { searchParams?: Prom
           <form action={setPerpAlertsAction} className="flex flex-wrap items-center gap-2 border-t border-line pt-3 text-sm">
             <input type="hidden" name="on" value={perpsOn ? "0" : "1"} />
             <span className="font-medium">{perpsOn ? t("Also message when top-trader traders change a perp position: ON") : t("Also message when top-trader traders change a perp position: OFF")}</span>
-            <button type="submit" className="btn">{perpsOn ? t("Turn top-trader alerts OFF") : t("Turn top-trader alerts ON")}</button>
-            <p className="w-full text-xs text-muted">{t("Needs alerts ON and the scheduler running (Queue page). See the Top trader perps page.")}</p>
+            <button type="submit" className="btn">{perpsOn ? t("Turn top position alerts OFF") : t("Turn top position alerts ON")}</button>
+            <p className="w-full text-xs text-muted">{t("Needs alerts ON and the scheduler running (Queue page). See the Top position holders page.")}</p>
           </form>
           <form action={setBtcAlertsAction} className="flex flex-wrap items-center gap-2 border-t border-line pt-3 text-sm">
             <input type="hidden" name="on" value={btcOn ? "0" : "1"} />

@@ -988,3 +988,13 @@ describe("Bitcoin tracking (0041)", () => {
     for (const t of ["btc_txs", "btc_balances"]) expect((await db.query(`select 1 from ${t}`)).rows).toHaveLength(0);
   });
 });
+
+describe("Perp trader name source (0042)", () => {
+  it("accepts user, auto and none, and refuses anything else", async () => {
+    const a = "0x" + "c".repeat(40);
+    await db.query("insert into perp_traders (address, source, label, label_source) values ($1, 'manual', 'Pal', 'user')", [a]);
+    for (const s of ["auto", "none"]) await db.query("update perp_traders set label_source = $2 where address = $1", [a, s]);
+    await expect(db.query("update perp_traders set label_source = 'guess' where address = $1", [a])).rejects.toThrow(/check constraint/);
+    await db.query("delete from perp_traders where address = $1", [a]);
+  });
+});

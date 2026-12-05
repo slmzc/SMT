@@ -6,6 +6,7 @@ import {
 import { ALERTS_PERPS_KEY, alertSettings } from "./alerts";
 import { translator } from "./lang";
 import { logger } from "./logger";
+import { savedNames } from "./holder-names";
 import { getConfig, getPerpRepository } from "./repository";
 import { getSettingValues } from "./runtime-settings";
 import { sendTelegram } from "./telegram";
@@ -59,9 +60,30 @@ export async function addManualTrader(address: string, label: string | null): Pr
   const repo = getPerpRepository();
   const existed = (await repo.listTraders()).some((t) => t.address === a);
   await repo.upsertTraders([{ address: a, label: clean, source: "manual", rank: null, accountValue: null, pnlMonth: null, pnlAllTime: null, roiMonth: null }], new Date().toISOString());
-  if (clean) await repo.setTraderLabel(a, clean);
+  if (clean) await repo.setTraderLabel(a, clean, "user");
   if (existed) await repo.setTraderActive(a, true);
   return { existed };
+}
+
+/** Names the app already holds for these wallets (stored labels on the EVM networks, built-in entities). Only fills traders that have no name and whose name the user did not remove. */
+export async function autoNameTraders(repo: PerpRepository): Promise<number> {
+  const bare = (await repo.listTraders()).filter((t) => !t.label && t.labelSource !== "none");
+  if (!bare.length) return 0;
+  let named = 0;
+  const left = new Set(bare.map((t) => t.address));
+  for (const chain of ["ethereum", "base", "bnb"] as const) {
+    if (!left.size) break;
+    const names = await savedNames(chain, [...left]);
+    for (const [address, n] of names) {
+      const clean = n.label.replace(/[\p{Cc}\p{Cf}\s]+/gu, " ").trim().slice(0, 40);
+      const trader = bare.find((t) => t.address === address.toLowerCase());
+      if (!clean || !trader) continue;
+      await repo.setTraderLabel(trader.address, clean, "auto");
+      left.delete(trader.address);
+      named++;
+    }
+  }
+  return named;
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -83,6 +105,7 @@ export async function runPerpScan(opts: { fetchImpl?: typeof fetch; limit?: numb
       out.problem = e instanceof Error ? e.message : "The leaderboard could not be read.";
     }
   }
+  try { if (await autoNameTraders(repo)) traders = await repo.listTraders({ activeOnly: true }); } catch { logger.warn("perps: stored names not applied"); }
   const due = [...traders].sort((a, b) => (a.lastCheckedAt ?? "").localeCompare(b.lastCheckedAt ?? "")).slice(0, opts.limit ?? PER_RUN);
   const diffOpts = { minNotional: v.perpMinPosition ?? DEFAULT_MIN_NOTIONAL, minChangePct: v.perpMinChangePct ?? DEFAULT_MIN_CHANGE_PCT };
   const fresh: PerpEvent[] = [];
@@ -111,7 +134,7 @@ export async function runPerpScan(opts: { fetchImpl?: typeof fetch; limit?: numb
 
 const clean = (s: string) => s.replace(/[\p{Cc}\p{Cf}]/gu, " ").slice(0, 40);
 
-/** Telegram, only when alerts AND top-trader alerts are both ON. One message per run, at most 8 lines. */
+/** Telegram, only when alerts AND top position alerts are both ON. One message per run, at most 8 lines. */
 async function sendPerpAlerts(repo: PerpRepository, events: readonly PerpEvent[], traders: readonly PerpTrader[]): Promise<number> {
   if (!events.length) return 0;
   const s = await alertSettings();
@@ -122,7 +145,7 @@ async function sendPerpAlerts(repo: PerpRepository, events: readonly PerpEvent[]
   const KIND: Record<PerpEvent["kind"], string> = { opened: "OPENED", closed: "CLOSED", increased: "INCREASED", reduced: "REDUCED", flipped: "FLIPPED", leverage: "LEVERAGE CHANGED" };
   const shown = events.slice(0, 8);
   const lines = shown.map((e) => `${e.kind === "closed" ? "⚪" : e.sideAfter === "long" ? "🟢" : "🔴"} ${clean(name.get(e.address) ?? e.address)}: ${t(KIND[e.kind])} ${perpEventText(e)}${e.nearLiquidation ? ` ⚠️ ${t("was near liquidation")}` : ""}`);
-  const text = [`${t("Top-trader positions changed")} (${events.length})`, ...lines, events.length > shown.length ? `+${events.length - shown.length}` : "", t("Observed from public data at the time of the check. Not advice.")].filter(Boolean).join("\n");
+  const text = [`${t("Top position holders changed")} (${events.length})`, ...lines, events.length > shown.length ? `+${events.length - shown.length}` : "", t("Observed from public data at the time of the check. Not advice.")].filter(Boolean).join("\n");
   if (!(await sendTelegram(text)).ok) return 0;
   await repo.markNotified(events.map((e) => e.id), new Date().toISOString());
   return events.length;
@@ -137,9 +160,10 @@ export async function seedDemoPerps(repo: PerpRepository): Promise<void> {
   await repo.upsertTraders([
     { address: a1, label: "Synthetic trader A", source: "leaderboard", rank: 1, accountValue: 4_200_000, pnlMonth: 900_000, pnlAllTime: 3_100_000, roiMonth: 0.27 },
     { address: a2, label: "Synthetic trader B", source: "leaderboard", rank: 2, accountValue: 1_800_000, pnlMonth: 450_000, pnlAllTime: 1_200_000, roiMonth: 0.33 },
-    { address: a3, label: "Synthetic trader C", source: "manual", rank: null, accountValue: 600_000, pnlMonth: null, pnlAllTime: null, roiMonth: null },
+    { address: a3, label: null, source: "manual", rank: null, accountValue: 600_000, pnlMonth: null, pnlAllTime: null, roiMonth: null },
   ], iso(300));
   const P = (coin: string, side: "long" | "short", size: number, value: number, lev: number, pnl: number) => ({ coin, side, size, entryPx: value / size, positionValue: value, unrealizedPnl: pnl, roe: pnl / (value / lev), leverageType: "cross" as const, leverage: lev, liquidationPx: null, marginUsed: value / lev });
+  await repo.setTraderLabel(a3, "My friend (synthetic)", "user");
   await repo.replacePositions(a1, [P("BTC", "long", 25, 2_500_000, 5, 120_000), P("ETH", "short", 400, 1_200_000, 3, -30_000)], iso(200));
   await repo.replacePositions(a2, [P("HYPE", "long", 30_000, 900_000, 4, 80_000), P("BTC", "short", 6, 600_000, 10, 15_000)], iso(90));
   await repo.replacePositions(a3, [P("SOL", "long", 3000, 450_000, 5, 12_000)], iso(30));

@@ -18,7 +18,7 @@ export const MODULES: ModuleDef[] = [
   { slug: "", title: "Overview", group: "Intelligence", milestone: "M15", status: "live", purpose: "Search, shortcuts, latest followed trades; system status and milestone tracker.", planned: [], guardrails: [] },
   { slug: "trending", title: "Trending", group: "Intelligence", milestone: "M15", status: "live", purpose: "Notice tokens whose trading is speeding up now, then look into them.", planned: [], guardrails: [] },
   { slug: "bitcoin", title: "Bitcoin wallets", group: "Intelligence", milestone: "M17", status: "live", purpose: "Follow Bitcoin addresses you name (whales, institutions, exchanges) and see every inflow and outflow.", planned: [], guardrails: [] },
-  { slug: "perps", title: "Top trader perps", group: "Intelligence", milestone: "M16", status: "live", purpose: "Follow the biggest long and short perpetual positions of leaderboard traders on Hyperliquid and see when they open, close or change them.", planned: [], guardrails: [] },
+  { slug: "perps", title: "Top position holders", group: "Intelligence", milestone: "M16", status: "live", purpose: "Follow the biggest long and short perpetual positions of leaderboard traders on Hyperliquid and see when they open, close or change them.", planned: [], guardrails: [] },
   { slug: "explore", title: "Explore", group: "Intelligence", milestone: "M15", status: "live", purpose: "Follow addresses and tokens link by link without saving them.", planned: [], guardrails: [] },
   {
     slug: "radar", title: "Smart Money Radar", group: "Intelligence", milestone: "M4", status: "live", // real page since M4.3; candidate review, history and settings since M4.9; discovery built in M4 (live verification pending, see docs/limitations.md)

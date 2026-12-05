@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { BTC_CATEGORIES, FLOW_WINDOWS, SATS_PER_BTC, summarizeFlows, type BtcStoredTx, type BtcWallet } from "@smia/shared";
+import { BTC_CATEGORIES, FLOW_WINDOWS, SATS_PER_BTC, btcAddressType, btcEntityCards, summarizeFlows, type BtcStoredTx, type BtcWallet } from "@smia/shared";
+import { AutoCheck } from "@/components/auto-check";
 import { BtcTxRow, btc, shortAddr, usdOf } from "@/components/btc-parts";
 import { CopyButton } from "@/components/copy-button";
+import { EntityCard } from "@/components/entity-card";
 import { T } from "@/components/t";
 import { Badge, Notice, PageHeader } from "@/components/ui";
 import { btcPrice, seedDemoBitcoin } from "@/lib/bitcoin";
@@ -10,12 +12,12 @@ import { formatDateTime } from "@/lib/format";
 import { getT } from "@/lib/lang-server";
 import { getBtcRepository, getConfig } from "@/lib/repository";
 import { getSettingValues } from "@/lib/runtime-settings";
-import { addWalletAction, checkNowAction, walletAction } from "./actions";
+import { addWalletAction, autoCheckBitcoinAction, checkNowAction, walletAction } from "./actions";
 
 export const metadata: Metadata = { title: "Bitcoin wallets" };
 export const dynamic = "force-dynamic";
 
-export default async function BitcoinPage({ searchParams }: { searchParams?: Promise<{ saved?: string; error?: string }> }) {
+export default async function BitcoinPage({ searchParams }: { searchParams?: Promise<{ saved?: string; error?: string; add?: string }> }) {
   const sp = (await searchParams) ?? {};
   const t = await getT();
   const demo = getConfig().mode !== "live";
@@ -31,12 +33,15 @@ export default async function BitcoinPage({ searchParams }: { searchParams?: Pro
   }
   const price = demo ? 95_000 : await btcPrice();
   const by = new Map(wallets.map((w) => [w.address, w]));
+  const names = new Map(wallets.map((w) => [w.address, w.label]));
+  const cards = btcEntityCards(wallets);
+  const prefill = sp.add && btcAddressType(sp.add) ? sp.add : "";
   const flows = summarizeFlows(recent.filter((x) => by.has(x.address)).map((x) => ({ category: by.get(x.address)!.category, address: x.address, netSats: x.netSats, inSats: x.inSats, outSats: x.outSats, seenAt: x.firstSeenAt })), new Date());
   const cats = BTC_CATEGORIES.filter((c) => FLOW_WINDOWS.some((w) => flows[w.id][c].txCount > 0));
 
   return (
     <div className="space-y-6">
-      <PageHeader title={<T s={"Bitcoin wallets"} />} subtitle={<T s={"Follow Bitcoin addresses you name (whales, institutions, exchanges) and see every inflow and outflow."} />} />
+      <PageHeader title={<T s={"Bitcoin wallets"} />} subtitle={<T s={"Follow Bitcoin addresses you name (whales, institutions, exchanges) and see every inflow and outflow."} />} actions={<AutoCheck action={autoCheckBitcoinAction} />} />
       {demo ? <Notice tone="warn" title={<T s={"Synthetic examples"} />}><T s={"Demo mode: everything here is made up. Live mode reads public Bitcoin data."} /></Notice> : null}
       {sp.saved ? <Notice tone="good" title={<T s={"Done"} />}>{t(sp.saved)}</Notice> : null}
       {sp.error ? <Notice tone="bad" title={<T s={"Not done"} />}>{sp.error}</Notice> : null}
@@ -45,10 +50,31 @@ export default async function BitcoinPage({ searchParams }: { searchParams?: Pro
         <T s={"Public Bitcoin data from a block explorer. Who owns an address is only what you wrote: the app does not guess owners. Flows are counted when the app first sees a transaction, so the first reading of a wallet is a starting point. A payment shows its net effect: change that returns to the same wallet is already taken off."} />
       </Notice>
 
+      {cards.length ? (
+        <section className="space-y-3" aria-labelledby="ent-h">
+          <h2 id="ent-h" className="sr-only"><T s={"Followed entities"} /></h2>
+          {cards.map((c) => (
+            <EntityCard key={c.name} name={c.name} badge={t("FOLLOWED")} addressCount={c.wallets.length} value={c.incomplete && c.balanceSats === 0 ? null : (usdOf(c.balanceSats, price) ? `$${new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 }).format(Math.round((c.balanceSats / SATS_PER_BTC) * (price ?? 0)))}` : btc(c.balanceSats))}
+              tags={c.categories.map((k) => <Badge key={k}>₿ {t(k)}</Badge>)}
+              subtitle={`${c.incomplete ? t("Some addresses have not been read yet, so the total may be short.") + " " : ""}${t("checked")} ${c.lastCheckedAt ? formatDateTime(c.lastCheckedAt) : "—"}`}>
+              <table className="w-full text-sm">
+                <thead><tr className="text-left text-[11px] uppercase text-muted"><th className="py-1 pr-3">{t("Asset")}</th><th className="pr-3">{t("Price")}</th><th className="pr-3">{t("Holdings")}</th><th>{t("Value")}</th></tr></thead>
+                <tbody>
+                  <tr className="border-t border-line tabular-nums"><td className="py-1.5 pr-3 font-semibold">₿ BTC <span className="text-xs font-normal text-muted">Bitcoin</span></td><td className="pr-3">{price ? `$${Math.round(price).toLocaleString("en-US")}` : "—"}</td><td className="pr-3">{btc(c.balanceSats)}</td><td>{usdOf(c.balanceSats, price) ?? "—"}</td></tr>
+                </tbody>
+              </table>
+              {c.wallets.length > 1 || c.wallets[0] ? (
+                <ul className="mt-3 space-y-1 border-t border-line pt-2 text-xs">{c.wallets.map((w) => (
+                  <li key={w.address} className="flex flex-wrap items-center gap-2"><Link className="font-mono hover:text-accent hover:underline" href={`/bitcoin/${w.address}`}>{shortAddr(w.address)}</Link><CopyButton value={w.address} /><span className="tabular-nums">{w.balanceSats === null ? "—" : btc(w.balanceSats)}</span>{!w.active ? <Badge tone="warn">{t("paused")}</Badge> : null}</li>))}</ul>
+              ) : null}
+            </EntityCard>))}
+        </section>
+      ) : null}
+
       <section className="card card-pad space-y-2" aria-labelledby="add-h">
         <h2 id="add-h" className="font-semibold"><T s={"Follow a Bitcoin wallet"} /></h2>
         <form action={addWalletAction} className="flex flex-wrap items-end gap-2">
-          <label className="text-sm">{t("Bitcoin address")}<input name="address" required className="input mt-1 block w-96 max-w-full font-mono" placeholder="bc1… / 1… / 3…" /></label>
+          <label className="text-sm">{t("Bitcoin address")}<input name="address" required defaultValue={prefill} className="input mt-1 block w-96 max-w-full font-mono" placeholder="bc1… / 1… / 3…" /></label>
           <label className="text-sm">{t("name")}<input name="label" required maxLength={60} className="input mt-1 block w-48" /></label>
           <label className="text-sm">{t("Type")}
             <select name="category" className="input mt-1 block w-40" defaultValue="whale">{BTC_CATEGORIES.map((c) => <option key={c} value={c}>{t(c)}</option>)}</select>
@@ -82,7 +108,7 @@ export default async function BitcoinPage({ searchParams }: { searchParams?: Pro
 
       <section className="card card-pad space-y-2" aria-labelledby="big-h">
         <h2 id="big-h" className="font-semibold"><T s={"Big movements"} /> <span className="text-xs font-normal text-muted">({t("at least")} {v.btcBigTxBtc ?? 1} BTC)</span></h2>
-        {big.length ? <ul>{big.map((x) => <BtcTxRow key={`${x.address}${x.txid}`} tx={x} wallet={by.get(x.address)} t={t} price={price} />)}</ul> : <p className="text-sm text-muted"><T s={"Nothing big recorded yet."} /></p>}
+        {big.length ? <ul>{big.map((x) => <BtcTxRow key={`${x.address}${x.txid}`} tx={x} wallet={by.get(x.address)} t={t} price={price} names={names} />)}</ul> : <p className="text-sm text-muted"><T s={"Nothing big recorded yet."} /></p>}
       </section>
 
       <section className="card card-pad space-y-3" aria-labelledby="w-h">

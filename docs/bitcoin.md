@@ -16,3 +16,6 @@ Follow Bitcoin addresses you name and see every inflow and outflow.
 - Only the newest page of transactions is read per check (up to 3 pages when all are new), so a very busy wallet may lose transactions between two checks; its balance stays right.
 - Not verified against the live explorer from the build sandbox. The explorer's rate limit can slow many wallets.
 - BTC-only. No tokens, no price-impact or "buy/sell" meaning. Exchange or institution names are not built in, because no verified list is bundled.
+
+## Entities (v0.7.43)
+Wallets with the same name form one entity card (total value, address count, portfolio row). Counterparties that are followed wallets are shown by name; any other counterparty has a "name it" link that pre-fills the add form. No owner is ever guessed.

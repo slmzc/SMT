@@ -225,9 +225,13 @@ export function aggregateByCoin(positions: readonly (PerpPosition & { address: s
 
 // ---- stored shapes -------------------------------------------------------------------------------------------------------------
 
+/** Where a trader's name came from: the user, the app (leaderboard name or a stored label), or "none" = the user removed it and it must not come back by itself. */
+export type PerpLabelSource = "user" | "auto" | "none";
+
 export interface PerpTrader {
   address: string;
   label: string | null;
+  labelSource: PerpLabelSource | null;
   source: "leaderboard" | "manual";
   rank: number | null;
   accountValue: number | null;
@@ -266,10 +270,10 @@ export interface PerpHistoryPoint {
 
 export interface PerpRepository {
   listTraders(opts?: { activeOnly?: boolean }): Promise<PerpTrader[]>;
-  /** Adds new traders and refreshes the figures of existing leaderboard ones; never changes `active`, `label` of a manual one, or a trader's state. */
+  /** Adds new traders and refreshes the figures of existing leaderboard ones. A name given here is automatic: it never replaces the user's name and never returns after the user removed it. */
   upsertTraders(traders: readonly Pick<PerpTrader, "address" | "label" | "source" | "rank" | "accountValue" | "pnlMonth" | "pnlAllTime" | "roiMonth">[], now: string): Promise<void>;
   setTraderActive(address: string, active: boolean): Promise<void>;
-  setTraderLabel(address: string, label: string | null): Promise<void>;
+  setTraderLabel(address: string, label: string | null, source: PerpLabelSource): Promise<void>;
   removeTrader(address: string): Promise<void>;
   markChecked(address: string, o: { at: string; error: string | null; baselineDone: boolean; accountValue?: number | null }): Promise<void>;
   listPositions(address?: string): Promise<PerpStoredPosition[]>;
@@ -294,12 +298,14 @@ export class MemoryPerpRepository implements PerpRepository {
   async upsertTraders(list: Parameters<PerpRepository["upsertTraders"]>[0], now: string) {
     for (const t of list) {
       const cur = this.traders.get(t.address);
-      if (cur) this.traders.set(t.address, { ...cur, rank: t.rank ?? cur.rank, accountValue: t.accountValue ?? cur.accountValue, pnlMonth: t.pnlMonth ?? cur.pnlMonth, pnlAllTime: t.pnlAllTime ?? cur.pnlAllTime, roiMonth: t.roiMonth ?? cur.roiMonth, label: cur.label ?? t.label });
-      else this.traders.set(t.address, { ...t, active: true, addedAt: now, lastCheckedAt: null, lastError: null, baselineDone: false });
+      if (cur) {
+        const give = !cur.label && cur.labelSource !== "none" && !!t.label;
+        this.traders.set(t.address, { ...cur, rank: t.rank ?? cur.rank, accountValue: t.accountValue ?? cur.accountValue, pnlMonth: t.pnlMonth ?? cur.pnlMonth, pnlAllTime: t.pnlAllTime ?? cur.pnlAllTime, roiMonth: t.roiMonth ?? cur.roiMonth, label: give ? t.label : cur.label, labelSource: give ? "auto" : cur.labelSource });
+      } else this.traders.set(t.address, { ...t, labelSource: t.label ? "auto" : null, active: true, addedAt: now, lastCheckedAt: null, lastError: null, baselineDone: false });
     }
   }
   async setTraderActive(address: string, active: boolean) { const t = this.traders.get(address); if (t) t.active = active; }
-  async setTraderLabel(address: string, label: string | null) { const t = this.traders.get(address); if (t) t.label = label; }
+  async setTraderLabel(address: string, label: string | null, source: PerpLabelSource) { const t = this.traders.get(address); if (t) { t.label = label; t.labelSource = source; } }
   async removeTrader(address: string) {
     this.traders.delete(address);
     for (const k of [...this.positions.keys()]) if (k.startsWith(`${address}|`)) this.positions.delete(k);
@@ -349,4 +355,34 @@ export function perpEventText(e: Pick<PerpChange, "kind" | "coin" | "sideBefore"
     case "flipped": return `${e.coin} ${e.sideBefore}→${e.sideAfter} ${usd(e.notionalAfter)}`;
     default: return `${e.coin} ${side} ${usd(e.notionalBefore)}→${usd(e.notionalAfter)}`;
   }
+}
+
+// ---- entity cards (the portfolio view of one followed trader) ---------------------------------------------------------------------------
+
+export interface PerpEntityCard {
+  address: string;
+  name: string | null;
+  labelSource: PerpLabelSource | null;
+  named: boolean;
+  accountValue: number | null;
+  totalNotional: number;
+  unrealizedPnl: number;
+  positions: (PerpPosition & { markPx: number | null })[];
+  active: boolean;
+}
+
+/** One card per trader, named ones first (by account value), then the others (by account value). */
+export function perpEntityCards(traders: readonly PerpTrader[], positions: readonly (PerpPosition & { address: string })[]): PerpEntityCard[] {
+  const by = new Map<string, (PerpPosition & { address: string })[]>();
+  for (const p of positions) by.set(p.address, [...(by.get(p.address) ?? []), p]);
+  return traders
+    .map((t): PerpEntityCard => {
+      const list = (by.get(t.address) ?? []).sort((a, b) => b.positionValue - a.positionValue);
+      return {
+        address: t.address, name: t.label, labelSource: t.labelSource, named: !!t.label || t.source === "manual", accountValue: t.accountValue,
+        totalNotional: list.reduce((n, p) => n + p.positionValue, 0), unrealizedPnl: list.reduce((n, p) => n + (p.unrealizedPnl ?? 0), 0),
+        positions: list.map((p) => ({ ...p, markPx: p.size > 0 ? p.positionValue / p.size : null })), active: t.active,
+      };
+    })
+    .sort((a, b) => Number(b.named) - Number(a.named) || (b.accountValue ?? 0) - (a.accountValue ?? 0));
 }

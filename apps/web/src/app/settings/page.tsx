@@ -25,7 +25,7 @@ const NOTES: Record<SettingGroupId, string> = {
   extraction: "Used by the next extraction run. Buyers already stored are re-ranked with the new bounds when their token is extracted again.",
   lifecycle: "Used the next time a wallet is re-evaluated. Existing tiers do not change until then.",
   consensus: "Used the next time signals are recalculated.",
-  perps: "Used by the next Top trader perps check. Public Hyperliquid data; no key. Positions are read at each check, so changes between two checks are not seen.",
+  perps: "Used by the next Top position holders check. Public Hyperliquid data; no key. Positions are read at each check, so changes between two checks are not seen.",
   bitcoin: "Used by the next Bitcoin check. Public block explorer data (mempool.space); no key. Amounts are in BTC.",
   alerts: "Used when alerts are ON. Switch them on or off on the Alerts page.",
   providers: "Outside services asked for market data. DexScreener is asked first; the others only for what is missing. Saved results stay when a service is switched off.",
@@ -50,7 +50,7 @@ export default async function SettingsPage({ searchParams }: { searchParams?: Pr
     qualifiedConfidence: DEFAULT_LIFECYCLE_CONFIG.minConfidence.qualified, eliteConfidence: DEFAULT_LIFECYCLE_CONFIG.minConfidence.elite,
     consensusWindowMinutes: DEFAULT_CONSENSUS_CONFIG.windowMinutes, consensusCooldownMinutes: DEFAULT_CONSENSUS_CONFIG.cooldownMinutes,
     consensusMinGroups: DEFAULT_CONSENSUS_CONFIG.minGroups,
-    useDexScreener: 1, useGeckoTerminal: 1, useAlchemyPrices: 1, useGoPlus: 1, autoLoadReads: 1, holdersShown: 10, buyersShown: 20, perpTraders: 30, perpMinAccount: 250000, perpMinPosition: 50000, perpMinChangePct: 10, btcAlertMinBtc: 10, btcBigTxBtc: 1,
+    useDexScreener: 1, useGeckoTerminal: 1, useAlchemyPrices: 1, useGoPlus: 1, autoLoadReads: 1, holdersShown: 10, buyersShown: 20, perpTraders: 30, perpMinAccount: 250000, perpMinPosition: 50000, perpMinChangePct: 10, btcAlertMinBtc: 10, perpAutoMinutes: 5, btcAutoMinutes: 5, btcBigTxBtc: 1,
     alertMinBuyers: 2, alertMinSellers: 1, alertSkipBots: 1,
   };
   const secrets: [string, boolean][] = [

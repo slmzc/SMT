@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MemoryPerpRepository, aggregateByCoin, diffPositions, parseLeaderboard, parsePerpAccount, selectSmartTraders, type PerpPosition } from "../src";
+import { MemoryPerpRepository, perpEntityCards, aggregateByCoin, diffPositions, parseLeaderboard, parsePerpAccount, selectSmartTraders, type PerpPosition } from "../src";
 
 const A = "0x" + "1".repeat(40);
 const pos = (coin: string, side: "long" | "short", size: number, value: number, extra: Partial<PerpPosition> = {}): PerpPosition => ({
@@ -84,5 +84,18 @@ describe("MemoryPerpRepository", () => {
     await r.removeTrader(A);
     expect(await r.listTraders()).toEqual([]);
     expect(await r.listEvents()).toEqual([]);
+  });
+});
+
+describe("perpEntityCards", () => {
+  it("puts named traders first and adds up each trader's positions", async () => {
+    const r = new MemoryPerpRepository();
+    const [X, Y] = ["0x" + "5".repeat(40), "0x" + "6".repeat(40)];
+    await r.upsertTraders([{ address: X, label: null, source: "leaderboard", rank: 1, accountValue: 9_000_000, pnlMonth: 1, pnlAllTime: 1, roiMonth: 1 }, { address: Y, label: "Named", source: "leaderboard", rank: 2, accountValue: 1_000_000, pnlMonth: 1, pnlAllTime: 1, roiMonth: 1 }], "t0");
+    const cards = perpEntityCards(await r.listTraders(), [{ ...pos("BTC", "long", 2, 200_000, { unrealizedPnl: 50 }), address: Y }, { ...pos("ETH", "short", 10, 30_000, { unrealizedPnl: -10 }), address: Y }]);
+    expect(cards.map((c) => c.address)).toEqual([Y, X]);
+    expect(cards[0]).toMatchObject({ named: true, totalNotional: 230_000, unrealizedPnl: 40 });
+    expect(cards[0]!.positions[0]).toMatchObject({ coin: "BTC", markPx: 100_000 });
+    expect(cards[1]!.named).toBe(false);
   });
 });

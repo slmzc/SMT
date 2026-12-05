@@ -318,3 +318,32 @@ export class MemoryBtcRepository implements BtcRepository {
   async addBalance(p: BtcBalancePoint) { this.balances.push({ ...p }); }
   async listBalances(address: string, limit = 200) { return this.balances.filter((b) => b.address === address).sort((a, b) => b.observedAt.localeCompare(a.observedAt)).slice(0, limit); }
 }
+
+// ---- entity cards ---------------------------------------------------------------------------------------------------------------------
+
+export interface BtcEntityCard {
+  /** The shared name. Wallets the user gave the same name form one entity (for example one exchange with many addresses). */
+  name: string;
+  categories: BtcCategory[];
+  wallets: BtcWallet[];
+  balanceSats: number;
+  /** True when at least one address has not been read yet, so the total may be short. */
+  incomplete: boolean;
+  lastCheckedAt: string | null;
+}
+
+/** Groups wallets by name (case-insensitive), biggest balance first. */
+export function btcEntityCards(wallets: readonly BtcWallet[]): BtcEntityCard[] {
+  const by = new Map<string, BtcWallet[]>();
+  for (const w of wallets) {
+    const key = w.label.trim().toLowerCase();
+    by.set(key, [...(by.get(key) ?? []), w]);
+  }
+  return [...by.values()]
+    .map((list): BtcEntityCard => ({
+      name: list[0]!.label, categories: [...new Set(list.map((w) => w.category))], wallets: [...list].sort((a, b) => (b.balanceSats ?? 0) - (a.balanceSats ?? 0)),
+      balanceSats: list.reduce((n, w) => n + (w.balanceSats ?? 0), 0), incomplete: list.some((w) => w.balanceSats === null),
+      lastCheckedAt: list.map((w) => w.lastCheckedAt).filter((x): x is string => !!x).sort().at(-1) ?? null,
+    }))
+    .sort((a, b) => b.balanceSats - a.balanceSats);
+}

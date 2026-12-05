@@ -21,7 +21,8 @@ export default async function BtcWalletPage({ params }: { params: Promise<{ addr
   const repo = getBtcRepository();
   const wallet = (await repo.listWallets()).find((w) => w.address === address);
   if (!wallet) notFound();
-  const [txs, balances] = await Promise.all([repo.listTxs({ address, limit: 200 }), repo.listBalances(address, 60)]);
+  const [txs, balances, all] = await Promise.all([repo.listTxs({ address, limit: 200 }), repo.listBalances(address, 60), repo.listWallets()]);
+  const names = new Map(all.map((w) => [w.address, w.label]));
   const price = getConfig().mode === "live" ? await btcPrice() : 95_000;
   const inTotal = txs.reduce((n, x) => n + x.inSats, 0), outTotal = txs.reduce((n, x) => n + x.outSats, 0);
   return (
@@ -33,7 +34,7 @@ export default async function BtcWalletPage({ params }: { params: Promise<{ addr
       </section>
       <section className="card card-pad space-y-2" aria-labelledby="t-h">
         <h2 id="t-h" className="font-semibold"><T s={"Transactions"} /></h2>
-        {txs.length ? <ul>{txs.map((x) => <BtcTxRow key={x.txid} tx={x} t={t} price={price} />)}</ul> : <p className="text-sm text-muted"><T s={"No transactions stored yet."} /></p>}
+        {txs.length ? <ul>{txs.map((x) => <BtcTxRow key={x.txid} tx={x} t={t} price={price} names={names} />)}</ul> : <p className="text-sm text-muted"><T s={"No transactions stored yet."} /></p>}
       </section>
       <section className="card card-pad space-y-2" aria-labelledby="b-h">
         <h2 id="b-h" className="font-semibold"><T s={"Balance over time"} /></h2>
