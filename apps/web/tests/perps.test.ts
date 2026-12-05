@@ -63,3 +63,31 @@ describe("smart-money scan", () => {
     expect((await (state.repo as MemoryPerpRepository).listTraders()).map((t) => [t.address.slice(0, 4), t.label])).toContainEqual(["0xbb", "Big whale"]);
   });
 });
+
+describe("perps actions", () => {
+  it("lets a redirect pass instead of reporting it as an error", async () => {
+    vi.resetModules();
+    vi.doMock("next/cache", () => ({ revalidatePath: () => undefined }));
+    vi.doMock("next/navigation", () => ({ redirect: (to: string) => { throw Object.assign(new Error("NEXT_REDIRECT"), { digest: `NEXT_REDIRECT;replace;${to};307;` }); } }));
+    vi.doMock("@/lib/repository", () => ({ getConfig: () => ({ mode: "live" }), getPerpRepository: () => state.repo }));
+    const { addTraderAction } = await import("@/app/perps/actions");
+    const f = new FormData(); f.set("address", "0x" + "c".repeat(40)); f.set("label", "Pal");
+    await expect(addTraderAction(f)).rejects.toMatchObject({ digest: expect.stringContaining("/perps?saved=added") });
+  });
+});
+
+describe("adding a wallet that is already followed", () => {
+  it("names the existing entry instead of listing it twice", async () => {
+    vi.resetModules();
+    const repo = new MemoryPerpRepository();
+    const X = "0x" + "9".repeat(40);
+    await repo.upsertTraders([{ address: X, label: null, source: "leaderboard", rank: 4, accountValue: 5, pnlMonth: 1, pnlAllTime: 1, roiMonth: 1 }], "t0");
+    await repo.setTraderActive(X, false);
+    state.repo = repo;
+    const { addManualTrader } = await import("@/lib/perps");
+    expect(await addManualTrader(X.toUpperCase().replace("0X", "0x"), "My friend")).toEqual({ existed: true });
+    const list = await repo.listTraders();
+    expect(list).toHaveLength(1);
+    expect(list[0]).toMatchObject({ label: "My friend", source: "leaderboard", rank: 4, active: true });
+  });
+});

@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.7.41] - 2026-12-05
+
+Adding a wallet that is already followed names the existing entry (no duplicate, resumes it if paused). Fix: Smart money perps buttons (Check now, add wallet, rename, pause, remove) showed a false 'NEXT_REDIRECT' error; the redirect is no longer treated as a failure.
+
 ## [0.7.40] - 2026-12-05
 
 Smart money perps: follows the biggest long/short perpetual positions of Hyperliquid leaderboard traders (and wallets you add and name), tells opened/closed/increased/reduced/flipped/leverage changes, stores positions, events and readings (migration 0040), scheduler job, optional Telegram alerts (off by default).

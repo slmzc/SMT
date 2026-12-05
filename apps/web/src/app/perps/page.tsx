@@ -37,7 +37,7 @@ export default async function PerpsPage({ searchParams }: { searchParams?: Promi
     <div className="space-y-6">
       <PageHeader title={<T s={"Top trader perps"} />} subtitle={<T s={"The biggest long and short perpetual positions of leaderboard traders on Hyperliquid, and what they open, close or change."} />} />
       {demo ? <Notice tone="warn" title={<T s={"Synthetic examples"} />}><T s={"Demo mode: everything here is made up. Live mode reads public Hyperliquid data."} /></Notice> : null}
-      {sp.saved ? <Notice tone="good" title={<T s={"Done"} />}>{sp.saved}</Notice> : null}
+      {sp.saved ? <Notice tone="good" title={<T s={"Done"} />}>{t(sp.saved)}</Notice> : null}
       {sp.error ? <Notice tone="bad" title={<T s={"Not done"} />}>{sp.error}</Notice> : null}
       {problem ? <Notice tone="bad" title={<T s={"Not available"} />}>{t(problem)}</Notice> : null}
       <Notice title={<T s={"What this is"} />}>

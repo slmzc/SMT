@@ -11,7 +11,10 @@ const done = (q: string): never => {
   revalidatePath("/perps");
   redirect(`/perps?${q}`);
 };
+/** redirect() works by throwing; it must not be mistaken for a failure. */
+const isRedirect = (e: unknown) => typeof (e as { digest?: unknown } | null)?.digest === "string" && String((e as { digest: string }).digest).startsWith("NEXT_REDIRECT");
 const fail = (e: unknown, what: string) => {
+  if (isRedirect(e)) throw e;
   logger.error(`perps: ${what} failed`, { error: e instanceof Error ? e.name : "error" });
   return `error=${encodeURIComponent(e instanceof Error ? e.message.slice(0, 200) : "That did not work.")}`;
 };
@@ -36,8 +39,8 @@ export async function refreshLeaderboardAction(): Promise<void> {
 
 export async function addTraderAction(formData: FormData): Promise<void> {
   try {
-    await addManualTrader(String(formData.get("address") ?? ""), String(formData.get("label") ?? "") || null);
-    return done("saved=added");
+    const r = await addManualTrader(String(formData.get("address") ?? ""), String(formData.get("label") ?? "") || null);
+    return done(`saved=${r.existed ? "already followed: the name was saved on the existing entry" : "added"}`);
   } catch (e) { return done(fail(e, "add")); }
 }
 

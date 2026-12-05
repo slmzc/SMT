@@ -51,13 +51,17 @@ export async function refreshLeaderboard(repo: PerpRepository, fetchImpl: typeof
   return { read: rows.length, picked: picks.length };
 }
 
-export async function addManualTrader(address: string, label: string | null): Promise<void> {
+/** A wallet that is already followed (for example from the leaderboard) is not added a second time: it keeps its place and gets the user's name. */
+export async function addManualTrader(address: string, label: string | null): Promise<{ existed: boolean }> {
   const a = address.trim().toLowerCase();
   if (!isPerpAddress(a)) throw new Error("That is not a wallet address (0x followed by 40 letters or digits).");
   const clean = label?.replace(/[\p{Cc}\p{Cf}\s]+/gu, " ").trim().slice(0, 40) || null;
   const repo = getPerpRepository();
+  const existed = (await repo.listTraders()).some((t) => t.address === a);
   await repo.upsertTraders([{ address: a, label: clean, source: "manual", rank: null, accountValue: null, pnlMonth: null, pnlAllTime: null, roiMonth: null }], new Date().toISOString());
   if (clean) await repo.setTraderLabel(a, clean);
+  if (existed) await repo.setTraderActive(a, true);
+  return { existed };
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
