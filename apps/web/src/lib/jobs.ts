@@ -12,6 +12,7 @@ import {
 } from "./repository";
 import { getRuntimeConfig, getSchedulerSettings } from "./runtime-settings";
 import { recomputeSignals } from "./signals";
+import { runBtcScan } from "./bitcoin";
 import { runPerpScan } from "./perps";
 import { runTrendScan } from "./trending";
 import { queueQualifiedTokens } from "./token-candidate-queue";
@@ -110,6 +111,14 @@ export const JOB_HANDLERS: JobHandlers = {
     const r = await runTrendScan();
     if (!r.read) return skip("No pool list was read (GeckoTerminal switched off or not answering).");
     return ok(`${r.read} chains read, ${r.starting} starting to move, ${r.sent} alerts sent.`);
+  },
+  bitcoin: async () => {
+    const cfg = await getRuntimeConfig();
+    if (cfg.mode !== "live") return skip(NEEDS_LIVE);
+    const r = await runBtcScan();
+    if (!r.checked && !r.failed) return skip("No Bitcoin wallets are followed yet (Bitcoin wallets page).");
+    if (r.failed && !r.checked) throw new Error("The Bitcoin explorer could not be read for any wallet.");
+    return ok(`${r.checked} wallets read, ${r.newTxs} new transactions, ${r.failed} failed, ${r.sent} alerts sent.`);
   },
   perps: async () => {
     const cfg = await getRuntimeConfig();

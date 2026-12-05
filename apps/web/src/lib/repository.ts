@@ -3,6 +3,8 @@ import { MemoryAnalysisSnapshotRepository, type AnalysisSnapshotRepository } fro
 import { SupabaseAnalysisSnapshotRepository } from "./supabase-snapshots";
 import { MemoryPerpRepository, type PerpRepository } from "@smia/shared";
 import { SupabasePerpRepository } from "./supabase-perps";
+import { MemoryBtcRepository, type BtcRepository } from "@smia/shared";
+import { SupabaseBtcRepository } from "./supabase-btc";
 import { MemoryClusterRepository, type ClusterRepository, MemoryDiscoveryRepository, MemoryWalletRepository, seedSynthetic, type DiscoveryRepository, type WalletRepository } from "@smia/shared";
 import { loadConfig, type AppConfig } from "./env";
 import { SupabaseWalletRepository } from "./supabase-repository";
@@ -389,4 +391,12 @@ export function getPerpRepository(): PerpRepository {
   const gg = globalThis as unknown as { __smiaPerps?: PerpRepository };
   gg.__smiaPerps ??= cfg.mode === "live" ? new SupabasePerpRepository(cfg.supabaseUrl!, cfg.supabaseKey!) : new MemoryPerpRepository();
   return gg.__smiaPerps;
+}
+
+/** Bitcoin wallets followed by name. Demo mode keeps them in memory with clearly synthetic examples (see lib/bitcoin.ts). */
+export function getBtcRepository(): BtcRepository {
+  const cfg = getConfig();
+  const gg = globalThis as unknown as { __smiaBtc?: BtcRepository };
+  gg.__smiaBtc ??= cfg.mode === "live" ? new SupabaseBtcRepository(cfg.supabaseUrl!, cfg.supabaseKey!) : new MemoryBtcRepository();
+  return gg.__smiaBtc;
 }

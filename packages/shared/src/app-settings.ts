@@ -14,6 +14,7 @@ export const SETTING_GROUPS = [
   { id: "lifecycle", title: "Wallet qualification thresholds" },
   { id: "consensus", title: "Consensus signals" },
   { id: "perps", title: "Smart-money perp positions" },
+  { id: "bitcoin", title: "Bitcoin tracking" },
   { id: "alerts", title: "Alert rules" },
   { id: "providers", title: "Data providers" },
 ] as const;
@@ -59,6 +60,8 @@ export const SETTING_DEFS: readonly SettingDef[] = [
   def("perps", "perpMinAccount", "Smallest account value (USD) a leaderboard trader needs to be followed", 0, 100000000),
   def("perps", "perpMinPosition", "Smallest position (USD) that is reported when it opens, closes or changes", 1000, 1000000000),
   def("perps", "perpMinChangePct", "A size change below this share of the earlier size is not reported (percent)", 1, 100),
+  def("bitcoin", "btcAlertMinBtc", "Smallest Bitcoin movement (BTC) that is messaged when alerts are on", 0.1, 100000, "Smaller movements are still stored and shown.", 0.1),
+  def("bitcoin", "btcBigTxBtc", "Movements of at least this many BTC are listed as big transactions", 0.1, 100000, undefined, 0.1),
   def("providers", "autoLoadReads", "Load early buyers, big holders, risk checks and other networks by themselves when a token page opens (0 = only when asked, 1 = automatic)", 0, 1, "Saved results cost nothing. A first read of a token uses a few calls of the daily key budget, once per token."),
   def("providers", "useGoPlus", "GoPlus: EVM token risk report (0 = off, 1 = on)", 0, 1, "No key. Sends the token address to GoPlus."),
 ];

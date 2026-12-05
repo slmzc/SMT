@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.7.42] - 2026-12-05
+
+Bitcoin wallets: follow Bitcoin addresses by name and type (whale, institution, exchange, miner, personal), every inflow/outflow per transaction (net of change), 24h/7d/30d flows per type, big movements, balance history (migration 0041), scheduler job, optional Telegram alerts (off by default).
+
 ## [0.7.41] - 2026-12-05
 
 Adding a wallet that is already followed names the existing entry (no duplicate, resumes it if paused). Fix: Smart money perps buttons (Check now, add wallet, rename, pause, remove) showed a false 'NEXT_REDIRECT' error; the redirect is no longer treated as a failure.

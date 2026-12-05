@@ -97,3 +97,4 @@ export * from "./holders";
 export * from "./cross-chain";
 export * from "./holder-names";
 export * from "./perps";
+export * from "./bitcoin";

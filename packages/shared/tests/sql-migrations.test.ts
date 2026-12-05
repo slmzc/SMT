@@ -974,3 +974,17 @@ describe("Smart-money perpetual positions (0040)", () => {
     for (const t of ["perp_positions", "perp_events", "perp_history"]) expect((await db.query(`select 1 from ${t}`)).rows).toHaveLength(0);
   });
 });
+
+describe("Bitcoin tracking (0041)", () => {
+  const W = "1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa";
+  const T = "a".repeat(64);
+  it("stores wallets, transactions and balances, and removes them together", async () => {
+    await db.query("insert into btc_wallets (address, label, category) values ($1, 'Satoshi era', 'whale')", [W]);
+    await db.query("insert into btc_txs (address, txid, confirmed, in_sats, out_sats, net_sats, direction, first_seen_at) values ($1,$2,true,5,0,5,'in',now())", [W, T]);
+    await db.query("insert into btc_balances (address, observed_at, balance_sats) values ($1, now(), 5)", [W]);
+    await expect(db.query("insert into btc_wallets (address, label, category) values ('1111111111111111111111', 'x', 'bank')")).rejects.toThrow(/check constraint/);
+    await expect(db.query("insert into btc_txs (address, txid, confirmed, in_sats, out_sats, net_sats, direction, first_seen_at) values ($1,'nope',true,1,0,1,'in',now())", [W])).rejects.toThrow(/check constraint/);
+    await db.query("delete from btc_wallets where address = $1", [W]);
+    for (const t of ["btc_txs", "btc_balances"]) expect((await db.query(`select 1 from ${t}`)).rows).toHaveLength(0);
+  });
+});

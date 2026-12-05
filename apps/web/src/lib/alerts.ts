@@ -22,6 +22,8 @@ export const ALERTS_TAMIL_KEY = "alertsTamil";
 export const ALERTS_TREND_KEY = "alertsTrend";
 /** Present (1) = also message when followed top-trader traders open, close or change a perpetual position. Needs the main switch too. Absent means OFF. */
 export const ALERTS_PERPS_KEY = "alertsPerps";
+/** Present (1) = also message when a followed Bitcoin wallet receives or sends at least the set amount. Needs the main switch too. Absent means OFF. */
+export const ALERTS_BTC_KEY = "alertsBitcoin";
 const PER_RUN = 5;
 const MEASURE_PER_RUN = 30;
 

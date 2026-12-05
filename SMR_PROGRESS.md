@@ -301,3 +301,6 @@ v0.7.40 Smart money perps (Hyperliquid public API)
 
 ## Checkpoint v0.7.41 (2026-12-05)
 v0.7.41 perps action redirect fix
+
+## Checkpoint v0.7.42 (2026-12-05)
+v0.7.42 Bitcoin wallet tracking
