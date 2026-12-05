@@ -2,11 +2,11 @@ import type { ReactNode } from "react";
 import { Badge } from "@/components/ui";
 
 /** The profile header of a followed entity: a name, what kind of thing it is, how many addresses, its total value, then a table of what it holds. */
-export function EntityCard({ name, badge, addressCount, value, tags, subtitle, children }: {
-  name: ReactNode; badge: string; addressCount?: number; value: string | null; tags?: ReactNode[]; subtitle?: ReactNode; children?: ReactNode;
+export function EntityCard({ name, badge, addressCount, value, tags, subtitle, children, search }: {
+  search?: string; name: ReactNode; badge: string; addressCount?: number; value: string | null; tags?: ReactNode[]; subtitle?: ReactNode; children?: ReactNode;
 }) {
   return (
-    <article className="card overflow-hidden">
+    <article className="card overflow-hidden" data-card data-search={search?.toLowerCase()}>
       <header className="space-y-2 border-b border-line p-4">
         <div className="flex flex-wrap items-center gap-2">
           <h3 className="text-lg font-semibold tracking-tight sm:text-xl">{name}</h3>

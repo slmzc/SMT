@@ -66,14 +66,15 @@ describe("smart-money scan", () => {
 });
 
 describe("perps actions", () => {
-  it("lets a redirect pass instead of reporting it as an error", async () => {
+  it("answers in place with a message instead of navigating", async () => {
     vi.resetModules();
     vi.doMock("next/cache", () => ({ revalidatePath: () => undefined }));
-    vi.doMock("next/navigation", () => ({ redirect: (to: string) => { throw Object.assign(new Error("NEXT_REDIRECT"), { digest: `NEXT_REDIRECT;replace;${to};307;` }); } }));
     vi.doMock("@/lib/repository", () => ({ getConfig: () => ({ mode: "live" }), getPerpRepository: () => state.repo }));
     const { addTraderAction } = await import("@/app/perps/actions");
     const f = new FormData(); f.set("addresses", "0x" + "c".repeat(40)); f.set("label", "Pal");
-    await expect(addTraderAction(f)).rejects.toMatchObject({ digest: expect.stringContaining("/perps?saved=added%201") });
+    expect(await addTraderAction(null, f)).toMatchObject({ ok: true, message: "added 1, already followed 0" });
+    const bad = new FormData(); bad.set("addresses", "nope"); bad.set("label", "Pal");
+    expect(await addTraderAction(null, bad)).toMatchObject({ ok: false, message: expect.stringContaining("None of the entries") });
   });
 });
 

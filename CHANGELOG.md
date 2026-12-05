@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.7.46] - 2026-12-05
+
+Top position holders cards: newest 5 changes on top (rest folded), positions biggest first with the first 10 shown (rest folded), phone-friendly table; summary tiles and a filter box on the Top position holders page; Bitcoin entity cards show their recent movements on top; forms on both pages (check, add, rename, pause, remove) now work in place with a message and no page change; front page gets a live 'what the followed whales did lately' panel and redraws itself; Top position holders and Bitcoin wallets moved into the everyday menu; '/' focuses the search box; messages appear as short toasts. Fixed: the automatic update timer on Top position holders and Bitcoin wallets restarted itself after every redraw and kept the page busy; it now keeps one steady timer.
+
 ## [0.7.45] - 2026-12-05
 
 Top position holders: position changes now sit inside each trader's card; traders with the same name form one entity (one card, all their wallets). Add many wallet addresses at once under one name (Hyperliquid wallets and Bitcoin addresses), and add more addresses to an existing entity from its card.

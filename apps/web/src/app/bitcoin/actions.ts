@@ -1,54 +1,54 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { btcAddressType, normalizeBtcAddress } from "@smia/shared";
+import { throttledScan } from "@/lib/auto-scan";
 import { addBtcWallet, addBtcWallets, addedMessage, runBtcScan } from "@/lib/bitcoin";
 import { logger } from "@/lib/logger";
-import { throttledScan } from "@/lib/auto-scan";
 import { getBtcRepository, getConfig } from "@/lib/repository";
 import { getSettingValues } from "@/lib/runtime-settings";
 
-const done = (q: string): never => {
+/** What a form gets back: the page redraws in place and shows the message; nothing navigates. */
+export interface ActionState { ok: boolean; message: string; at: number }
+const reply = (ok: boolean, message: string): ActionState => {
   revalidatePath("/bitcoin");
-  redirect(`/bitcoin?${q}`);
+  revalidatePath("/");
+  return { ok, message, at: Date.now() };
 };
-/** redirect() works by throwing; it must not be mistaken for a failure. */
-const isRedirect = (e: unknown) => typeof (e as { digest?: unknown } | null)?.digest === "string" && String((e as { digest: string }).digest).startsWith("NEXT_REDIRECT");
 const fail = (e: unknown, what: string) => {
-  if (isRedirect(e)) throw e;
   logger.error(`bitcoin: ${what} failed`, { error: e instanceof Error ? e.name : "error" });
-  return `error=${encodeURIComponent(e instanceof Error ? e.message.slice(0, 200) : "That did not work.")}`;
+  return reply(false, e instanceof Error ? e.message.slice(0, 200) : "That did not work.");
 };
 
-export async function addWalletAction(formData: FormData): Promise<void> {
+export async function addWalletAction(_prev: ActionState | null, formData: FormData): Promise<ActionState> {
   try {
     const r = await addBtcWallets(String(formData.get("addresses") ?? ""), String(formData.get("label") ?? ""), String(formData.get("category") ?? "other"));
-    if (!r.added && !r.existed) return done(`error=${encodeURIComponent(`None of the addresses is a valid Bitcoin address (${r.invalid.slice(0, 3).join(", ")}). Only mainnet addresses are accepted.`)}`);
-    return done(`saved=${encodeURIComponent(addedMessage(r))}${r.invalid.length ? `&error=${encodeURIComponent("Some entries are not valid Bitcoin addresses and were skipped.")}` : ""}`);
-  } catch (e) { return done(fail(e, "add")); }
+    if (!r.added && !r.existed) return reply(false, `None of the addresses is a valid Bitcoin address (${r.invalid.slice(0, 3).join(", ")}). Only mainnet addresses are accepted.`);
+    return reply(true, addedMessage(r));
+  } catch (e) { return fail(e, "add"); }
 }
 
-export async function checkNowAction(): Promise<void> {
-  if (getConfig().mode !== "live") return done("error=" + encodeURIComponent("Reading Bitcoin needs live mode. Demo mode shows synthetic examples only."));
+export async function checkNowAction(): Promise<ActionState> {
+  if (getConfig().mode !== "live") return reply(false, "Reading Bitcoin needs live mode. Demo mode shows synthetic examples only.");
   try {
     const r = await runBtcScan({ limit: 30 });
-    return done(`saved=${encodeURIComponent(`checked ${r.checked}, failed ${r.failed}, new transactions ${r.newTxs}`)}`);
-  } catch (e) { return done(fail(e, "check")); }
+    return reply(true, `checked ${r.checked}, failed ${r.failed}, new transactions ${r.newTxs}`);
+  } catch (e) { return fail(e, "check"); }
 }
 
-export async function walletAction(formData: FormData): Promise<void> {
+export async function walletAction(_prev: ActionState | null, formData: FormData): Promise<ActionState> {
   const address = normalizeBtcAddress(String(formData.get("address") ?? ""));
   const op = String(formData.get("op") ?? "");
-  if (!btcAddressType(address)) return done("");
+  if (!btcAddressType(address)) return reply(false, "That is not a valid Bitcoin address.");
   const repo = getBtcRepository();
   try {
     if (op === "pause") await repo.setActive(address, false);
     else if (op === "resume") await repo.setActive(address, true);
     else if (op === "remove") await repo.removeWallet(address);
     else if (op === "rename") await addBtcWallet(address, String(formData.get("label") ?? ""), String(formData.get("category") ?? "other"));
-    return done(`saved=${op}`);
-  } catch (e) { return done(fail(e, op)); }
+    else return reply(false, "Unknown action.");
+    return reply(true, op === "rename" ? "saved" : op === "remove" ? "removed" : op === "pause" ? "paused" : "resumed");
+  } catch (e) { return fail(e, op); }
 }
 
 /** Called by the open page on a timer. The server decides whether anything is stale enough to read; never throws to the page. */

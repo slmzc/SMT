@@ -38,3 +38,12 @@ describe("throttledScan", () => {
     await expect(throttledScan("d", { minutes: 1, oldest: 0 }, async () => { throw new Error("x"); }, NOW)).rejects.toThrow("x");
   });
 });
+
+describe("AutoCheck timer", () => {
+  it("does not restart its timer when the page hands it a new function (that looped the page)", async () => {
+    const { readFileSync } = await import("node:fs");
+    const src = readFileSync("src/components/auto-check.tsx", "utf8");
+    expect(src).toMatch(/actionRef\.current\(\)/);
+    expect(src).toMatch(/\}, \[on, seconds\]\);/);
+  });
+});

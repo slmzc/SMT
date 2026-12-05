@@ -17,6 +17,11 @@ export function AutoCheck({ action, seconds = 45 }: { action: () => Promise<Auto
   const [pending, start] = useTransition();
   const [last, setLast] = useState<{ at: number; r: AutoCheckResult } | null>(null);
   const busy = useRef(false);
+  // Each redraw hands this component a fresh function object; keeping it in a ref stops that from restarting the timer (and looping).
+  const actionRef = useRef(action);
+  actionRef.current = action;
+  const routerRef = useRef(router);
+  routerRef.current = router;
 
   useEffect(() => {
     if (!on) return;
@@ -25,9 +30,9 @@ export function AutoCheck({ action, seconds = 45 }: { action: () => Promise<Auto
       busy.current = true;
       start(async () => {
         try {
-          const r = await action();
+          const r = await actionRef.current();
           setLast({ at: Date.now(), r });
-          router.refresh();
+          routerRef.current.refresh();
         } catch {
           // The page keeps showing what is stored; the next round tries again.
         } finally {
@@ -38,7 +43,7 @@ export function AutoCheck({ action, seconds = 45 }: { action: () => Promise<Auto
     tick();
     const timer = setInterval(tick, seconds * 1000);
     return () => clearInterval(timer);
-  }, [on, seconds, action, router]);
+  }, [on, seconds]);
 
   return (
     <button type="button" aria-pressed={on} className="btn text-xs" onClick={() => setOn(!on)} title={on ? "Pause the automatic update" : "Resume the automatic update"}>

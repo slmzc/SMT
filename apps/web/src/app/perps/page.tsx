@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PERP_EVENT_KINDS, aggregateByCoin, perpEntityCards, type PerpEvent, type PerpEventKind, type PerpTrader } from "@smia/shared";
+import { ActionForm, SubmitButton } from "@/components/action-form";
 import { AutoCheck } from "@/components/auto-check";
+import { CardFilter } from "@/components/card-filter";
 import { CopyButton } from "@/components/copy-button";
 import { EntityCard } from "@/components/entity-card";
 import { EventRow, nameOf } from "@/components/perp-parts";
 import { T } from "@/components/t";
-import { Badge, Notice, PageHeader } from "@/components/ui";
+import { Badge, Notice, PageHeader, Stat } from "@/components/ui";
 import { formatDateTime } from "@/lib/format";
 import { getT } from "@/lib/lang-server";
 import { seedDemoPerps } from "@/lib/perps";
@@ -19,9 +21,61 @@ export const dynamic = "force-dynamic";
 const usd = (n: number | null) => (n === null ? "—" : `${n < 0 ? "-" : ""}$${new Intl.NumberFormat("en-US", { notation: Math.abs(n) >= 1000 ? "compact" : "standard", maximumSignificantDigits: 4 }).format(Math.abs(n))}`);
 const px = (n: number | null) => (n === null ? "—" : `$${n >= 100 ? n.toLocaleString("en-US", { maximumFractionDigits: 0 }) : n.toPrecision(4)}`);
 const FULL_CARDS = 10;
-const EVENTS_PER_ADDRESS = 8;
+const SHOWN_CHANGES = 5;
+const SHOWN_POSITIONS = 10;
 
-export default async function PerpsPage({ searchParams }: { searchParams?: Promise<{ saved?: string; error?: string; kind?: string }> }) {
+type Pos = ReturnType<typeof perpEntityCards>[number]["positions"][number];
+
+function PositionsTable({ rows, multi, t, bare }: { rows: Pos[]; multi: boolean; t: (s: string) => string; bare?: boolean }) {
+  return (
+    <table className="w-full text-sm">
+      {bare ? null : (
+        <thead><tr className="text-left text-[11px] uppercase text-muted">
+          <th className="py-1 pr-3">{t("Asset")}</th><th className="pr-3">{t("Side")}</th>
+          <th className="hidden pr-3 sm:table-cell">{t("Price")}</th><th className="hidden pr-3 sm:table-cell">{t("Holdings")}</th>
+          <th className="pr-3 text-right">{t("Value")}</th><th className="pr-3 text-right">{t("Unrealized")}</th><th className="hidden sm:table-cell">{t("Leverage")}</th>
+        </tr></thead>
+      )}
+      <tbody>{rows.map((p) => (
+        <tr key={`${p.address}${p.coin}`} className="border-t border-line align-top tabular-nums">
+          <td className="py-1.5 pr-3">
+            <span className="font-semibold">{p.coin}</span>
+            {multi ? <span className="ml-1.5 font-mono text-[11px] text-muted">{p.address.slice(0, 6)}…{p.address.slice(-4)}</span> : null}
+            <span className="block text-[11px] text-muted sm:hidden">{px(p.markPx)} · {p.size.toLocaleString("en-US", { maximumSignificantDigits: 5 })} · {p.leverage ?? "—"}×</span>
+          </td>
+          <td className="pr-3"><Badge tone={p.side === "long" ? "good" : "bad"}>{t(p.side.toUpperCase())}</Badge></td>
+          <td className="hidden pr-3 sm:table-cell">{px(p.markPx)}</td>
+          <td className="hidden pr-3 sm:table-cell">{p.size.toLocaleString("en-US", { maximumSignificantDigits: 5 })}</td>
+          <td className="pr-3 text-right font-medium">{usd(p.positionValue)}</td>
+          <td className={`pr-3 text-right ${(p.unrealizedPnl ?? 0) >= 0 ? "text-good" : "text-bad"}`}>{usd(p.unrealizedPnl)}</td>
+          <td className="hidden text-xs text-muted sm:table-cell">{p.leverage ?? "—"}× {p.leverageType ?? ""}</td>
+        </tr>))}</tbody>
+    </table>
+  );
+}
+
+/** The newest changes of one entity, five shown, the rest folded away. */
+function ChangesBlock({ events, byAddr, fallback, t }: { events: PerpEvent[]; byAddr: Map<string, PerpTrader>; fallback: PerpTrader; t: (s: string) => string }) {
+  const row = (e: PerpEvent) => <EventRow key={e.id} e={e} name={nameOf(byAddr.get(e.address) ?? fallback)} t={t} />;
+  return (
+    <div className="mb-3 rounded-lg bg-raised/50 px-3 py-2">
+      <h4 className="text-xs font-semibold uppercase text-muted">{t("Position changes")} ({events.length})</h4>
+      {events.length ? (
+        <>
+          <ul>{events.slice(0, SHOWN_CHANGES).map(row)}</ul>
+          {events.length > SHOWN_CHANGES ? (
+            <details>
+              <summary className="cursor-pointer py-1 text-xs font-medium text-accent">{t("Show earlier changes")} ({events.length - SHOWN_CHANGES})</summary>
+              <ul>{events.slice(SHOWN_CHANGES, 60).map(row)}</ul>
+            </details>
+          ) : null}
+        </>
+      ) : <p className="py-1 text-sm text-muted">{t("Nothing changed yet. The first reading of a trader is only a starting point.")}</p>}
+    </div>
+  );
+}
+
+export default async function PerpsPage({ searchParams }: { searchParams?: Promise<{ kind?: string }> }) {
   const sp = (await searchParams) ?? {};
   const t = await getT();
   const demo = getConfig().mode !== "live";
@@ -38,6 +92,13 @@ export default async function PerpsPage({ searchParams }: { searchParams?: Promi
   const cards = perpEntityCards(traders.filter((x) => x.active), positions);
   const cardOf = new Map(cards.flatMap((c) => c.addresses.map((a) => [a, c.key] as const)));
   const book = aggregateByCoin(positions.filter((p) => byAddr.get(p.address)?.active)).slice(0, 12);
+  const activeAddr = new Set(traders.filter((x) => x.active).map((x) => x.address));
+  const live = positions.filter((p) => activeAddr.has(p.address));
+  const long = live.filter((p) => p.side === "long").reduce((n, p) => n + p.positionValue, 0), short = live.filter((p) => p.side === "short").reduce((n, p) => n + p.positionValue, 0);
+  const summary = {
+    notional: long + short, count: live.length, long, short, longPct: long + short > 0 ? Math.round((long / (long + short)) * 100) : 0,
+    changes24: events.filter((e) => Date.now() - Date.parse(e.observedAt) < 86_400_000).length,
+  };
   const eventsOf = new Map<string, PerpEvent[]>();
   for (const e of events) { const k = cardOf.get(e.address) ?? e.address; eventsOf.set(k, [...(eventsOf.get(k) ?? []), e]); }
 
@@ -46,7 +107,7 @@ export default async function PerpsPage({ searchParams }: { searchParams?: Promi
     const label = nameOf(x);
     const mine = eventsOf.get(c.key) ?? [];
     return (
-      <EntityCard key={c.key} name={<Link className="hover:text-accent hover:underline" href={`/perps/${c.address}`}>{label}</Link>} badge="HYPERLIQUID" addressCount={c.addresses.length > 1 ? c.addresses.length : undefined} value={usd(c.accountValue)}
+      <EntityCard key={c.key} search={`${label} ${c.addresses.join(" ")} ${c.positions.map((p) => p.coin).join(" ")}`} name={<Link className="hover:text-accent hover:underline" href={`/perps/${c.address}`}>{label}</Link>} badge="HYPERLIQUID" addressCount={c.addresses.length > 1 ? c.addresses.length : undefined} value={usd(c.accountValue)}
         tags={[
           x.labelSource === "user" || x.source === "manual" ? <Badge key="u" tone="info">{t("your name")}</Badge> : x.label ? <Badge key="a">{t("automatic name")}</Badge> : <Badge key="n" tone="warn">{t("not named")}</Badge>,
           x.source === "leaderboard" ? <Badge key="r">{t("leaderboard")} #{x.rank ?? "—"}</Badge> : <Badge key="m">{t("added by you")}</Badge>,
@@ -54,39 +115,28 @@ export default async function PerpsPage({ searchParams }: { searchParams?: Promi
           ...(c.addresses.length > 6 ? [<span key="more" className="text-xs text-muted">+{c.addresses.length - 6}</span>] : []),
         ]}
         subtitle={`${t("Positions")} ${usd(c.totalNotional)} · ${t("Unrealized")} ${usd(c.unrealizedPnl)} · ${t("checked")} ${x.lastCheckedAt ? formatDateTime(x.lastCheckedAt) : "—"}`}>
+        <ChangesBlock events={mine} byAddr={byAddr} fallback={x} t={t} />
         {c.positions.length ? (
-          <table className="w-full text-sm">
-            <thead><tr className="text-left text-[11px] uppercase text-muted"><th className="py-1 pr-3">{t("Asset")}</th>{c.addresses.length > 1 ? <th className="pr-3">{t("Address")}</th> : null}<th className="pr-3">{t("Side")}</th><th className="pr-3">{t("Price")}</th><th className="pr-3">{t("Holdings")}</th><th className="pr-3">{t("Value")}</th><th className="pr-3">{t("Unrealized")}</th><th>{t("Leverage")}</th></tr></thead>
-            <tbody>{c.positions.map((p) => (
-              <tr key={`${p.address}${p.coin}`} className="border-t border-line tabular-nums">
-                <td className="py-1.5 pr-3 font-semibold">{p.coin}</td>
-                {c.addresses.length > 1 ? <td className="pr-3 font-mono text-xs text-muted">{p.address.slice(0, 6)}…{p.address.slice(-4)}</td> : null}
-                <td className="pr-3"><Badge tone={p.side === "long" ? "good" : "bad"}>{t(p.side.toUpperCase())}</Badge></td>
-                <td className="pr-3">{px(p.markPx)}</td><td className="pr-3">{p.size.toLocaleString("en-US", { maximumSignificantDigits: 5 })}</td>
-                <td className="pr-3">{usd(p.positionValue)}</td><td className={`pr-3 ${(p.unrealizedPnl ?? 0) >= 0 ? "text-good" : "text-bad"}`}>{usd(p.unrealizedPnl)}</td>
-                <td className="text-xs text-muted">{p.leverage ?? "—"}× {p.leverageType ?? ""}</td>
-              </tr>))}</tbody>
-          </table>
+          <>
+            <PositionsTable rows={c.positions.slice(0, SHOWN_POSITIONS)} multi={c.addresses.length > 1} t={t} />
+            {c.positions.length > SHOWN_POSITIONS ? (
+              <details className="mt-1">
+                <summary className="cursor-pointer text-xs font-medium text-accent">{t("Show the other positions")} ({c.positions.length - SHOWN_POSITIONS})</summary>
+                <PositionsTable rows={c.positions.slice(SHOWN_POSITIONS)} multi={c.addresses.length > 1} t={t} bare />
+              </details>
+            ) : null}
+          </>
         ) : <p className="text-sm text-muted"><T s={"No open positions at the last check."} /></p>}
         {c.name ? (
           <details className="mt-3 border-t border-line pt-2 text-sm">
             <summary className="cursor-pointer text-xs font-medium">{t("Add more addresses to this entity")}</summary>
-            <form action={addTraderAction} className="mt-2 flex flex-wrap items-end gap-2">
+            <ActionForm action={addTraderAction} resetOnSuccess className="mt-2 flex flex-wrap items-end gap-2">
               <input type="hidden" name="label" value={c.name} />
               <textarea name="addresses" required rows={2} className="input block w-96 max-w-full font-mono" placeholder="0x…" aria-label={t("Wallet addresses (one or many, one per line)")} />
-              <button className="btn" type="submit">{t("Add")}</button>
-            </form>
+              <SubmitButton>{t("Add")}</SubmitButton>
+            </ActionForm>
           </details>
         ) : null}
-        <div className="mt-3 border-t border-line pt-2">
-          <h4 className="text-xs font-semibold uppercase text-muted"><T s={"Position changes"} /> ({mine.length})</h4>
-          {mine.length ? (
-            <>
-              <ul>{mine.slice(0, EVENTS_PER_ADDRESS).map((e) => <EventRow key={e.id} e={e} name={nameOf(byAddr.get(e.address) ?? x)} t={t} />)}</ul>
-              {mine.length > EVENTS_PER_ADDRESS ? <Link className="text-xs text-accent hover:underline" href={`/perps/${c.address}`}>{t("All changes of this address")} ({mine.length})</Link> : null}
-            </>
-          ) : <p className="text-sm text-muted"><T s={"Nothing changed yet. The first reading of a trader is only a starting point."} /></p>}
-        </div>
       </EntityCard>
     );
   };
@@ -95,9 +145,16 @@ export default async function PerpsPage({ searchParams }: { searchParams?: Promi
     <div className="space-y-6">
       <PageHeader title={<T s={"Top position holders"} />} subtitle={<T s={"The biggest long and short perpetual positions of leaderboard traders on Hyperliquid, and what they open, close or change."} />} actions={<AutoCheck action={autoCheckPerpsAction} />} />
       {demo ? <Notice tone="warn" title={<T s={"Synthetic examples"} />}><T s={"Demo mode: everything here is made up. Live mode reads public Hyperliquid data."} /></Notice> : null}
-      {sp.saved ? <Notice tone="good" title={<T s={"Done"} />}>{t(sp.saved)}</Notice> : null}
-      {sp.error ? <Notice tone="bad" title={<T s={"Not done"} />}>{sp.error}</Notice> : null}
       {problem ? <Notice tone="bad" title={<T s={"Not available"} />}>{t(problem)}</Notice> : null}
+
+      <section aria-label={t("Summary")} className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Stat label={<T s={"Followed traders"} />} value={traders.filter((x) => x.active).length} hint={`${cards.filter((c) => c.named).length} ${t("named")}`} />
+        <Stat label={<T s={"Open positions"} />} value={usd(summary.notional)} hint={`${summary.count} ${t("positions")}`} />
+        <Stat label={<T s={"Long share"} />} value={`${summary.longPct}%`} hint={`${t("Long")} ${usd(summary.long)} · ${t("Short")} ${usd(summary.short)}`} />
+        <Stat label={<T s={"Changes in 24 hours"} />} value={summary.changes24} hint={t("opened, closed or changed")} />
+      </section>
+
+      <CardFilter />
 
       <section className="space-y-3" aria-labelledby="cards-h">
         <div className="flex flex-wrap items-center gap-2">
@@ -135,18 +192,18 @@ export default async function PerpsPage({ searchParams }: { searchParams?: Promi
       <section className="card card-pad space-y-2" aria-labelledby="own-h">
         <h2 id="own-h" className="font-semibold"><T s={"Follow a wallet of your own"} /></h2>
         <p className="text-sm text-muted"><T s={"Add Hyperliquid wallet addresses and name them (whose they are). A person or firm with several wallets: paste them all with one name and they show as one entity. Positions are kept and every change is told, the same as for the leaderboard traders."} /></p>
-        <form action={addTraderAction} className="flex flex-wrap items-end gap-2">
+        <ActionForm action={addTraderAction} resetOnSuccess className="flex flex-wrap items-end gap-2">
           <label className="text-sm">{t("Wallet addresses (one or many, one per line)")}<textarea name="addresses" required rows={3} className="input mt-1 block w-96 max-w-full font-mono" placeholder="0x…" /></label>
           <label className="text-sm">{t("name")}<input name="label" required maxLength={40} className="input mt-1 block w-44" /></label>
-          <button className="btn" type="submit">{t("Follow this wallet")}</button>
-        </form>
+          <SubmitButton>{t("Follow this wallet")}</SubmitButton>
+        </ActionForm>
       </section>
 
       <section className="card card-pad space-y-3" aria-labelledby="tr-h">
         <div className="flex flex-wrap items-center gap-2">
           <h2 id="tr-h" className="font-semibold"><T s={"Followed traders"} /> ({traders.length})</h2>
-          <form action={checkNowAction}><button className="btn btn-primary" type="submit">{t("Check now")}</button></form>
-          <form action={refreshLeaderboardAction}><button className="btn" type="submit">{t("Update the list from the leaderboard")}</button></form>
+          <ActionForm action={checkNowAction}><SubmitButton className="btn btn-primary">{t("Check now")}</SubmitButton></ActionForm>
+          <ActionForm action={refreshLeaderboardAction}><SubmitButton>{t("Update the list from the leaderboard")}</SubmitButton></ActionForm>
         </div>
         <p className="text-xs text-muted"><T s={"Names are filled in automatically from the leaderboard and from the labels the app already holds. Your own name always wins; a name you remove does not come back by itself."} /></p>
         <ul className="space-y-2">{traders.map((x) => (
@@ -160,14 +217,14 @@ export default async function PerpsPage({ searchParams }: { searchParams?: Promi
               {x.lastError ? <Badge tone="bad" title={x.lastError}>{t("last check failed")}</Badge> : null}
             </div>
             <p className="mt-1 text-xs text-muted">{t("Account")} {usd(x.accountValue)} · {t("month profit")} {usd(x.pnlMonth)} · {t("all-time profit")} {usd(x.pnlAllTime)} · {t("checked")} {x.lastCheckedAt ? formatDateTime(x.lastCheckedAt) : "—"}</p>
-            <form action={traderAction} className="mt-1.5 flex flex-wrap items-center gap-2">
+            <ActionForm quiet action={traderAction} className="mt-1.5 flex flex-wrap items-center gap-2">
               <input type="hidden" name="address" value={x.address} />
               <input name="label" defaultValue={x.label ?? ""} maxLength={40} placeholder={t("name")} className="input w-40" aria-label={t("name")} />
-              <button className="btn" name="op" value="rename" type="submit">{t("Save name")}</button>
-              {x.label ? <button className="btn" name="op" value="unname" type="submit">{t("Remove name")}</button> : null}
-              <button className="btn" name="op" value={x.active ? "pause" : "resume"} type="submit">{x.active ? t("Pause") : t("Resume")}</button>
-              <button className="btn" name="op" value="remove" type="submit">{t("Remove with its history")}</button>
-            </form>
+              <SubmitButton name="op" value="rename">{t("Save name")}</SubmitButton>
+              {x.label ? <SubmitButton name="op" value="unname">{t("Remove name")}</SubmitButton> : null}
+              <SubmitButton name="op" value={x.active ? "pause" : "resume"}>{x.active ? t("Pause") : t("Resume")}</SubmitButton>
+              <SubmitButton name="op" value="remove">{t("Remove with its history")}</SubmitButton>
+            </ActionForm>
           </li>))}</ul>
       </section>
     </div>

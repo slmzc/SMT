@@ -7,9 +7,10 @@ import { MODULES } from "@/lib/modules";
 import { LangToggle, useT } from "./lang";
 import { ThemeToggle } from "./theme-toggle";
 import { SearchBox } from "./search-box";
+import { Toaster } from "./toaster";
 
 /** The everyday pages, in order. Every other module stays reachable under "Advanced". */
-const EVERYDAY = ["", "trending", "explore", "winners", "tokens", "wallets", "activity", "backtesting", "alerts", "settings"];
+const EVERYDAY = ["", "trending", "explore", "perps", "bitcoin", "winners", "tokens", "wallets", "activity", "backtesting", "alerts", "settings"];
 
 function NavList({ onNavigate }: { onNavigate?: () => void }) {
   const path = usePathname();
@@ -92,6 +93,17 @@ export function Shell({ children, footer, version }: { children: ReactNode; foot
   const path = usePathname();
   const t = useT();
   useEffect(() => setOpen(false), [path]);
+  // "/" jumps to the search box, as on most sites (not while typing somewhere).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey || (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable))) return;
+      const box = document.querySelector<HTMLInputElement>("#home-search input, #top-search input, input[type=search]");
+      if (box) { e.preventDefault(); box.focus(); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
@@ -143,6 +155,7 @@ export function Shell({ children, footer, version }: { children: ReactNode; foot
           {children}
         </main>
       </div>
+      <Toaster />
     </div>
   );
 }

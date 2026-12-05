@@ -1,56 +1,55 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { isPerpAddress } from "@smia/shared";
+import { throttledScan } from "@/lib/auto-scan";
 import { logger } from "@/lib/logger";
 import { addManualTraders, refreshLeaderboard, runPerpScan } from "@/lib/perps";
-import { throttledScan } from "@/lib/auto-scan";
-import { getSettingValues } from "@/lib/runtime-settings";
 import { getConfig, getPerpRepository } from "@/lib/repository";
+import { getSettingValues } from "@/lib/runtime-settings";
 
-const done = (q: string): never => {
+/** What a form gets back: the page redraws in place and shows the message; nothing navigates. */
+export interface ActionState { ok: boolean; message: string; at: number }
+const reply = (ok: boolean, message: string): ActionState => {
   revalidatePath("/perps");
-  redirect(`/perps?${q}`);
+  revalidatePath("/");
+  return { ok, message, at: Date.now() };
 };
-/** redirect() works by throwing; it must not be mistaken for a failure. */
-const isRedirect = (e: unknown) => typeof (e as { digest?: unknown } | null)?.digest === "string" && String((e as { digest: string }).digest).startsWith("NEXT_REDIRECT");
 const fail = (e: unknown, what: string) => {
-  if (isRedirect(e)) throw e;
   logger.error(`perps: ${what} failed`, { error: e instanceof Error ? e.name : "error" });
-  return `error=${encodeURIComponent(e instanceof Error ? e.message.slice(0, 200) : "That did not work.")}`;
+  return reply(false, e instanceof Error ? e.message.slice(0, 200) : "That did not work.");
 };
 const live = () => getConfig().mode === "live";
-const NEEDS_LIVE = "error=" + encodeURIComponent("Reading Hyperliquid needs live mode. Demo mode shows synthetic examples only.");
+const NEEDS_LIVE = "Reading Hyperliquid needs live mode. Demo mode shows synthetic examples only.";
 
-export async function checkNowAction(): Promise<void> {
-  if (!live()) return done(NEEDS_LIVE);
+export async function checkNowAction(): Promise<ActionState> {
+  if (!live()) return reply(false, NEEDS_LIVE);
   try {
     const r = await runPerpScan({ limit: 40 });
-    return done(`saved=${encodeURIComponent(`checked ${r.checked}, failed ${r.failed}, changes ${r.events}`)}${r.problem ? `&error=${encodeURIComponent(r.problem)}` : ""}`);
-  } catch (e) { return done(fail(e, "check")); }
+    return reply(!r.problem || r.checked > 0, r.problem && !r.checked ? r.problem : `checked ${r.checked}, failed ${r.failed}, changes ${r.events}`);
+  } catch (e) { return fail(e, "check"); }
 }
 
-export async function refreshLeaderboardAction(): Promise<void> {
-  if (!live()) return done(NEEDS_LIVE);
+export async function refreshLeaderboardAction(): Promise<ActionState> {
+  if (!live()) return reply(false, NEEDS_LIVE);
   try {
     const r = await refreshLeaderboard(getPerpRepository());
-    return done(`saved=${encodeURIComponent(`leaderboard read: ${r.read} accounts, ${r.picked} picked`)}`);
-  } catch (e) { return done(fail(e, "leaderboard")); }
+    return reply(true, `leaderboard read: ${r.read} accounts, ${r.picked} picked`);
+  } catch (e) { return fail(e, "leaderboard"); }
 }
 
-export async function addTraderAction(formData: FormData): Promise<void> {
+export async function addTraderAction(_prev: ActionState | null, formData: FormData): Promise<ActionState> {
   try {
     const r = await addManualTraders(String(formData.get("addresses") ?? ""), String(formData.get("label") ?? ""));
-    if (!r.added && !r.existed) return done(`error=${encodeURIComponent(`None of the entries is a wallet address (${r.invalid.slice(0, 3).join(", ")}).`)}`);
-    return done(`saved=${encodeURIComponent(`added ${r.added}, already followed ${r.existed}${r.invalid.length ? `, not valid ${r.invalid.length}` : ""}`)}`);
-  } catch (e) { return done(fail(e, "add")); }
+    if (!r.added && !r.existed) return reply(false, `None of the entries is a wallet address (${r.invalid.slice(0, 3).join(", ")}).`);
+    return reply(true, `added ${r.added}, already followed ${r.existed}${r.invalid.length ? `, not valid ${r.invalid.length}` : ""}`);
+  } catch (e) { return fail(e, "add"); }
 }
 
-export async function traderAction(formData: FormData): Promise<void> {
+export async function traderAction(_prev: ActionState | null, formData: FormData): Promise<ActionState> {
   const address = String(formData.get("address") ?? "").toLowerCase();
   const op = String(formData.get("op") ?? "");
-  if (!isPerpAddress(address)) return done("");
+  if (!isPerpAddress(address)) return reply(false, "That is not a wallet address.");
   const repo = getPerpRepository();
   try {
     if (op === "pause") await repo.setTraderActive(address, false);
@@ -60,8 +59,9 @@ export async function traderAction(formData: FormData): Promise<void> {
       const name = String(formData.get("label") ?? "").replace(/[\p{Cc}\p{Cf}\s]+/gu, " ").trim().slice(0, 40);
       await repo.setTraderLabel(address, name || null, name ? "user" : "none");
     } else if (op === "unname") await repo.setTraderLabel(address, null, "none");
-    return done(`saved=${op}`);
-  } catch (e) { return done(fail(e, op)); }
+    else return reply(false, "Unknown action.");
+    return reply(true, op === "rename" ? "name saved" : op === "unname" ? "name removed" : op === "remove" ? "removed" : op === "pause" ? "paused" : "resumed");
+  } catch (e) { return fail(e, op); }
 }
 
 /** Called by the open page on a timer. The server decides whether anything is stale enough to read; never throws to the page. */

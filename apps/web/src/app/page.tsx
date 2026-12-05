@@ -5,6 +5,8 @@ import { loadBuyRadar, loadRadarExtras } from "@/lib/buy-radar";
 import { loadEvmRadar } from "@/lib/evm-radar";
 import { EvmRadarPanel } from "@/components/evm-radar-panel";
 import { HealthCard } from "@/components/health-card";
+import { LiveRefresh } from "@/components/live-refresh";
+import { PulsePanel } from "@/components/pulse-panel";
 import { SellPanel } from "@/components/sell-panel";
 import { loadHealth } from "@/lib/health";
 import {
@@ -112,6 +114,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
       <PageHeader
         title={`${PRODUCT} · Autonomous Smart Money Radar`}
         subtitle={t("Look up a Solana or EVM wallet or token, see who it trades and who it sends money to, and follow the wallets you care about. Research only: no trading.")}
+        actions={<LiveRefresh seconds={60} />}
       />
 
       <section className="card card-pad mb-4" aria-label={t("Search")}>
@@ -123,6 +126,8 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
       {extras?.ok ? <SellPanel data={extras.value} window={radarWindow} /> : null}
       {evmRadar.ok ? <EvmRadarPanel view={evmRadar.value} window={radarWindow} /> : null}
       {health.ok ? <HealthCard health={health.value} /> : null}
+
+      <PulsePanel />
 
       <section aria-label={t("What do you want to do?")} className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {TASKS.map((task) => (
