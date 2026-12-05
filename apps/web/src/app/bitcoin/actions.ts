@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { btcAddressType, normalizeBtcAddress } from "@smia/shared";
-import { addBtcWallet, runBtcScan } from "@/lib/bitcoin";
+import { addBtcWallet, addBtcWallets, addedMessage, runBtcScan } from "@/lib/bitcoin";
 import { logger } from "@/lib/logger";
 import { throttledScan } from "@/lib/auto-scan";
 import { getBtcRepository, getConfig } from "@/lib/repository";
@@ -23,8 +23,9 @@ const fail = (e: unknown, what: string) => {
 
 export async function addWalletAction(formData: FormData): Promise<void> {
   try {
-    const r = await addBtcWallet(String(formData.get("address") ?? ""), String(formData.get("label") ?? ""), String(formData.get("category") ?? "other"));
-    return done(`saved=${r.existed ? "already followed: the name and type were updated" : "added"}`);
+    const r = await addBtcWallets(String(formData.get("addresses") ?? ""), String(formData.get("label") ?? ""), String(formData.get("category") ?? "other"));
+    if (!r.added && !r.existed) return done(`error=${encodeURIComponent(`None of the addresses is a valid Bitcoin address (${r.invalid.slice(0, 3).join(", ")}). Only mainnet addresses are accepted.`)}`);
+    return done(`saved=${encodeURIComponent(addedMessage(r))}${r.invalid.length ? `&error=${encodeURIComponent("Some entries are not valid Bitcoin addresses and were skipped.")}` : ""}`);
   } catch (e) { return done(fail(e, "add")); }
 }
 

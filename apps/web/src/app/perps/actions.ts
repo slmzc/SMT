@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { isPerpAddress } from "@smia/shared";
 import { logger } from "@/lib/logger";
-import { addManualTrader, refreshLeaderboard, runPerpScan } from "@/lib/perps";
+import { addManualTraders, refreshLeaderboard, runPerpScan } from "@/lib/perps";
 import { throttledScan } from "@/lib/auto-scan";
 import { getSettingValues } from "@/lib/runtime-settings";
 import { getConfig, getPerpRepository } from "@/lib/repository";
@@ -41,8 +41,9 @@ export async function refreshLeaderboardAction(): Promise<void> {
 
 export async function addTraderAction(formData: FormData): Promise<void> {
   try {
-    const r = await addManualTrader(String(formData.get("address") ?? ""), String(formData.get("label") ?? "") || null);
-    return done(`saved=${r.existed ? "already followed: the name was saved on the existing entry" : "added"}`);
+    const r = await addManualTraders(String(formData.get("addresses") ?? ""), String(formData.get("label") ?? ""));
+    if (!r.added && !r.existed) return done(`error=${encodeURIComponent(`None of the entries is a wallet address (${r.invalid.slice(0, 3).join(", ")}).`)}`);
+    return done(`saved=${encodeURIComponent(`added ${r.added}, already followed ${r.existed}${r.invalid.length ? `, not valid ${r.invalid.length}` : ""}`)}`);
   } catch (e) { return done(fail(e, "add")); }
 }
 

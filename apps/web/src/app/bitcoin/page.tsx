@@ -63,6 +63,14 @@ export default async function BitcoinPage({ searchParams }: { searchParams?: Pro
                   <tr className="border-t border-line tabular-nums"><td className="py-1.5 pr-3 font-semibold">₿ BTC <span className="text-xs font-normal text-muted">Bitcoin</span></td><td className="pr-3">{price ? `$${Math.round(price).toLocaleString("en-US")}` : "—"}</td><td className="pr-3">{btc(c.balanceSats)}</td><td>{usdOf(c.balanceSats, price) ?? "—"}</td></tr>
                 </tbody>
               </table>
+              <details className="mt-3 border-t border-line pt-2 text-sm">
+                <summary className="cursor-pointer text-xs font-medium">{t("Add more addresses to this entity")}</summary>
+                <form action={addWalletAction} className="mt-2 flex flex-wrap items-end gap-2">
+                  <input type="hidden" name="label" value={c.name} /><input type="hidden" name="category" value={c.categories[0]} />
+                  <textarea name="addresses" required rows={2} className="input block w-96 max-w-full font-mono" placeholder="bc1… / 1… / 3…" aria-label={t("Bitcoin addresses (one or many, one per line)")} />
+                  <button className="btn" type="submit">{t("Add")}</button>
+                </form>
+              </details>
               {c.wallets.length > 1 || c.wallets[0] ? (
                 <ul className="mt-3 space-y-1 border-t border-line pt-2 text-xs">{c.wallets.map((w) => (
                   <li key={w.address} className="flex flex-wrap items-center gap-2"><Link className="font-mono hover:text-accent hover:underline" href={`/bitcoin/${w.address}`}>{shortAddr(w.address)}</Link><CopyButton value={w.address} /><span className="tabular-nums">{w.balanceSats === null ? "—" : btc(w.balanceSats)}</span>{!w.active ? <Badge tone="warn">{t("paused")}</Badge> : null}</li>))}</ul>
@@ -73,8 +81,9 @@ export default async function BitcoinPage({ searchParams }: { searchParams?: Pro
 
       <section className="card card-pad space-y-2" aria-labelledby="add-h">
         <h2 id="add-h" className="font-semibold"><T s={"Follow a Bitcoin wallet"} /></h2>
+        <p className="text-sm text-muted"><T s={"A person or firm with several addresses: paste them all with one name and they show as one entity."} /></p>
         <form action={addWalletAction} className="flex flex-wrap items-end gap-2">
-          <label className="text-sm">{t("Bitcoin address")}<input name="address" required defaultValue={prefill} className="input mt-1 block w-96 max-w-full font-mono" placeholder="bc1… / 1… / 3…" /></label>
+          <label className="text-sm">{t("Bitcoin addresses (one or many, one per line)")}<textarea name="addresses" required rows={3} defaultValue={prefill} className="input mt-1 block w-96 max-w-full font-mono" placeholder="bc1… / 1… / 3…" /></label>
           <label className="text-sm">{t("name")}<input name="label" required maxLength={60} className="input mt-1 block w-48" /></label>
           <label className="text-sm">{t("Type")}
             <select name="category" className="input mt-1 block w-40" defaultValue="whale">{BTC_CATEGORIES.map((c) => <option key={c} value={c}>{t(c)}</option>)}</select>

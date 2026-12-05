@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MemoryPerpRepository, perpEntityCards, aggregateByCoin, diffPositions, parseLeaderboard, parsePerpAccount, selectSmartTraders, type PerpPosition } from "../src";
+import { MemoryPerpRepository, perpEntityCards, splitAddressList, aggregateByCoin, diffPositions, parseLeaderboard, parsePerpAccount, selectSmartTraders, type PerpPosition } from "../src";
 
 const A = "0x" + "1".repeat(40);
 const pos = (coin: string, side: "long" | "short", size: number, value: number, extra: Partial<PerpPosition> = {}): PerpPosition => ({
@@ -97,5 +97,24 @@ describe("perpEntityCards", () => {
     expect(cards[0]).toMatchObject({ named: true, totalNotional: 230_000, unrealizedPnl: 40 });
     expect(cards[0]!.positions[0]).toMatchObject({ coin: "BTC", markPx: 100_000 });
     expect(cards[1]!.named).toBe(false);
+  });
+});
+
+describe("one entity with several wallets", () => {
+  it("shows traders that share a name as one card with all their positions", async () => {
+    const r = new MemoryPerpRepository();
+    const [X, Y, Z] = ["0x" + "7".repeat(40), "0x" + "8".repeat(40), "0x" + "9".repeat(40)];
+    const t = (address: string, label: string | null, av: number) => ({ address, label, source: "manual" as const, rank: null, accountValue: av, pnlMonth: null, pnlAllTime: null, roiMonth: null });
+    await r.upsertTraders([t(X, null, 5), t(Y, null, 100), t(Z, null, 50)], "t0");
+    await r.setTraderLabel(Y, "Fund One", "user"); await r.setTraderLabel(Z, "fund one ", "user");
+    const cards = perpEntityCards(await r.listTraders(), [{ ...pos("BTC", "long", 1, 1000), address: Y }, { ...pos("ETH", "long", 1, 500), address: Z }]);
+    expect(cards.map((c) => [c.name, c.addresses.length, c.accountValue, c.totalNotional])).toEqual([["Fund One", 2, 150, 1500], [null, 1, 5, 0]]);
+    expect(cards[0]!.positions.map((p) => p.address)).toEqual([Y, Z]);
+    expect(cards[0]!.address).toBe(Y);
+  });
+  it("splits a pasted list of addresses", () => {
+    expect(splitAddressList("a, b\nc;a  d\t")).toEqual(["a", "b", "c", "d"]);
+    expect(splitAddressList("")).toEqual([]);
+    expect(splitAddressList("x y z", 2)).toEqual(["x", "y"]);
   });
 });

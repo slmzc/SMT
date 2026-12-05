@@ -1,6 +1,6 @@
 import "server-only";
 import {
-  SATS_PER_BTC, btcAddressType, normalizeBtcAddress, parseBtcAddressStats, parseBtcTx, toBtc, type BtcCategory, type BtcRepository, type BtcStoredTx, type BtcWallet, BTC_CATEGORIES,
+  SATS_PER_BTC, btcAddressType, normalizeBtcAddress, splitAddressList, parseBtcAddressStats, parseBtcTx, toBtc, type BtcCategory, type BtcRepository, type BtcStoredTx, type BtcWallet, BTC_CATEGORIES,
 } from "@smia/shared";
 import { ALERTS_BTC_KEY, alertSettings } from "./alerts";
 import { translator } from "./lang";
@@ -50,6 +50,24 @@ export async function addBtcWallet(address: string, label: string, category: str
   const cat = (BTC_CATEGORIES as readonly string[]).includes(category) ? (category as BtcCategory) : "other";
   return getBtcRepository().upsertWallet({ address: a, label: name, category: cat }, new Date().toISOString());
 }
+
+export interface AddManyResult { added: number; existed: number; invalid: string[] }
+
+/** Several addresses of one person or firm at once: one name and type for all of them, so they appear as one entity. */
+export async function addBtcWallets(text: string, label: string, category: string): Promise<AddManyResult> {
+  const list = splitAddressList(text);
+  if (!list.length) throw new Error("Paste at least one Bitcoin address.");
+  if (!label.replace(/[\p{Cc}\p{Cf}\s]+/gu, "")) throw new Error("Give the wallet a name (whose it is).");
+  const out: AddManyResult = { added: 0, existed: 0, invalid: [] };
+  for (const raw of list) {
+    if (!btcAddressType(normalizeBtcAddress(raw))) { out.invalid.push(raw.slice(0, 20)); continue; }
+    const r = await addBtcWallet(raw, label, category);
+    if (r.existed) out.existed++; else out.added++;
+  }
+  return out;
+}
+
+export const addedMessage = (r: AddManyResult) => `added ${r.added}, already followed ${r.existed}${r.invalid.length ? `, not valid ${r.invalid.length} (${r.invalid.slice(0, 3).join(", ")}${r.invalid.length > 3 ? ", …" : ""})` : ""}`;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 export interface BtcScanResult { checked: number; failed: number; newTxs: number; sent: number }

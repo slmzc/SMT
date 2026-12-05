@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.7.45] - 2026-12-05
+
+Top position holders: position changes now sit inside each trader's card; traders with the same name form one entity (one card, all their wallets). Add many wallet addresses at once under one name (Hyperliquid wallets and Bitcoin addresses), and add more addresses to an existing entity from its card.
+
 ## [0.7.44] - 2026-12-05
 
 Top position holders and Bitcoin wallets pages now update themselves while open: a Live indicator reads the least recently read traders/wallets when their last reading is older than a set time (Settings, default 5 minutes; 0 = redraw only) and redraws the page; the server limits it to one run at a time and one per minute so open tabs cannot flood a provider.

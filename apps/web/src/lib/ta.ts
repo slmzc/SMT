@@ -1439,4 +1439,11 @@ export const TA: Readonly<Record<string, string>> = {
   "Names are filled in automatically from the leaderboard and from the labels the app already holds. Your own name always wins; a name you remove does not come back by itself.": "Leaderboard இலிருந்தும் app ஏற்கனவே வைத்திருக்கும் labels இலிருந்தும் பெயர்கள் தானாக நிரப்பப்படும். உங்கள் பெயரே எப்போதும் முன்னுரிமை; நீங்கள் நீக்கிய பெயர் தானாகத் திரும்பாது.",
   "Position data could not be read. Apply migration 0040 in Supabase, then reload.": "Position data வை வாசிக்க முடியவில்லை. Supabase இல் migration 0040 ஐ இயக்கி மீண்டும் load செய்யவும்.",
   "Updating…": "புதுப்பிக்கிறது…",
+  "Add more addresses to this entity": "இந்த entity க்கு மேலும் addresses சேர்",
+  "Bitcoin addresses (one or many, one per line)": "Bitcoin addresses (ஒன்று அல்லது பல, ஒரு வரிக்கு ஒன்று)",
+  "Show changes": "மாற்றங்களைக் காட்டு",
+  "Wallet addresses (one or many, one per line)": "Wallet addresses (ஒன்று அல்லது பல, ஒரு வரிக்கு ஒன்று)",
+  "A person or firm with several addresses: paste them all with one name and they show as one entity.": "ஒருவர் அல்லது நிறுவனத்துக்குப் பல addresses இருந்தால்: அனைத்தையும் ஒரே பெயருடன் ஒட்டுங்கள்; அவை ஒரே entity ஆகக் காட்டப்படும்.",
+  "Position changes": "Position மாற்றங்கள்",
+  "Add Hyperliquid wallet addresses and name them (whose they are). A person or firm with several wallets: paste them all with one name and they show as one entity. Positions are kept and every change is told, the same as for the leaderboard traders.": "Hyperliquid wallet addresses ஐச் சேர்த்து பெயரிடுங்கள் (யாருடையவை என்று). ஒருவர் அல்லது நிறுவனத்துக்குப் பல wallets இருந்தால் அனைத்தையும் ஒரே பெயருடன் ஒட்டுங்கள்; அவை ஒரே entity ஆகக் காட்டப்படும். Leaderboard traders போலவே positions சேமிக்கப்பட்டு ஒவ்வொரு மாற்றமும் அறிவிக்கப்படும்.",
 };

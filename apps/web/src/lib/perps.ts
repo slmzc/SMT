@@ -1,6 +1,6 @@
 import "server-only";
 import {
-  DEFAULT_MIN_CHANGE_PCT, DEFAULT_MIN_NOTIONAL, DEFAULT_SMART, diffPositions, isPerpAddress, parseLeaderboard, parsePerpAccount, perpEventText, selectSmartTraders,
+  DEFAULT_MIN_CHANGE_PCT, DEFAULT_MIN_NOTIONAL, DEFAULT_SMART, diffPositions, isPerpAddress, splitAddressList, parseLeaderboard, parsePerpAccount, perpEventText, selectSmartTraders,
   type PerpAccount, type PerpEvent, type PerpRepository, type PerpTrader,
 } from "@smia/shared";
 import { ALERTS_PERPS_KEY, alertSettings } from "./alerts";
@@ -84,6 +84,26 @@ export async function autoNameTraders(repo: PerpRepository): Promise<number> {
     }
   }
   return named;
+}
+
+export interface AddManyResult { added: number; existed: number; invalid: string[] }
+
+/** Several wallets of one person or firm at once: one name for all of them, so they appear as one entity. */
+export async function addManualTraders(text: string, label: string): Promise<AddManyResult> {
+  const name = label.replace(/[\p{Cc}\p{Cf}\s]+/gu, " ").trim().slice(0, 40);
+  if (!name) throw new Error("Give the wallets a name (whose they are).");
+  const list = splitAddressList(text);
+  if (!list.length) throw new Error("Paste at least one wallet address.");
+  const out: AddManyResult = { added: 0, existed: 0, invalid: [] };
+  const repo = getPerpRepository();
+  const have = new Set((await repo.listTraders()).map((t) => t.address));
+  for (const raw of list) {
+    const a = raw.toLowerCase();
+    if (!isPerpAddress(a)) { out.invalid.push(raw.slice(0, 20)); continue; }
+    if (have.has(a)) out.existed++; else out.added++;
+    await addManualTrader(a, name);
+  }
+  return out;
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));

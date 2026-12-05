@@ -19,3 +19,6 @@ Follow Bitcoin addresses you name and see every inflow and outflow.
 
 ## Entities (v0.7.43)
 Wallets with the same name form one entity card (total value, address count, portfolio row). Counterparties that are followed wallets are shown by name; any other counterparty has a "name it" link that pre-fills the add form. No owner is ever guessed.
+
+## Several addresses of one entity (v0.7.45)
+The add form takes one or many addresses (one per line, commas or spaces also work) with one name and type; all of them form one entity card. "Add more addresses to this entity" on a card does the same for an existing entity. Invalid entries are skipped and counted.

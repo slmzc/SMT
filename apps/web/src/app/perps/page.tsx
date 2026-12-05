@@ -36,29 +36,31 @@ export default async function PerpsPage({ searchParams }: { searchParams?: Promi
   }
   const byAddr = new Map(traders.map((x) => [x.address, x]));
   const cards = perpEntityCards(traders.filter((x) => x.active), positions);
-  const order = new Map(cards.map((c, i) => [c.address, i]));
+  const cardOf = new Map(cards.flatMap((c) => c.addresses.map((a) => [a, c.key] as const)));
   const book = aggregateByCoin(positions.filter((p) => byAddr.get(p.address)?.active)).slice(0, 12);
-  const groups = new Map<string, PerpEvent[]>();
-  for (const e of events) groups.set(e.address, [...(groups.get(e.address) ?? []), e]);
-  const groupList = [...groups.entries()].sort((a, b) => (order.get(a[0]) ?? 9999) - (order.get(b[0]) ?? 9999));
+  const eventsOf = new Map<string, PerpEvent[]>();
+  for (const e of events) { const k = cardOf.get(e.address) ?? e.address; eventsOf.set(k, [...(eventsOf.get(k) ?? []), e]); }
 
   const card = (c: (typeof cards)[number]) => {
     const x = byAddr.get(c.address)!;
     const label = nameOf(x);
+    const mine = eventsOf.get(c.key) ?? [];
     return (
-      <EntityCard key={c.address} name={<Link className="hover:text-accent hover:underline" href={`/perps/${c.address}`}>{label}</Link>} badge="HYPERLIQUID" value={usd(c.accountValue)}
+      <EntityCard key={c.key} name={<Link className="hover:text-accent hover:underline" href={`/perps/${c.address}`}>{label}</Link>} badge="HYPERLIQUID" addressCount={c.addresses.length > 1 ? c.addresses.length : undefined} value={usd(c.accountValue)}
         tags={[
           x.labelSource === "user" || x.source === "manual" ? <Badge key="u" tone="info">{t("your name")}</Badge> : x.label ? <Badge key="a">{t("automatic name")}</Badge> : <Badge key="n" tone="warn">{t("not named")}</Badge>,
           x.source === "leaderboard" ? <Badge key="r">{t("leaderboard")} #{x.rank ?? "—"}</Badge> : <Badge key="m">{t("added by you")}</Badge>,
-          <span key="ad" className="inline-flex items-center gap-1 font-mono text-xs text-muted">{x.address.slice(0, 8)}…{x.address.slice(-6)}<CopyButton value={x.address} /></span>,
+          ...c.addresses.slice(0, 6).map((a) => <span key={a} className="inline-flex items-center gap-1 font-mono text-xs text-muted"><Link className="hover:text-accent hover:underline" href={`/perps/${a}`}>{a.slice(0, 8)}…{a.slice(-6)}</Link><CopyButton value={a} /></span>),
+          ...(c.addresses.length > 6 ? [<span key="more" className="text-xs text-muted">+{c.addresses.length - 6}</span>] : []),
         ]}
         subtitle={`${t("Positions")} ${usd(c.totalNotional)} · ${t("Unrealized")} ${usd(c.unrealizedPnl)} · ${t("checked")} ${x.lastCheckedAt ? formatDateTime(x.lastCheckedAt) : "—"}`}>
         {c.positions.length ? (
           <table className="w-full text-sm">
-            <thead><tr className="text-left text-[11px] uppercase text-muted"><th className="py-1 pr-3">{t("Asset")}</th><th className="pr-3">{t("Side")}</th><th className="pr-3">{t("Price")}</th><th className="pr-3">{t("Holdings")}</th><th className="pr-3">{t("Value")}</th><th className="pr-3">{t("Unrealized")}</th><th>{t("Leverage")}</th></tr></thead>
+            <thead><tr className="text-left text-[11px] uppercase text-muted"><th className="py-1 pr-3">{t("Asset")}</th>{c.addresses.length > 1 ? <th className="pr-3">{t("Address")}</th> : null}<th className="pr-3">{t("Side")}</th><th className="pr-3">{t("Price")}</th><th className="pr-3">{t("Holdings")}</th><th className="pr-3">{t("Value")}</th><th className="pr-3">{t("Unrealized")}</th><th>{t("Leverage")}</th></tr></thead>
             <tbody>{c.positions.map((p) => (
-              <tr key={p.coin} className="border-t border-line tabular-nums">
+              <tr key={`${p.address}${p.coin}`} className="border-t border-line tabular-nums">
                 <td className="py-1.5 pr-3 font-semibold">{p.coin}</td>
+                {c.addresses.length > 1 ? <td className="pr-3 font-mono text-xs text-muted">{p.address.slice(0, 6)}…{p.address.slice(-4)}</td> : null}
                 <td className="pr-3"><Badge tone={p.side === "long" ? "good" : "bad"}>{t(p.side.toUpperCase())}</Badge></td>
                 <td className="pr-3">{px(p.markPx)}</td><td className="pr-3">{p.size.toLocaleString("en-US", { maximumSignificantDigits: 5 })}</td>
                 <td className="pr-3">{usd(p.positionValue)}</td><td className={`pr-3 ${(p.unrealizedPnl ?? 0) >= 0 ? "text-good" : "text-bad"}`}>{usd(p.unrealizedPnl)}</td>
@@ -66,6 +68,25 @@ export default async function PerpsPage({ searchParams }: { searchParams?: Promi
               </tr>))}</tbody>
           </table>
         ) : <p className="text-sm text-muted"><T s={"No open positions at the last check."} /></p>}
+        {c.name ? (
+          <details className="mt-3 border-t border-line pt-2 text-sm">
+            <summary className="cursor-pointer text-xs font-medium">{t("Add more addresses to this entity")}</summary>
+            <form action={addTraderAction} className="mt-2 flex flex-wrap items-end gap-2">
+              <input type="hidden" name="label" value={c.name} />
+              <textarea name="addresses" required rows={2} className="input block w-96 max-w-full font-mono" placeholder="0x…" aria-label={t("Wallet addresses (one or many, one per line)")} />
+              <button className="btn" type="submit">{t("Add")}</button>
+            </form>
+          </details>
+        ) : null}
+        <div className="mt-3 border-t border-line pt-2">
+          <h4 className="text-xs font-semibold uppercase text-muted"><T s={"Position changes"} /> ({mine.length})</h4>
+          {mine.length ? (
+            <>
+              <ul>{mine.slice(0, EVENTS_PER_ADDRESS).map((e) => <EventRow key={e.id} e={e} name={nameOf(byAddr.get(e.address) ?? x)} t={t} />)}</ul>
+              {mine.length > EVENTS_PER_ADDRESS ? <Link className="text-xs text-accent hover:underline" href={`/perps/${c.address}`}>{t("All changes of this address")} ({mine.length})</Link> : null}
+            </>
+          ) : <p className="text-sm text-muted"><T s={"Nothing changed yet. The first reading of a trader is only a starting point."} /></p>}
+        </div>
       </EntityCard>
     );
   };
@@ -79,7 +100,12 @@ export default async function PerpsPage({ searchParams }: { searchParams?: Promi
       {problem ? <Notice tone="bad" title={<T s={"Not available"} />}>{t(problem)}</Notice> : null}
 
       <section className="space-y-3" aria-labelledby="cards-h">
-        <h2 id="cards-h" className="font-semibold"><T s={"Top position holders"} /> <span className="text-xs font-normal text-muted">({t("named ones first")})</span></h2>
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 id="cards-h" className="font-semibold"><T s={"Top position holders"} /> <span className="text-xs font-normal text-muted">({t("named ones first")})</span></h2>
+          <span className="text-xs text-muted">{t("Show changes")}:</span>
+          <Link className={`btn ${kind ? "" : "btn-primary"}`} href="/perps">{t("All")}</Link>
+          {PERP_EVENT_KINDS.map((k) => <Link key={k} className={`btn ${kind === k ? "btn-primary" : ""}`} href={`/perps?kind=${k}`}>{t(k.toUpperCase())}</Link>)}
+        </div>
         {cards.slice(0, FULL_CARDS).map(card)}
         {cards.length > FULL_CARDS ? (
           <details className="card card-pad">
@@ -88,28 +114,6 @@ export default async function PerpsPage({ searchParams }: { searchParams?: Promi
           </details>
         ) : null}
         {!cards.length ? <p className="text-sm text-muted"><T s={"No traders are followed yet. Press 'Update the list from the leaderboard' below."} /></p> : null}
-      </section>
-
-      <section className="space-y-3" aria-labelledby="ev-h">
-        <div className="flex flex-wrap items-center gap-2">
-          <h2 id="ev-h" className="font-semibold"><T s={"Position changes by address"} /></h2>
-          <Link className={`btn ${kind ? "" : "btn-primary"}`} href="/perps">{t("All")}</Link>
-          {PERP_EVENT_KINDS.map((k) => <Link key={k} className={`btn ${kind === k ? "btn-primary" : ""}`} href={`/perps?kind=${k}`}>{t(k.toUpperCase())}</Link>)}
-        </div>
-        {groupList.length ? groupList.map(([address, list]) => {
-          const x = byAddr.get(address);
-          return (
-            <div key={address} className="card card-pad">
-              <div className="flex flex-wrap items-center gap-2">
-                <Link className="font-semibold hover:text-accent hover:underline" href={`/perps/${address}`}>{x ? nameOf(x) : address}</Link>
-                {x && (x.label || x.source === "manual") ? <Badge tone="info">{t("named")}</Badge> : <Badge>{t("not named")}</Badge>}
-                <span className="text-xs text-muted">{list.length} {t("changes")}</span>
-              </div>
-              <ul>{list.slice(0, EVENTS_PER_ADDRESS).map((e) => <EventRow key={e.id} e={e} name={x ? nameOf(x) : address} t={t} />)}</ul>
-              {list.length > EVENTS_PER_ADDRESS ? <Link className="text-xs text-accent hover:underline" href={`/perps/${address}`}>{t("All changes of this address")} ({list.length})</Link> : null}
-            </div>
-          );
-        }) : <p className="text-sm text-muted"><T s={"Nothing changed yet. The first reading of a trader is only a starting point."} /></p>}
       </section>
 
       <section className="card card-pad space-y-3" aria-labelledby="book-h">
@@ -130,9 +134,9 @@ export default async function PerpsPage({ searchParams }: { searchParams?: Promi
 
       <section className="card card-pad space-y-2" aria-labelledby="own-h">
         <h2 id="own-h" className="font-semibold"><T s={"Follow a wallet of your own"} /></h2>
-        <p className="text-sm text-muted"><T s={"Add any Hyperliquid wallet address and name it (whose it is). Its positions are kept and every change is told, the same as for the leaderboard traders."} /></p>
+        <p className="text-sm text-muted"><T s={"Add Hyperliquid wallet addresses and name them (whose they are). A person or firm with several wallets: paste them all with one name and they show as one entity. Positions are kept and every change is told, the same as for the leaderboard traders."} /></p>
         <form action={addTraderAction} className="flex flex-wrap items-end gap-2">
-          <label className="text-sm">{t("Wallet address")}<input name="address" required className="input mt-1 block w-80 max-w-full font-mono" placeholder="0x…" /></label>
+          <label className="text-sm">{t("Wallet addresses (one or many, one per line)")}<textarea name="addresses" required rows={3} className="input mt-1 block w-96 max-w-full font-mono" placeholder="0x…" /></label>
           <label className="text-sm">{t("name")}<input name="label" required maxLength={40} className="input mt-1 block w-44" /></label>
           <button className="btn" type="submit">{t("Follow this wallet")}</button>
         </form>

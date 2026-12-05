@@ -360,29 +360,48 @@ export function perpEventText(e: Pick<PerpChange, "kind" | "coin" | "sideBefore"
 // ---- entity cards (the portfolio view of one followed trader) ---------------------------------------------------------------------------
 
 export interface PerpEntityCard {
+  /** Stable key: the shared name (lower case) or the address of an unnamed trader. */
+  key: string;
+  /** The first address (the one the detail page opens). */
   address: string;
+  addresses: string[];
   name: string | null;
   labelSource: PerpLabelSource | null;
   named: boolean;
   accountValue: number | null;
   totalNotional: number;
   unrealizedPnl: number;
-  positions: (PerpPosition & { markPx: number | null })[];
+  positions: (PerpPosition & { address: string; markPx: number | null })[];
   active: boolean;
 }
 
-/** One card per trader, named ones first (by account value), then the others (by account value). */
+/**
+ * One card per name: traders the user gave the same name are ONE entity (a person or firm with several wallets); an unnamed trader is
+ * a card of its own. Named cards first (by account value), then the others.
+ */
 export function perpEntityCards(traders: readonly PerpTrader[], positions: readonly (PerpPosition & { address: string })[]): PerpEntityCard[] {
-  const by = new Map<string, (PerpPosition & { address: string })[]>();
-  for (const p of positions) by.set(p.address, [...(by.get(p.address) ?? []), p]);
-  return traders
-    .map((t): PerpEntityCard => {
-      const list = (by.get(t.address) ?? []).sort((a, b) => b.positionValue - a.positionValue);
+  const byAddr = new Map<string, (PerpPosition & { address: string })[]>();
+  for (const p of positions) byAddr.set(p.address, [...(byAddr.get(p.address) ?? []), p]);
+  const groups = new Map<string, PerpTrader[]>();
+  for (const t of traders) {
+    const key = t.label ? t.label.trim().toLowerCase() : t.address;
+    groups.set(key, [...(groups.get(key) ?? []), t]);
+  }
+  return [...groups.entries()]
+    .map(([key, list]): PerpEntityCard => {
+      const all = list.flatMap((t) => byAddr.get(t.address) ?? []).sort((a, b) => b.positionValue - a.positionValue);
+      const values = list.map((t) => t.accountValue).filter((v): v is number => v !== null);
+      const first = [...list].sort((a, b) => (b.accountValue ?? 0) - (a.accountValue ?? 0))[0]!;
       return {
-        address: t.address, name: t.label, labelSource: t.labelSource, named: !!t.label || t.source === "manual", accountValue: t.accountValue,
-        totalNotional: list.reduce((n, p) => n + p.positionValue, 0), unrealizedPnl: list.reduce((n, p) => n + (p.unrealizedPnl ?? 0), 0),
-        positions: list.map((p) => ({ ...p, markPx: p.size > 0 ? p.positionValue / p.size : null })), active: t.active,
+        key, address: first.address, addresses: list.map((t) => t.address), name: first.label, labelSource: first.labelSource, named: !!first.label || list.some((t) => t.source === "manual"),
+        accountValue: values.length ? values.reduce((n, v) => n + v, 0) : null, totalNotional: all.reduce((n, p) => n + p.positionValue, 0), unrealizedPnl: all.reduce((n, p) => n + (p.unrealizedPnl ?? 0), 0),
+        positions: all.map((p) => ({ ...p, markPx: p.size > 0 ? p.positionValue / p.size : null })), active: list.some((t) => t.active),
       };
     })
     .sort((a, b) => Number(b.named) - Number(a.named) || (b.accountValue ?? 0) - (a.accountValue ?? 0));
+}
+
+/** Addresses typed or pasted in a box: separated by new lines, commas, semicolons or spaces; repeats removed; at most `max`. */
+export function splitAddressList(text: string, max = 200): string[] {
+  return [...new Set(text.split(/[\s,;]+/).map((x) => x.trim()).filter(Boolean))].slice(0, max);
 }

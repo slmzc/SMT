@@ -72,8 +72,8 @@ describe("perps actions", () => {
     vi.doMock("next/navigation", () => ({ redirect: (to: string) => { throw Object.assign(new Error("NEXT_REDIRECT"), { digest: `NEXT_REDIRECT;replace;${to};307;` }); } }));
     vi.doMock("@/lib/repository", () => ({ getConfig: () => ({ mode: "live" }), getPerpRepository: () => state.repo }));
     const { addTraderAction } = await import("@/app/perps/actions");
-    const f = new FormData(); f.set("address", "0x" + "c".repeat(40)); f.set("label", "Pal");
-    await expect(addTraderAction(f)).rejects.toMatchObject({ digest: expect.stringContaining("/perps?saved=added") });
+    const f = new FormData(); f.set("addresses", "0x" + "c".repeat(40)); f.set("label", "Pal");
+    await expect(addTraderAction(f)).rejects.toMatchObject({ digest: expect.stringContaining("/perps?saved=added%201") });
   });
 });
 
@@ -110,5 +110,20 @@ describe("names of followed traders", () => {
     expect(by[R]).toMatchObject({ label: null, labelSource: "none" });
     await repo.upsertTraders([{ address: R, label: "Leaderboard name", source: "leaderboard", rank: 1, accountValue: 1, pnlMonth: 1, pnlAllTime: 1, roiMonth: 1 }], "t1");
     expect((await repo.listTraders()).find((t) => t.address === R)!.label).toBeNull();
+  });
+});
+
+describe("several wallets of one entity", () => {
+  it("adds many at once under one name, counts repeats and skips what is not an address", async () => {
+    vi.resetModules();
+    const repo = new MemoryPerpRepository();
+    state.repo = repo;
+    const { addManualTraders } = await import("@/lib/perps");
+    const a = "0x" + "a".repeat(40), b = "0x" + "B".repeat(40);
+    expect(await addManualTraders(`${a}\n${b}, nope ${a}`, "Fund Z")).toEqual({ added: 2, existed: 0, invalid: ["nope"] });
+    expect(await addManualTraders(a, "Fund Z")).toMatchObject({ added: 0, existed: 1 });
+    expect((await repo.listTraders()).map((t) => t.label)).toEqual(["Fund Z", "Fund Z"]);
+    await expect(addManualTraders("", "x")).rejects.toThrow(/at least one/);
+    await expect(addManualTraders(a, " ")).rejects.toThrow(/name/);
   });
 });

@@ -74,3 +74,15 @@ describe("bitcoin scan", () => {
     expect((await (state.repo as MemoryBtcRepository).listWallets())[0]).toMatchObject({ label: "Renamed", category: "institution" });
   });
 });
+
+describe("several addresses of one entity", () => {
+  it("adds many at once under one name and type", async () => {
+    const { addBtcWallets, addedMessage } = await load();
+    const r = await addBtcWallets(`${ME}\nbc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4, bad, 3J98t1WpEZ73CNmQviecrnyiWrnqRhWNLy`, "Big Fund", "institution");
+    expect(r).toEqual({ added: 2, existed: 1, invalid: ["bad"] });
+    expect(addedMessage(r)).toBe("added 2, already followed 1, not valid 1 (bad)");
+    const list = await (state.repo as MemoryBtcRepository).listWallets();
+    expect(list.map((w) => [w.label, w.category])).toEqual([["Big Fund", "institution"], ["Big Fund", "institution"], ["Big Fund", "institution"]]);
+    await expect(addBtcWallets("", "x", "whale")).rejects.toThrow(/at least one/);
+  });
+});
