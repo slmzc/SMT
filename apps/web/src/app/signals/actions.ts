@@ -12,7 +12,8 @@ export async function recomputeSignalsAction(_prev: ActionState | null): Promise
     const r = await recomputeSignals();
     logger.info("signals recomputed", { ...r });
     revalidatePath("/signals");
-    return state(true, `Signals recomputed: ${r.total} signal(s).`);
+    const total = r.created + r.updated + r.expired + r.withdrawn;
+    return state(true, `Signals recomputed: ${total} signal(s).`);
   } catch (e) {
     logger.error("recomputeSignalsAction failed", { error: e instanceof Error ? e.message : String(e) });
     return state(false, e instanceof Error ? e.message : String(e));

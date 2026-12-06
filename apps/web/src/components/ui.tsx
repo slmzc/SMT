@@ -58,7 +58,7 @@ export function Stat({ label, value, hint }: { label: ReactNode; value: ReactNod
   );
 }
 
-export function Notice({ tone = "info", title, children }: { tone?: Tone; children?: ReactNode }) {
+export function Notice({ tone = "info", title, children }: { tone?: Tone; title: ReactNode; children?: ReactNode }) {
   return (
     <div role="status" className={`animate-fade-in rounded-xl border px-4 py-3 text-sm ${TONES[tone]}`}>
       <div className="font-semibold">{title}</div>

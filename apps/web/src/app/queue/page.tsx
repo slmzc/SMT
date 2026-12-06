@@ -48,7 +48,7 @@ export default async function JobsPage() {
         }
       />
       <div className="space-y-4">
-        {control.paused ? <Notice tone="info" title={<T s={"The scheduler is paused"} />}><T s={"Scheduled ticks do nothing. "Run now" still works."} /></Notice> : null}
+        {control.paused ? <Notice tone="info" title={<T s={"The scheduler is paused"} />}><T s={'Scheduled ticks do nothing. "Run now" still works.'} /></Notice> : null}
         {!control.paused && inMaintenance(new Date(), settings.maintenance) ? <Notice tone="warn" title={<T s={"Maintenance window"} />}><T s={"No scheduled jobs start until it ends."} /></Notice> : null}
         {!cronSet ? <Notice tone="warn" title={<T s={"No scheduled runs yet"} />}>Set SMIA_CRON_SECRET and have a scheduler call POST /api/jobs/tick every few minutes. An example is in deploy/scheduler.example.yml.</Notice> : null}
 
@@ -81,7 +81,7 @@ export default async function JobsPage() {
         <section className="space-y-2">
           <h2 className="text-base font-semibold"><T s={"Run log"} /></h2>
           {runs.length === 0 ? (
-            <EmptyState title={<T s={"No runs yet"} />}><T s={"Use "Run now" on a job, or start the scheduler."} /></EmptyState>
+            <EmptyState title={<T s={"No runs yet"} />}><T s={'Use "Run now" on a job, or start the scheduler.'} /></EmptyState>
           ) : (
             <div className="card overflow-x-auto">
               <table className="w-full text-sm">
