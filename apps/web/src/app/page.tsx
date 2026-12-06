@@ -112,45 +112,48 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
   return (
     <>
       <PageHeader
-        title={`${PRODUCT} · Autonomous Smart Money Radar`}
+        title={<span className="gradient-text">{PRODUCT} · Autonomous Smart Money Radar</span>}
         subtitle={t("Look up a Solana or EVM wallet or token, see who it trades and who it sends money to, and follow the wallets you care about. Research only: no trading.")}
         actions={<LiveRefresh seconds={60} />}
       />
 
-      <section className="card card-pad mb-4" aria-label={t("Search")}>
+      <section className="card-glass card-pad mb-5 animate-fade-in" aria-label={t("Search")}>
         <SearchBox id="home-search" />
         <p className="mt-2 text-xs text-muted">{t("Paste a wallet or token address, or type a name the app already knows.")}</p>
       </section>
 
-      {radar.ok ? <BuyRadarPanel data={radar.value} window={radarWindow} extras={extras?.ok ? extras.value : null} hideBots={hideBots} /> : <div className="mb-4"><Notice tone="warn" title={t("The buy radar is unavailable")}>{radar.error}</Notice></div>}
+      {radar.ok ? <BuyRadarPanel data={radar.value} window={radarWindow} extras={extras?.ok ? extras.value : null} hideBots={hideBots} /> : <div className="mb-5"><Notice tone="warn" title={t("The buy radar is unavailable")}>{radar.error}</Notice></div>}
       {extras?.ok ? <SellPanel data={extras.value} window={radarWindow} /> : null}
       {evmRadar.ok ? <EvmRadarPanel view={evmRadar.value} window={radarWindow} /> : null}
       {health.ok ? <HealthCard health={health.value} /> : null}
 
       <PulsePanel />
 
-      <section aria-label={t("What do you want to do?")} className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <section aria-label={t("What do you want to do?")} className="stagger mb-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {TASKS.map((task) => (
-          <Link key={task.href} href={task.href} className="card card-pad block transition hover:border-accent/60">
-            <div aria-hidden className="text-2xl">{task.icon}</div>
-            <div className="mt-2 font-semibold">{t(task.title)}</div>
-            <p className="mt-1 text-sm text-muted">{t(task.text)}</p>
+          <Link key={task.href} href={task.href} className="card card-pad group relative block overflow-hidden">
+            <div className="absolute inset-0 bg-gradient-to-br from-accent/[0.04] to-accent2/[0.02] opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
+            <div className="relative">
+              <div aria-hidden className="text-2xl transition-transform duration-200 group-hover:scale-110 inline-block">{task.icon}</div>
+              <div className="mt-2 font-semibold text-fg">{t(task.title)}</div>
+              <p className="mt-1 text-sm text-muted leading-relaxed">{t(task.text)}</p>
+            </div>
           </Link>
         ))}
       </section>
 
-      <section className="card card-pad mb-4" aria-labelledby="recent-h">
-        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-          <h2 id="recent-h" className="text-sm font-semibold">{t("Latest trades by followed wallets")}</h2>
+      <section className="card card-pad mb-5 animate-fade-in" aria-labelledby="recent-h">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 id="recent-h" className="text-sm font-bold">{t("Latest trades by followed wallets")}</h2>
           <Link href="/activity" className="btn">{t("All activity")} →</Link>
         </div>
         {rows.length === 0 ? (
           <p className="text-sm text-muted">{recent.ok ? t("Nothing yet. Start monitoring on the Live Activity page to see trades here.") : t("Activity is unavailable.")}</p>
         ) : (
-          <ul className="divide-y divide-line">
+          <ul className="divide-y divide-line/50">
             {rows.map((r) => (
-              <li key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm">
-                <Link href={`/wallets/${r.walletId}`} className="font-mono underline">{r.walletShort}</Link>
+              <li key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5 text-sm transition-colors hover:bg-raised/50 rounded-lg px-2 -mx-2">
+                <Link href={`/wallets/${r.walletId}`} className="font-mono text-accent hover:underline">{r.walletShort}</Link>
                 <Badge tone={r.side === "buy" ? "good" : "warn"}>{r.side === "buy" ? t("bought") : t("sold")}</Badge>
                 <TokenLabel mint={r.tokenMint} tokens={tokenNames} compact />
                 <span>{r.priced ? t("for {amount}", { amount: r.quoteText }) : t("(swapped for another token)")}</span>
@@ -162,7 +165,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
       </section>
 
       {failures.length > 0 ? (
-        <div className="mb-4">
+        <div className="mb-5">
           <Notice tone="warn" title={`${failures.length} data source${failures.length === 1 ? "" : "s"} unavailable`}>
             {failures.map((f) => (f.ok ? "" : `${f.label}: ${f.error}`)).join(" · ")}. If this is a new deployment, apply every migration in <code>supabase/migrations</code> (0001–0017).
           </Notice>
@@ -170,34 +173,37 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
       ) : null}
 
       <details className="card card-pad">
-        <summary className="cursor-pointer text-sm font-semibold">{t("System status and project progress")}</summary>
-        <div className="mt-4">
-      <section aria-label="Pipeline" className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+        <summary className="cursor-pointer text-sm font-bold transition-colors hover:text-accent">{t("System status and project progress")}</summary>
+        <div className="mt-5">
+      <section aria-label="Pipeline" className="stagger grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         {pipeline.map((p, i) => (
-          <Link key={p.title} href={p.href} className="card card-pad block transition hover:border-accent/50">
-            <div className="flex items-center justify-between gap-2">
-              <span className="font-mono text-[10px] text-muted">{i + 1}. {p.step}</span>
-              <Badge tone={STATUS_TONE[p.status]}>{STATUS_TEXT[p.status]}</Badge>
+          <Link key={p.title} href={p.href} className="card card-pad group relative block overflow-hidden">
+            <div className="absolute inset-0 bg-gradient-to-br from-accent/[0.03] to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
+            <div className="relative">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono text-[10px] text-muted">{i + 1}. {p.step}</span>
+                <Badge tone={STATUS_TONE[p.status]}>{STATUS_TEXT[p.status]}</Badge>
+              </div>
+              <div className="mt-2 text-[11px] font-semibold uppercase tracking-wider text-muted">{p.title}</div>
+              <div className="stat-value mt-1">{p.value}</div>
+              <div className="mt-1.5 text-xs text-muted">{p.hint}</div>
             </div>
-            <div className="mt-2 text-xs font-medium uppercase tracking-wide text-muted">{p.title}</div>
-            <div className="mt-1 text-2xl font-semibold tabular-nums">{p.value}</div>
-            <div className="mt-1 text-xs text-muted">{p.hint}</div>
           </Link>
         ))}
       </section>
 
-      <div className="mt-3 grid gap-3 lg:grid-cols-3">
+      <div className="mt-4 grid gap-4 lg:grid-cols-3">
         <section className="card card-pad lg:col-span-2" aria-labelledby="cands-h">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h2 id="cands-h" className="text-sm font-semibold"><T s={"Wallet candidate queue"} /></h2>
+            <h2 id="cands-h" className="text-sm font-bold"><T s={"Wallet candidate queue"} /></h2>
             <Link href="/radar/candidates" className="btn"><T s={"Review candidates →"} /></Link>
           </div>
           {candidates.ok ? (
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+            <div className="stagger grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
               {CANDIDATE_STATUSES.map((s) => (
-                <div key={s} className="rounded-lg border border-line px-3 py-2">
-                  <div className="text-xs text-muted">{s}</div>
-                  <div className="text-lg font-semibold tabular-nums">{formatInt(candidates.value[s] ?? 0)}</div>
+                <div key={s} className="rounded-xl border border-line/50 bg-raised/40 px-3 py-2.5 transition-colors hover:border-accent/30">
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-muted">{s}</div>
+                  <div className="stat-value text-lg">{formatInt(candidates.value[s] ?? 0)}</div>
                 </div>
               ))}
             </div>
@@ -205,7 +211,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
             <p className="text-sm text-muted"><T s={"Candidate counts are unavailable."} /></p>
           )}
           <p className="mt-3 text-xs text-muted">Last discovery run: {lastRun ? timeAgo(lastRun) : "none yet"}. A candidate is a lead to investigate, never a recommendation.</p>
-          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="stagger mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
             <Stat label={<T s={"Campaigns"} />} value={num(campaigns, (c) => c.length)} hint={<T s={"reverse discovery"} />} />
             <Stat label={<T s={"Wallets"} />} value={num(walletStats, (s) => s.total)} hint={walletStats.ok ? `${walletStats.value.scored} scored` : "unavailable"} />
             <Stat label={<T s={"Watchlisted"} />} value={num(walletStats, (s) => s.watchlisted)} />
@@ -214,38 +220,38 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
         </section>
 
         <section className="card card-pad" aria-labelledby="sys-h">
-          <h2 id="sys-h" className="mb-3 text-sm font-semibold"><T s={"System status"} /></h2>
-          <dl className="space-y-2 text-sm">
+          <h2 id="sys-h" className="mb-3 text-sm font-bold"><T s={"System status"} /></h2>
+          <dl className="space-y-2.5 text-sm">
             <Row k="Product"><Badge tone="accent">{PRODUCT} · {v.fullLabel}</Badge></Row>
             <Row k="Data mode"><Badge tone={cfg.mode === "live" ? "good" : cfg.mode === "demo" ? "bad" : "warn"}>{cfg.mode}</Badge></Row>
-            <Row k="Environment"><span>{cfg.env}</span></Row>
+            <Row k="Environment"><span className="text-fg/80">{cfg.env}</span></Row>
             <Row k="Access password"><Badge tone={cfg.hasAccessPassword ? "good" : "warn"}>{cfg.hasAccessPassword ? "enabled" : "not set"}</Badge></Row>
             <Row k="Helius (trades, transfers)"><Badge tone={cfg.heliusKey ? "good" : "warn"}>{cfg.heliusKey ? "key set" : "no key"}</Badge></Row>
             <Row k="Market data"><Badge tone={cfg.marketProvider === "none" ? "warn" : "info"}>{cfg.marketProvider}</Badge></Row>
             <Row k="Token metadata"><Badge tone="info">{cfg.tokenMetadataProvider}</Badge></Row>
             <Row k="Health">{/* eslint-disable-next-line @next/next/no-html-link-for-pages -- API route, not a page */}
-<a className="text-accent underline" href="/api/health">/api/health</a></Row>
+<a className="text-accent hover:underline transition-colors" href="/api/health">/api/health</a></Row>
           </dl>
           <p className="mt-3 text-xs text-muted"><T s={"Provider adapters are fixture-tested only; verify against live APIs before relying on them."} /></p>
         </section>
       </div>
 
-      <section className="card card-pad mt-3" aria-labelledby="ms-h">
+      <section className="card card-pad mt-4" aria-labelledby="ms-h">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h2 id="ms-h" className="text-sm font-semibold"><T s={"SMR 2.0 milestones (M0–M18)"} /></h2>
+          <h2 id="ms-h" className="text-sm font-bold"><T s={"SMR 2.0 milestones (M0–M18)"} /></h2>
           <div className="flex flex-wrap gap-2 text-xs">
             <Badge tone="good">{sum.done} implemented</Badge>
             <Badge tone="warn">{sum.partial} partial</Badge>
             <Badge tone="neutral">{sum.planned} not started</Badge>
           </div>
         </div>
-        <ol className="grid gap-2 md:grid-cols-2">
+        <ol className="stagger grid gap-2 md:grid-cols-2">
           {SMR_MILESTONES.map((m) => (
-            <li key={m.id} className="rounded-lg border border-line px-3 py-2">
+            <li key={m.id} className="rounded-xl border border-line/50 bg-raised/30 px-3 py-2.5 transition-all hover:border-accent/30 hover:bg-raised/60">
               <div className="flex items-center gap-2 text-sm">
                 <Badge tone={STATUS_TONE[m.status]}>{STATUS_TEXT[m.status]}</Badge>
                 <span className="w-9 shrink-0 font-mono text-xs text-muted">{m.id}</span>
-                {m.href ? <Link href={m.href} className="font-medium hover:underline">{m.title}</Link> : <span className="font-medium">{m.title}</span>}
+                {m.href ? <Link href={m.href} className="font-medium hover:text-accent transition-colors">{m.title}</Link> : <span className="font-medium">{m.title}</span>}
               </div>
               {m.gap ? <p className="mt-1 pl-1 text-xs text-muted">Gap: {m.gap}</p> : null}
             </li>
@@ -256,7 +262,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
         </div>
       </details>
 
-      <div className="mt-3">
+      <div className="mt-4">
         <Notice tone="neutral" title={t("Signals are research indicators, not guarantees.")}>
           {t("A wallet address does not necessarily represent one person. Scores, clusters and labels are hypotheses backed by evidence and never prove insider status or future profit.")}
         </Notice>
@@ -267,7 +273,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
 
 function Row({ k, children }: { k: string; children: React.ReactNode }) {
   return (
-    <div className="flex items-center justify-between gap-3">
+    <div className="flex items-center justify-between gap-3 rounded-lg px-1 py-0.5 transition-colors hover:bg-raised/50">
       <dt className="text-muted">{k}</dt>
       <dd>{children}</dd>
     </div>

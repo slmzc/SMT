@@ -8,6 +8,7 @@ import { getSignalRepository, getWalletMonitorRepository } from "@/lib/repositor
 import { getConsensusSettings } from "@/lib/runtime-settings";
 import { formatDateTime } from "@/lib/format";
 import { Badge, EmptyState, Notice, PageHeader } from "@/components/ui";
+import { ActionForm, SubmitButton } from "@/components/action-form";
 import { recomputeSignalsAction } from "./actions";
 import { T } from "@/components/t";
 
@@ -29,9 +30,9 @@ export default async function SignalsPage() {
         actions={
           <>
             <LiveRefresh />
-            <form action={recomputeSignalsAction}>
-              <button type="submit" className="btn btn-primary"><T s={"Recalculate"} /></button>
-            </form>
+            <ActionForm action={recomputeSignalsAction}>
+              <SubmitButton className="btn btn-primary"><T s={"Recalculate"} /></SubmitButton>
+            </ActionForm>
           </>
         }
       />

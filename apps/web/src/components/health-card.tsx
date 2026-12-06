@@ -12,7 +12,8 @@ const recent = (at: string | null, hours: number) => Boolean(at && Date.now() - 
 
 function Row({ label, ok, state, detail }: { label: string; ok: boolean; state: string; detail: string }) {
   return (
-    <li className="flex flex-wrap items-center gap-2">
+    <li className="flex flex-wrap items-center gap-2 rounded-xl px-2 py-1.5 transition-colors hover:bg-raised/50">
+      <span className={`h-2 w-2 rounded-full ${ok ? "bg-good animate-pulse" : "bg-warn"}`} />
       <Badge tone={ok ? "good" : "warn"}>{state}</Badge>
       <span className="font-medium">{label}</span>
       <span className="text-muted">{detail}</span>
@@ -25,11 +26,14 @@ export async function HealthCard({ health: h }: { health: HealthView }) {
   const cronOk = recent(h.lastCron, 1);
   const hookOk = recent(h.lastWebhook, 24);
   return (
-    <section className="card card-pad mb-4 space-y-2 text-sm" aria-labelledby="health-h">
-      <h2 id="health-h" className="font-semibold">{t("Is it watching by itself?")}</h2>
+    <section className="card card-pad mb-5 space-y-3 text-sm animate-fade-in" aria-labelledby="health-h">
+      <div className="flex items-center gap-2">
+        <h2 id="health-h" className="font-bold">{t("Is it watching by itself?")}</h2>
+        <span className={`h-2.5 w-2.5 rounded-full ${!h.paused && cronOk ? "bg-good animate-pulse" : "bg-warn"}`} />
+      </div>
       {!h.live ? <p className="text-xs text-warn">{t("Demo or not connected: nothing real is being watched.")}</p> : null}
       {!h.storage ? <p className="text-xs text-bad">{t("Apply migration 0030 in Supabase to record signals and these times.")}</p> : null}
-      <ul className="space-y-1.5">
+      <ul className="space-y-1">
         <Row label={t("Scheduled checking")} ok={!h.paused && cronOk} state={h.paused ? t("paused") : cronOk ? t("working") : t("not running")}
           detail={`${h.cronReady ? "" : t("{name} is not set.", { name: "SMIA_CRON_SECRET" }) + " "}${t("Last scheduler call:")} ${when(t, h.lastCron)}`} />
         <Row label={t("Instant push (webhook)")} ok={hookOk} state={!h.webhookReady ? t("not set up") : hookOk ? t("receiving") : t("quiet")} detail={`${t("Last push:")} ${when(t, h.lastWebhook)}`} />
@@ -37,7 +41,7 @@ export async function HealthCard({ health: h }: { health: HealthView }) {
         <Row label={t("Provider calls today (UTC)")} ok={h.used < h.cap * 0.9} state={t("{n} left", { n: formatInt(Math.max(0, h.cap - h.used)) })} detail={t("{used} of {cap} used", { used: formatInt(h.used), cap: formatInt(h.cap) })} />
         <Row label={t("Telegram alerts")} ok={h.alerts.enabled && h.alerts.ready} state={h.alerts.enabled && h.alerts.ready ? "ON" : "OFF"} detail="" />
       </ul>
-      <p className="text-xs text-muted"><Link className="underline" href="/alerts">{t("Alerts")}</Link> · <Link className="underline" href="/activity">{t("Monitoring")}</Link> · <Link className="underline" href="/queue">{t("Jobs")}</Link></p>
+      <p className="text-xs text-muted"><Link className="text-accent hover:underline transition-colors" href="/alerts">{t("Alerts")}</Link> · <Link className="text-accent hover:underline transition-colors" href="/activity">{t("Monitoring")}</Link> · <Link className="text-accent hover:underline transition-colors" href="/queue">{t("Jobs")}</Link></p>
     </section>
   );
 }

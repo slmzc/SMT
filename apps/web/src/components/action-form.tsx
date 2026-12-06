@@ -14,10 +14,11 @@ export function toast(message: string, ok = true) {
 }
 
 /** A button that shows it is working and cannot be pressed twice while the form is being handled. */
-export function SubmitButton({ children, className = "btn", name, value, busy }: { children: ReactNode; className?: string; name?: string; value?: string; busy?: ReactNode }) {
+export function SubmitButton({ children, className = "btn", name, value, busy, disabled }: { children: ReactNode; className?: string; name?: string; value?: string; busy?: ReactNode; disabled?: boolean }) {
   const { pending } = useFormStatus();
+  const off = pending || !!disabled;
   return (
-    <button type="submit" name={name} value={value} className={`${className} ${pending ? "opacity-70" : ""}`} disabled={pending} aria-busy={pending}>
+    <button type="submit" name={name} value={value} className={`${className} ${off ? "opacity-70" : ""}`} disabled={off} aria-busy={pending}>
       {pending ? (busy ?? <><span aria-hidden className="mr-1.5 inline-block h-3 w-3 animate-spin rounded-full border-2 border-current border-t-transparent" />{children}</>) : children}
     </button>
   );

@@ -22,8 +22,8 @@ export function Toaster() {
   return (
     <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-4 z-50 flex flex-col items-center gap-2 px-4">
       {items.map((i) => (
-        <div key={i.id} role="status" className={`pointer-events-auto max-w-md rounded-lg border px-3 py-2 text-sm shadow-lg ${i.ok ? "border-good/40 bg-panel text-fg" : "border-bad/50 bg-panel text-bad"}`}>
-          <span aria-hidden className="mr-1.5">{i.ok ? "✓" : "⚠"}</span>{i.message}
+        <div key={i.id} role="status" className={`animate-slide-up pointer-events-auto max-w-md rounded-xl border px-4 py-2.5 text-sm font-medium shadow-xl ${i.ok ? "border-good/30 bg-panel text-fg" : "border-bad/40 bg-panel text-bad"}`} style={{ backdropFilter: "blur(16px)", WebkitBackdropFilter: "blur(16px)" }}>
+          <span aria-hidden className="mr-2">{i.ok ? "✓" : "⚠"}</span>{i.message}
         </div>
       ))}
     </div>

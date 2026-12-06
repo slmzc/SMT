@@ -316,3 +316,6 @@ v0.7.45 changes inside cards, multi-wallet entities
 
 ## Checkpoint v0.7.46 (2026-12-05)
 v0.7.46 dashboard polish, in-place forms, pulse panel
+
+## Checkpoint v0.7.47 (2026-12-06)
+Design overhaul + ActionForm complete

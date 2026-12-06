@@ -27,26 +27,31 @@ function NavList({ onNavigate }: { onNavigate?: () => void }) {
             href={`/${m.slug}`}
             onClick={onNavigate}
             aria-current={active(m.slug) ? "page" : undefined}
-            className={`flex min-h-9 items-center justify-between gap-2 rounded-lg px-3 text-sm transition ${
-              active(m.slug) ? "bg-accent/15 font-medium text-accent" : "text-fg/85 hover:bg-raised"
+            className={`group flex min-h-10 items-center justify-between gap-2 rounded-xl px-3 text-sm transition-all duration-200 ${
+              active(m.slug)
+                ? "bg-accent/12 font-semibold text-accent shadow-sm shadow-accent/5"
+                : "text-fg/70 hover:bg-raised hover:text-fg"
             }`}
           >
-            <span>{t(m.title)}</span>
-            {m.status === "planned" ? <span className="text-[10px] font-medium text-muted">{m.milestone}</span> : null}
+            <span className="flex items-center gap-2">
+              {active(m.slug) ? <span className="h-1.5 w-1.5 rounded-full bg-accent animate-pulse-glow" /> : null}
+              {t(m.title)}
+            </span>
+            {m.status === "planned" ? <span className="rounded-md bg-raised px-1.5 py-0.5 text-[10px] font-medium text-muted">{m.milestone}</span> : null}
           </Link>
         </li>
       ))}
     </ul>
   );
   return (
-    <nav aria-label="Main" className="space-y-4">
+    <nav aria-label="Main" className="space-y-5">
       {list(main)}
       {/* Open while one of its pages is showing, so the current page is never hidden in the menu. */}
       <details key={String(inMore)} open={inMore || undefined} className="[&[open]>summary>span]:rotate-180">
-        <summary className="flex min-h-9 cursor-pointer items-center justify-between rounded-lg px-3 text-[11px] font-semibold uppercase tracking-wider text-muted hover:bg-raised [&::-webkit-details-marker]:hidden">
-          {t("Advanced")}<span aria-hidden className="text-sm">{"▾"}</span>
+        <summary className="flex min-h-9 cursor-pointer items-center justify-between rounded-xl px-3 text-[11px] font-semibold uppercase tracking-widest text-muted/70 transition-colors hover:bg-raised hover:text-muted [&::-webkit-details-marker]:hidden">
+          {t("Advanced")}<span aria-hidden className="text-sm transition-transform duration-200">{"▾"}</span>
         </summary>
-        {list(more)}
+        <div className="mt-1">{list(more)}</div>
       </details>
     </nav>
   );
@@ -60,15 +65,17 @@ export interface ShellVersion {
 
 function Brand({ version }: { version: ShellVersion }) {
   return (
-    <Link href="/" className="flex items-center gap-2.5 px-3" aria-label={`SMR 2.0 ${version.label}${version.sub ? ` ${version.sub}` : ""} — home`}>
-      <span aria-hidden className="grid h-8 w-8 place-items-center rounded-lg bg-accent/15 text-sm font-bold text-accent">R</span>
+    <Link href="/" className="group flex items-center gap-3 px-3" aria-label={`SMR 2.0 ${version.label}${version.sub ? ` ${version.sub}` : ""} — home`}>
+      <span aria-hidden className="grid h-9 w-9 place-items-center rounded-xl text-sm font-bold text-onaccent shadow-md shadow-accent/20 transition-transform duration-200 group-hover:scale-105" style={{ background: "linear-gradient(135deg, rgb(var(--accent)), rgb(var(--accent2)))" }}>
+        R
+      </span>
       <span className="leading-tight">
         <span className="flex items-center gap-1.5">
-          <span className="text-sm font-semibold tracking-wide">SMR 2.0</span>
+          <span className="text-sm font-bold tracking-wide">SMR 2.0</span>
           <span
             data-testid="app-version"
             title={version.title}
-            className="rounded-md border border-accent/40 bg-accent/10 px-1.5 py-px font-mono text-[10px] font-semibold leading-4 text-accent"
+            className="rounded-lg border border-accent/30 bg-accent/8 px-1.5 py-px font-mono text-[10px] font-semibold leading-4 text-accent"
           >
             {version.label}
           </span>
@@ -76,13 +83,13 @@ function Brand({ version }: { version: ShellVersion }) {
             <span
               data-testid="app-sub-version"
               title={`Sub-milestone ${version.sub} (in progress toward the next release)`}
-              className="rounded-md border border-line bg-raised px-1.5 py-px font-mono text-[10px] font-semibold leading-4 text-muted"
+              className="rounded-lg border border-line/60 bg-raised px-1.5 py-px font-mono text-[10px] font-semibold leading-4 text-muted"
             >
               {version.sub}
             </span>
           ) : null}
         </span>
-        <span className="block text-[10px] text-muted">Autonomous Smart Money Radar</span>
+        <span className="block text-[10px] font-medium text-muted">Autonomous Smart Money Radar</span>
       </span>
     </Link>
   );
@@ -112,23 +119,23 @@ export function Shell({ children, footer, version }: { children: ReactNode; foot
   }, [open]);
 
   return (
-    <div className="min-h-dvh lg:grid lg:grid-cols-[250px_1fr]">
-      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-accent focus:px-3 focus:py-2 focus:text-onaccent">
+    <div className="min-h-dvh lg:grid lg:grid-cols-[260px_1fr]">
+      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-xl focus:bg-accent focus:px-3 focus:py-2 focus:text-onaccent">
         {t("Skip to content")}
       </a>
 
-      <aside className="sticky top-0 hidden h-dvh flex-col gap-6 overflow-y-auto border-r border-line bg-panel py-5 lg:flex">
+      <aside className="sticky top-0 hidden h-dvh flex-col gap-6 overflow-y-auto border-r border-line/40 py-5 lg:flex" style={{ background: "rgb(var(--glass) / var(--glass-opacity))", backdropFilter: "blur(20px) saturate(1.5)", WebkitBackdropFilter: "blur(20px) saturate(1.5)" }}>
         <Brand version={version} />
         <div className="flex-1 px-2"><NavList /></div>
         <div className="flex gap-2 px-4">
           <ThemeToggle />
           <LangToggle />
         </div>
-        <div className="px-4 text-[11px] text-muted">{footer}</div>
+        <div className="px-4 text-[11px] text-muted/70">{footer}</div>
       </aside>
 
       <div className="min-w-0">
-        <header className="sticky top-0 z-30 flex items-center justify-between border-b border-line bg-panel/95 px-4 py-2.5 backdrop-blur lg:hidden">
+        <header className="sticky top-0 z-30 flex items-center justify-between border-b border-line/40 px-4 py-2.5 lg:hidden" style={{ background: "rgb(var(--glass) / var(--glass-opacity))", backdropFilter: "blur(20px) saturate(1.5)", WebkitBackdropFilter: "blur(20px) saturate(1.5)" }}>
           <Brand version={version} />
           <div className="flex items-center gap-2">
             <ThemeToggle />
@@ -145,13 +152,13 @@ export function Shell({ children, footer, version }: { children: ReactNode; foot
           </div>
         </header>
         {open ? (
-          <div id="mobile-nav" className="fixed inset-x-0 bottom-0 top-[53px] z-20 overflow-y-auto bg-panel px-2 py-4 lg:hidden">
+          <div id="mobile-nav" className="animate-fade-in fixed inset-x-0 bottom-0 top-[53px] z-20 overflow-y-auto px-2 py-4 lg:hidden" style={{ background: "rgb(var(--panel) / 0.95)", backdropFilter: "blur(20px)", WebkitBackdropFilter: "blur(20px)" }}>
             <NavList onNavigate={() => setOpen(false)} />
-            <div className="mt-6 px-3 text-[11px] text-muted">{footer}</div>
+            <div className="mt-6 px-3 text-[11px] text-muted/70">{footer}</div>
           </div>
         ) : null}
-        <main id="main" className="mx-auto w-full max-w-7xl px-4 py-5 sm:px-6 sm:py-7">
-          {path === "/" || path === "/search" || path === "/explore" ? null : <div className="mb-4"><SearchBox id="top-search" key={path} /></div>}
+        <main id="main" className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
+          {path === "/" || path === "/search" || path === "/explore" ? null : <div className="mb-5"><SearchBox id="top-search" key={path} /></div>}
           {children}
         </main>
       </div>

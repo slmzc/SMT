@@ -31,11 +31,14 @@ export function SearchBox({ initial = "", id = "q" }: { initial?: string; id?: s
     <div className="w-full max-w-2xl">
       <form action="/search" method="get" role="search" className="flex w-full gap-2">
         <label className="sr-only" htmlFor={id}>{t("Search wallet or token")}</label>
-        <input id={id} name="q" value={value} onChange={(e) => setValue(e.target.value)} onPaste={() => { pasted.current = true; }}
-          maxLength={100} required autoComplete="off" spellCheck={false} className="input" placeholder={t("Address, paul.sol, or a token name")} />
+        <div className="relative flex-1">
+          <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted/50">🔍</span>
+          <input id={id} name="q" value={value} onChange={(e) => setValue(e.target.value)} onPaste={() => { pasted.current = true; }}
+            maxLength={100} required autoComplete="off" spellCheck={false} className="input pl-10" placeholder={t("Address, paul.sol, or a token name")} />
+        </div>
         <button type="submit" className="btn btn-primary">{t("Search")}</button>
       </form>
-      <p aria-live="polite" className="text-xs text-muted">{pending ? t("Looking it up…") : ""}</p>
+      <p aria-live="polite" className="mt-1 text-xs text-muted">{pending ? t("Looking it up…") : ""}</p>
     </div>
   );
 }

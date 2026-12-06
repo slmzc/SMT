@@ -1,62 +1,66 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { JOB_IDS, updateJob, type JobId } from "@smia/shared";
 import { runJobs } from "@/lib/jobs";
 import { logger } from "@/lib/logger";
 import { getJobRepository } from "@/lib/repository";
+import type { ActionState } from "@/components/action-form";
 
+function state(ok: boolean, message: string): ActionState { return { ok, message, at: Date.now() }; }
 const jobId = (f: FormData): JobId | undefined => JOB_IDS.find((id) => id === String(f.get("job")));
 
-async function done(work: () => Promise<string>): Promise<never> {
-  let query: string;
-  try {
-    query = `msg=${encodeURIComponent(await work())}`;
-  } catch (e) {
-    const message = e instanceof Error ? e.message : String(e);
-    logger.error("jobs action failed", { error: message });
-    query = `error=${encodeURIComponent(message.slice(0, 200))}`;
-  }
-  revalidatePath("/queue");
-  redirect(`/queue?${query}`);
-}
-
-export async function setSchedulerPausedAction(f: FormData): Promise<void> {
+export async function setSchedulerPausedAction(_prev: ActionState | null, f: FormData): Promise<ActionState> {
   const paused = f.get("paused") !== "false";
-  await done(async () => {
+  try {
     await (await getJobRepository()).setControl({ paused });
-    return paused ? "Scheduler paused." : "Scheduler started.";
-  });
+    revalidatePath("/queue");
+    return state(true, paused ? "Scheduler paused." : "Scheduler started.");
+  } catch (e) {
+    logger.error("setSchedulerPausedAction failed", { error: e instanceof Error ? e.message : String(e) });
+    return state(false, e instanceof Error ? e.message : String(e));
+  }
 }
 
-export async function runJobAction(f: FormData): Promise<void> {
+export async function runJobAction(_prev: ActionState | null, f: FormData): Promise<ActionState> {
   const id = jobId(f);
-  await done(async () => {
-    if (!id) throw new Error("Unknown job");
+  if (!id) return state(false, "Unknown job");
+  try {
     const r = await runJobs("manual", id);
-    return r.reason ?? r.ran.map((x) => `${x.status}: ${x.message}`).join(" ");
-  });
+    revalidatePath("/queue");
+    return state(true, r.reason ?? r.ran.map((x) => `${x.status}: ${x.message}`).join(" "));
+  } catch (e) {
+    logger.error("runJobAction failed", { error: e instanceof Error ? e.message : String(e) });
+    return state(false, e instanceof Error ? e.message : String(e));
+  }
 }
 
-export async function saveJobAction(f: FormData): Promise<void> {
+export async function saveJobAction(_prev: ActionState | null, f: FormData): Promise<ActionState> {
   const id = jobId(f);
-  await done(async () => {
-    if (!id) throw new Error("Unknown job");
+  if (!id) return state(false, "Unknown job");
+  try {
     await updateJob(await getJobRepository(), id, {
       enabled: f.get("enabled") === "on",
       intervalMinutes: Number(f.get("intervalMinutes")),
       dailyCallQuota: Number(f.get("dailyCallQuota")),
     });
-    return "Job saved.";
-  });
+    revalidatePath("/queue");
+    return state(true, "Job saved.");
+  } catch (e) {
+    logger.error("saveJobAction failed", { error: e instanceof Error ? e.message : String(e) });
+    return state(false, e instanceof Error ? e.message : String(e));
+  }
 }
 
-export async function resumeJobAction(f: FormData): Promise<void> {
+export async function resumeJobAction(_prev: ActionState | null, f: FormData): Promise<ActionState> {
   const id = jobId(f);
-  await done(async () => {
-    if (!id) throw new Error("Unknown job");
+  if (!id) return state(false, "Unknown job");
+  try {
     await updateJob(await getJobRepository(), id, { resume: true });
-    return "Job resumed; it is due at the next tick.";
-  });
+    revalidatePath("/queue");
+    return state(true, "Job resumed; it is due at the next tick.");
+  } catch (e) {
+    logger.error("resumeJobAction failed", { error: e instanceof Error ? e.message : String(e) });
+    return state(false, e instanceof Error ? e.message : String(e));
+  }
 }

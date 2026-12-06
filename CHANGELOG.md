@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.7.47] - 2026-12-06
+
+Design modernization: glassmorphism, animations, gradient accents, modern cards, enhanced dark mode, ActionForm conversion complete
+
+## [0.7.47] - 2026-12-06
+
+Design modernization: new indigo/cyan gradient accent palette, glassmorphism sidebar and mobile navigation with frosted-glass blur, smooth entrance animations (fade-in, slide-up, staggered card grids), modern card depth with hover glow effects, gradient primary buttons, animated stat values, enhanced dark mode with deeper colours, modern search box with icon, upgraded toaster notifications, accessibility-safe reduced-motion support. All remaining page forms (alerts, settings, queue, activity, signals) converted to ActionForm/toast pattern — no more page reloads on save.
+
 ## [0.7.46] - 2026-12-05
 
 Top position holders cards: newest 5 changes on top (rest folded), positions biggest first with the first 10 shown (rest folded), phone-friendly table; summary tiles and a filter box on the Top position holders page; Bitcoin entity cards show their recent movements on top; forms on both pages (check, add, rename, pause, remove) now work in place with a message and no page change; front page gets a live 'what the followed whales did lately' panel and redraws itself; Top position holders and Bitcoin wallets moved into the everyday menu; '/' focuses the search box; messages appear as short toasts. Fixed: the automatic update timer on Top position holders and Bitcoin wallets restarted itself after every redraw and kept the page busy; it now keeps one steady timer.

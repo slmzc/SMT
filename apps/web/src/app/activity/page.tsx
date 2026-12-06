@@ -11,6 +11,7 @@ import { describeEvent, summarizeMonitor } from "@/lib/activity-view";
 import { formatDateTime, timeAgo } from "@/lib/format";
 import { Badge, EmptyState, Notice, PageHeader, Stat } from "@/components/ui";
 import { muteWalletAction, retryWalletAction, runMonitorNowAction, setMonitoringPausedAction } from "./actions";
+import { MonitorToggle, RunMonitorButton, WalletProblemActions } from "@/components/monitor-controls";
 import { T } from "@/components/t";
 import { EvmActivity } from "@/components/evm-activity";
 
@@ -19,8 +20,8 @@ export const dynamic = "force-dynamic";
 
 const HEALTH_TONE = { ok: "good", gap: "warn", failing: "warn", suspended: "bad", muted: "neutral" } as const;
 
-export default async function ActivityPage({ searchParams }: { searchParams?: Promise<{ side?: string }> }) {
-  const sp = (await searchParams) ?? {};
+export default async function ActivityPage(props: { searchParams?: Promise<{ side?: string }> }) {
+  const sp = (await props.searchParams) ?? {};
   const side = sp.side === "buy" || sp.side === "sell" ? sp.side : undefined;
   const cfg = getConfig();
   const mcfg = await getMonitorSettings();
@@ -48,13 +49,8 @@ export default async function ActivityPage({ searchParams }: { searchParams?: Pr
         actions={
           <>
             <LiveRefresh />
-            <form action={setMonitoringPausedAction}>
-              <input type="hidden" name="paused" value={control.paused ? "false" : "true"} />
-              <button type="submit" className={`btn ${control.paused ? "btn-primary" : ""}`}>{control.paused ? <T s={"Start monitoring"} /> : <T s={"Pause monitoring"} />}</button>
-            </form>
-            <form action={runMonitorNowAction}>
-              <button type="submit" className="btn" disabled={!live && !(cfg.mode === "live" && Object.values(cfg.alchemyKeys).some(Boolean))}><T s={"Run now"} /></button>
-            </form>
+            <MonitorToggle paused={control.paused} setMonitoringPausedAction={setMonitoringPausedAction} />
+            <RunMonitorButton disabled={!live && !(cfg.mode === "live" && Object.values(cfg.alchemyKeys).some(Boolean))} runMonitorNowAction={runMonitorNowAction} />
           </>
         }
       />
@@ -138,16 +134,7 @@ export default async function ActivityPage({ searchParams }: { searchParams?: Pr
                         {s.gapCount > 0 ? `${s.gapCount} gap(s), last ${timeAgo(s.lastGapAt)} (activity between polls may be missing) · ` : ""}last good poll {timeAgo(s.lastSuccessAt)}
                       </div>
                     </div>
-                    <div className="flex gap-2">
-                      {s.suspended || s.consecutiveFailures > 0 ? (
-                        <form action={retryWalletAction}><input type="hidden" name="walletId" value={s.walletId} /><button type="submit" className="btn"><T s={"Retry"} /></button></form>
-                      ) : null}
-                      <form action={muteWalletAction}>
-                        <input type="hidden" name="walletId" value={s.walletId} />
-                        <input type="hidden" name="muted" value={s.muted ? "false" : "true"} />
-                        <button type="submit" className="btn">{s.muted ? <T s={"Unmute"} /> : <T s={"Mute"} />}</button>
-                      </form>
-                    </div>
+                    <WalletProblemActions walletId={s.walletId} canRetry={s.suspended || s.consecutiveFailures > 0} muted={s.muted} retryWalletAction={retryWalletAction} muteWalletAction={muteWalletAction} />
                   </div>
                 );
               })}

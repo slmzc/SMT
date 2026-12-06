@@ -3,12 +3,18 @@
 import { revalidatePath } from "next/cache";
 import { logger } from "@/lib/logger";
 import { recomputeSignals } from "@/lib/signals";
+import type { ActionState } from "@/components/action-form";
 
-export async function recomputeSignalsAction(): Promise<void> {
+function state(ok: boolean, message: string): ActionState { return { ok, message, at: Date.now() }; }
+
+export async function recomputeSignalsAction(_prev: ActionState | null): Promise<ActionState> {
   try {
-    logger.info("signals recomputed", { ...(await recomputeSignals()) });
+    const r = await recomputeSignals();
+    logger.info("signals recomputed", { ...r });
+    revalidatePath("/signals");
+    return state(true, `Signals recomputed: ${r.total} signal(s).`);
   } catch (e) {
     logger.error("recomputeSignalsAction failed", { error: e instanceof Error ? e.message : String(e) });
+    return state(false, e instanceof Error ? e.message : String(e));
   }
-  revalidatePath("/signals");
 }

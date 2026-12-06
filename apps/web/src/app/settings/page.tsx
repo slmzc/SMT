@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import {
-  DEFAULT_CONSENSUS_CONFIG, DEFAULT_LIFECYCLE_CONFIG, SETTING_DEFS, SETTING_GROUPS, earlyBuyerSettingsSchema, extractionLimitsSchema,
-  type SettingGroupId,
+  DEFAULT_CONSENSUS_CONFIG, DEFAULT_LIFECYCLE_CONFIG, SETTING_DEFS, SETTING_GROUPS,
+  earlyBuyerSettingsSchema, extractionLimitsSchema,
 } from "@smia/shared";
 import { Badge, Notice, PageHeader } from "@/components/ui";
 import { formatDateTime } from "@/lib/format";
@@ -12,13 +12,14 @@ import { getSettingValues } from "@/lib/runtime-settings";
 import { earlyBuyerSettingsFromEnv, extractionLimitsFromEnv } from "@/lib/token-extraction";
 import { ALERTS_KEY } from "@/lib/alerts";
 import { telegramReady } from "@/lib/telegram";
+import { SettingsForm } from "@/components/settings-form";
 import { saveSettingsAction } from "./actions";
 import { T } from "@/components/t";
 
 export const metadata: Metadata = { title: "Settings" };
 export const dynamic = "force-dynamic";
 
-const NOTES: Record<SettingGroupId, string> = {
+const NOTES: Record<string, string> = {
   budget: "Applies to every provider request from this app. Automation (scheduled work) can use only its share; the rest stays free for manual use.",
   scheduler: "Job intervals, quotas and pause are on the Jobs page.",
   monitor: "Elite must be polled at least as often as Qualified. Monitoring is started and paused on the Live Activity page.",
@@ -31,8 +32,7 @@ const NOTES: Record<SettingGroupId, string> = {
   providers: "Outside services asked for market data. DexScreener is asked first; the others only for what is missing. Saved results stay when a service is switched off.",
 };
 
-export default async function SettingsPage({ searchParams }: { searchParams?: Promise<{ saved?: string; error?: string; group?: string }> }) {
-  const sp = (await searchParams) ?? {};
+export default async function SettingsPage() {
   const cfg = getConfig();
   const values = await getSettingValues();
   const history = await (await getAppSettingsRepository()).history(15).catch(() => null);
@@ -80,7 +80,6 @@ export default async function SettingsPage({ searchParams }: { searchParams?: Pr
       />
       <div className="space-y-4">
         {cfg.mode === "demo" ? <Notice tone="warn" title={<T s={"Demo mode"} />}><T s={"Settings are kept in memory and are lost on restart."} /></Notice> : null}
-        {sp.saved ? <Notice tone="good" title={<T s={"Saved"} />}><T s={"The new values apply from the next run."} /></Notice> : null}
 
         {SETTING_GROUPS.map((g) => (
           <section key={g.id} id={g.id} className="card card-pad space-y-3">
@@ -88,9 +87,7 @@ export default async function SettingsPage({ searchParams }: { searchParams?: Pr
               <h2 className="text-base font-semibold">{g.title}</h2>
               <p className="text-sm text-muted">{NOTES[g.id]}</p>
             </div>
-            {sp.error && sp.group === g.id ? <Notice tone="bad" title={<T s={"Not saved"} />}>{sp.error}</Notice> : null}
-            <form action={saveSettingsAction} className="space-y-3">
-              <input type="hidden" name="group" value={g.id} />
+            <SettingsForm groupId={g.id} groupTitle={g.title} saveSettingsAction={saveSettingsAction}>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {SETTING_DEFS.filter((d) => d.group === g.id).map((d) => (
                   <label key={d.key} className="block text-sm">
@@ -106,8 +103,7 @@ export default async function SettingsPage({ searchParams }: { searchParams?: Pr
                   </label>
                 ))}
               </div>
-              <button type="submit" className="btn btn-primary">Save {g.title.toLowerCase()}</button>
-            </form>
+            </SettingsForm>
           </section>
         ))}
 
