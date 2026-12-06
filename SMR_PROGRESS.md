@@ -319,3 +319,6 @@ v0.7.46 dashboard polish, in-place forms, pulse panel
 
 ## Checkpoint v0.7.47 (2026-12-06)
 Design overhaul + ActionForm complete
+
+## Checkpoint v0.7.48 (2026-12-06)
+Webhook management from app interface

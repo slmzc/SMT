@@ -41,7 +41,7 @@ export async function HealthCard({ health: h }: { health: HealthView }) {
         <Row label={t("Provider calls today (UTC)")} ok={h.used < h.cap * 0.9} state={t("{n} left", { n: formatInt(Math.max(0, h.cap - h.used)) })} detail={t("{used} of {cap} used", { used: formatInt(h.used), cap: formatInt(h.cap) })} />
         <Row label={t("Telegram alerts")} ok={h.alerts.enabled && h.alerts.ready} state={h.alerts.enabled && h.alerts.ready ? "ON" : "OFF"} detail="" />
       </ul>
-      <p className="text-xs text-muted"><Link className="text-accent hover:underline transition-colors" href="/alerts">{t("Alerts")}</Link> · <Link className="text-accent hover:underline transition-colors" href="/activity">{t("Monitoring")}</Link> · <Link className="text-accent hover:underline transition-colors" href="/queue">{t("Jobs")}</Link></p>
+      <p className="text-xs text-muted"><Link className="text-accent hover:underline transition-colors" href="/alerts">{t("Alerts")}</Link> · <Link className="text-accent hover:underline transition-colors" href="/activity">{t("Monitoring")}</Link> · <Link className="text-accent hover:underline transition-colors" href="/queue">{t("Jobs")}</Link> · <Link className="text-accent hover:underline transition-colors" href="/webhooks">{t("Webhook Manager")}</Link></p>
     </section>
   );
 }

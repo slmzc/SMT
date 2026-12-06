@@ -26,6 +26,8 @@ const schema = z.object({
   /** M4.8: shared secret for POST /api/discovery/tick (>= 24 chars). Unset => the endpoint answers 404. */
   SMIA_CRON_SECRET: z.string().min(24, "SMIA_CRON_SECRET must be at least 24 characters").optional(),
   SMIA_WEBHOOK_SECRET: z.string().min(24, "SMIA_WEBHOOK_SECRET must be at least 24 characters").optional(),
+  /** Helius webhook ID — stored after first creation so the app can manage addresses via the API. */
+  HELIUS_WEBHOOK_ID: z.string().min(1).optional(),
   /** Telegram alerts. Both are needed; alerts also have to be switched ON in the app. A wrong value only disables alerts. */
   TELEGRAM_BOT_TOKEN: z.string().optional(),
   TELEGRAM_CHAT_ID: z.string().optional(),
@@ -66,6 +68,8 @@ export interface AppConfig {
   cronSecret?: string;
   /** Value Helius sends in the Authorization header of pushed transactions. Server only. */
   webhookSecret?: string;
+  /** Helius webhook ID for managing addresses via the API. */
+  heliusWebhookId?: string;
   telegramBotToken?: string;
   telegramChatId?: string;
   /** Base URL of the SNS name proxy, or "none". */
@@ -102,6 +106,7 @@ export function loadConfig(source: Record<string, string | undefined> = process.
     SMIA_AUTOMATION_SHARE: source.SMIA_AUTOMATION_SHARE || undefined,
     SMIA_CRON_SECRET: source.SMIA_CRON_SECRET || undefined,
     SMIA_WEBHOOK_SECRET: source.SMIA_WEBHOOK_SECRET || undefined,
+    HELIUS_WEBHOOK_ID: source.HELIUS_WEBHOOK_ID || undefined,
     TELEGRAM_BOT_TOKEN: source.TELEGRAM_BOT_TOKEN?.trim() || undefined,
     TELEGRAM_CHAT_ID: source.TELEGRAM_CHAT_ID?.trim() || undefined,
     SNS_PROXY_URL: source.SNS_PROXY_URL || undefined,
@@ -146,6 +151,7 @@ export function loadConfig(source: Record<string, string | undefined> = process.
     automationShare: e.SMIA_AUTOMATION_SHARE,
     cronSecret: e.SMIA_CRON_SECRET,
     webhookSecret: e.SMIA_WEBHOOK_SECRET,
+    heliusWebhookId: e.HELIUS_WEBHOOK_ID,
     telegramBotToken: e.TELEGRAM_BOT_TOKEN,
     telegramChatId: e.TELEGRAM_CHAT_ID,
     snsProxyUrl: e.SNS_PROXY_URL,

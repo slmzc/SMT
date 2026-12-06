@@ -65,6 +65,7 @@ export const MODULES: ModuleDef[] = [
     planned: [], guardrails: [],
   },
   { slug: "providers", title: "Providers & Usage", group: "Operations", milestone: "M1", status: "live", purpose: "Provider health, quotas, errors and budget.", planned: [], guardrails: [] },
+  { slug: "webhooks", title: "Webhook Manager", group: "Operations", milestone: "M15", status: "live", purpose: "Add or remove Solana addresses from the Helius webhook, or sync all followed wallets in one click.", planned: [], guardrails: [] },
   { slug: "settings", title: "Settings", group: "System", milestone: "M14", status: "live", purpose: "Budgets, thresholds and scan limits, with an audit history. Secrets are never shown.", planned: [], guardrails: [] },
 ];
 

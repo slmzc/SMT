@@ -1,6 +1,6 @@
 {
   "name": "@smia/shared",
-  "version": "0.7.47",
+  "version": "0.7.48",
   "private": true,
   "type": "module",
   "main": "./src/index.ts",

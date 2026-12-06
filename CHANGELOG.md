@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.7.48] - 2026-12-06
+
+Webhook Manager: manage Helius webhook addresses from app UI; auto-add new Solana wallets to webhook; sync all wallets button; health card link to webhook page
+
 ## [0.7.47] - 2026-12-06
 
 Design modernization: glassmorphism, animations, gradient accents, modern cards, enhanced dark mode, ActionForm conversion complete

@@ -36,6 +36,7 @@ import { getConfig, getRepository, getWalletLifecycleRepository } from "@/lib/re
 import { getRuntimeConfig } from "@/lib/runtime-settings";
 import { HeliusProvider } from "@/lib/helius";
 import { logger } from "@/lib/logger";
+import { addWebhookAddresses, isWebhookManageable } from "@/lib/helius-webhook";
 import { detectWalletName, domainNotice, lookupDomain } from "@/lib/sns";
 
 export interface ActionState {
@@ -98,6 +99,10 @@ export async function addWalletAction(_prev: ActionState | null, formData: FormD
     if (tag) await repo.addTag(res.walletId, tag);
     if (named) await saveWalletName(repo, normalized, named);
     else if (chain === "solana") await detectWalletName(normalized);
+    // Auto-add Solana wallets to the Helius webhook (best-effort, never blocks the add).
+    if (chain === "solana" && res.walletCreated && isWebhookManageable()) {
+      addWebhookAddresses([normalized]).catch((e) => logger.warn("auto-webhook-add failed", { error: e instanceof Error ? e.message : String(e) }));
+    }
     refresh(res.walletId);
     const note =
       res.status !== "active"
