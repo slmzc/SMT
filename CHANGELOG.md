@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.7.51] - 2026-12-07
+
+Custom login page — glassmorphism UI with animated orbs, cookie-based sessions, show/hide password, logout button in sidebar
+
 ## [0.7.50] - 2026-12-07
 
 Fix Vercel CI failure — secret variable name leak in client bundle

@@ -328,3 +328,6 @@ v0.7.49 — Cluster dashboard redesigned for clarity, all build warnings fixed, 
 
 ## Checkpoint v0.7.50 (2026-12-07)
 Client bundle security fix
+
+## Checkpoint v0.7.51 (2026-12-07)
+Login page complete, auth switched from HTTP Basic to custom UI

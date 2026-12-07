@@ -1538,4 +1538,12 @@ export const TA: Readonly<Record<string, string>> = {
   "shown": "காட்டப்பட்டது",
   "wallets": "வாலெட்கள்",
   "No evidence summary stored (cluster built before versioning).": "பதிப்பு உருவாக்கத்திற்கு முன் கட்டப்பட்ட கிளஸ்டர்: ஆதார சுருக்கம் சேமிக்கப்படவில்லை.",
+  "Access Password": "அணுகல் கடவுச்சொல்",
+  "Login": "உள்நுழைவு",
+  "Verifying...": "சரிபார்க்கிறது...",
+  "Enter access password": "அணுகல் கடவுச்சொல்லை உள்ளிடுக",
+  "Logout": "வெளியேறு",
+  "Wallet research and on-chain intelligence": "வாலட் ஆராய்ச்சி மற்றும் ஆன்-செயின் நுண்ணறிவு",
+  "Autonomous Smart Money Radar": "தன்னியக்க ஸ்மார்ட் மணி ரேடார்",
+  "SMR 2.0": "SMR 2.0",
 };

@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { MODULES } from "@/lib/modules";
 import { LangToggle, useT } from "./lang";
 import { ThemeToggle } from "./theme-toggle";
 import { SearchBox } from "./search-box";
 import { Toaster } from "./toaster";
+import { logoutAction } from "@/app/login/actions";
 
 /** The everyday pages, in order. Every other module stays reachable under "Advanced". */
 const EVERYDAY = ["", "trending", "explore", "perps", "bitcoin", "winners", "tokens", "wallets", "activity", "backtesting", "alerts", "settings"];
@@ -95,6 +96,33 @@ function Brand({ version }: { version: ShellVersion }) {
   );
 }
 
+function LogoutButton() {
+  const t = useT();
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  return (
+    <button
+      type="button"
+      className="icon-btn"
+      title={t("Logout")}
+      aria-label={t("Logout")}
+      disabled={busy}
+      onClick={async () => {
+        setBusy(true);
+        await logoutAction();
+        router.replace("/login");
+        router.refresh();
+      }}
+    >
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+        <polyline points="16 17 21 12 16 7" />
+        <line x1="21" y1="12" x2="9" y2="12" />
+      </svg>
+    </button>
+  );
+}
+
 export function Shell({ children, footer, version }: { children: ReactNode; footer: ReactNode; version: ShellVersion }) {
   const [open, setOpen] = useState(false);
   const path = usePathname();
@@ -130,6 +158,7 @@ export function Shell({ children, footer, version }: { children: ReactNode; foot
         <div className="flex gap-2 px-4">
           <ThemeToggle />
           <LangToggle />
+          <LogoutButton />
         </div>
         <div className="px-4 text-[11px] text-muted/70">{footer}</div>
       </aside>
@@ -140,6 +169,7 @@ export function Shell({ children, footer, version }: { children: ReactNode; foot
           <div className="flex items-center gap-2">
             <ThemeToggle />
             <LangToggle />
+            <LogoutButton />
             <button
               type="button"
               className="btn"

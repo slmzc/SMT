@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
+import { headers } from "next/headers";
 import "./globals.css";
 import { Shell } from "@/components/shell";
 import { Notice } from "@/components/ui";
@@ -31,6 +32,11 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const v = getVersion();
   const lang = await getLang();
   const t = translator(lang);
+
+  /* Login page renders its own full-screen layout — skip the Shell wrapper */
+  const hdrs = await headers();
+  const isLoginRoute = hdrs.get("x-smia-login") === "1";
+
   const footer = (
     <div className="space-y-0.5">
       <div>{v.fullLabel} ({v.milestone}){v.commit ? ` · ${v.commit}` : ""} · {cfg.env}</div>
@@ -44,6 +50,9 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       </head>
       <body>
         <LangProvider lang={lang}>
+        {isLoginRoute ? (
+          children
+        ) : (
         <Shell footer={footer} version={{ label: v.label, sub: v.subMilestone, title: `SMR 2.0 ${v.label}${v.subMilestone ? ` · sub-milestone ${v.subMilestone}` : ""} · milestone ${v.milestone} · ${cfg.env}${v.commit ? ` · commit ${v.commit}` : ""}` }}>
           {cfg.mode === "demo" ? (
             <div className="mb-5">
@@ -54,6 +63,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           ) : null}
           {children}
         </Shell>
+        )}
         </LangProvider>
       </body>
     </html>
