@@ -29,7 +29,7 @@ const LEVEL: Record<LiquidityLevel, { text: string; tone: "good" | "info" | "war
  * Where else this coin trades: each network with its price, pool depth and how it was matched, the price gap between
  * networks, and whether liquidity is there. Nothing is read until `readHref` is followed.
  */
-export function CrossChain({ chain, stored, asked, readHref, againHref, trail = [] }: {
+export function CrossChain({ chain: _chain, stored, asked, readHref, againHref, trail = [] }: {
   chain: Chain; stored: Stored<CrossChainData> | null; asked: boolean; readHref: string; againHref: string; trail?: ExploreRef[];
 }) {
   const data = stored?.data;

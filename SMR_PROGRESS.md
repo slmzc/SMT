@@ -322,3 +322,6 @@ Design overhaul + ActionForm complete
 
 ## Checkpoint v0.7.48 (2026-12-06)
 Webhook management from app interface
+
+## Checkpoint v0.7.49 (2026-12-07)
+v0.7.49 — Cluster dashboard redesigned for clarity, all build warnings fixed, token intelligence page enhanced

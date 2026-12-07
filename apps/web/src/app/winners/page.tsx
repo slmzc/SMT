@@ -7,7 +7,7 @@ import { loadDevs } from "@/lib/dev-intel";
 import { LiveRefresh } from "@/components/live-refresh";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CHAINS, CHAIN_NAMES, GRADE_TEXT, TEAM_RULE, WINNER_RULE, isEvmChain, shortAddress, type Chain, type TraderGrade } from "@smia/shared";
+import { CHAINS, CHAIN_NAMES, GRADE_TEXT, TEAM_RULE, WINNER_RULE, shortAddress, type Chain, type TraderGrade } from "@smia/shared";
 import { WinnerMap, type WinnerLink } from "@/components/winner-map";
 import { TokenCard } from "@/components/token-card";
 import { ChainMark, ChainTag } from "@/components/chain-tag";

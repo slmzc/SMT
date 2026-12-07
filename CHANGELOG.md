@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.7.49] - 2026-12-07
+
+Cluster dashboard redesign + build warnings fix + token intelligence enhancement
+
 ## [0.7.48] - 2026-12-06
 
 Webhook Manager: manage Helius webhook addresses from app UI; auto-add new Solana wallets to webhook; sync all wallets button; health card link to webhook page

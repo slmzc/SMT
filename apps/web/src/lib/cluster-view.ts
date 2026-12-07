@@ -23,19 +23,52 @@ export interface ClusterRowView {
   evidenceLine: string;
 }
 
+/** Parsed evidence for display. */
+export interface ParsedEvidence {
+  edges: number | null;
+  items: number | null;
+  kinds: Array<[string, number]>;
+  minConfidence: number | null;
+  avgConfidence: number | null;
+}
+
+/** Parse a stored evidence object (JSON from the database) into structured data. */
+export function parseEvidence(evidence: Record<string, unknown>): ParsedEvidence {
+  const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
+  return {
+    edges: num(evidence.edgeCount),
+    items: num(evidence.evidenceCount),
+    kinds: evidence.kinds && typeof evidence.kinds === "object" ? Object.entries(evidence.kinds as Record<string, unknown>).filter(([, n]) => typeof n === "number") as Array<[string, number]> : [],
+    minConfidence: num(evidence.minConfidence),
+    avgConfidence: num(evidence.avgConfidence),
+  };
+}
+
 /** A short, defensive summary of a stored evidence object (it is JSON from the database). */
 export function evidenceLine(evidence: Record<string, unknown>): string {
-  const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
-  const edges = num(evidence.edgeCount);
-  const items = num(evidence.evidenceCount);
-  const kinds = evidence.kinds && typeof evidence.kinds === "object" ? Object.entries(evidence.kinds as Record<string, unknown>).filter(([, n]) => typeof n === "number") : [];
-  const min = num(evidence.minConfidence);
-  const avg = num(evidence.avgConfidence);
+  const p = parseEvidence(evidence);
   const bits: string[] = [];
-  if (edges !== null) bits.push(`${edges} edge${edges === 1 ? "" : "s"}${items ? ` (${items} evidence records)` : ""}`);
-  if (kinds.length) bits.push(kinds.map(([k, n]) => `${n} ${k}`).join(", "));
-  if (min !== null && avg !== null) bits.push(`edge confidence min ${min} / avg ${avg}`);
+  if (p.edges !== null) bits.push(`${p.edges} edge${p.edges === 1 ? "" : "s"}${p.items ? ` (${p.items} evidence records)` : ""}`);
+  if (p.kinds.length) bits.push(p.kinds.map(([k, n]) => `${n} ${k}`).join(", "));
+  if (p.minConfidence !== null && p.avgConfidence !== null) bits.push(`edge confidence min ${p.minConfidence} / avg ${p.avgConfidence}`);
   return bits.length ? bits.join(" · ") : "No evidence summary stored (cluster built before versioning).";
+}
+
+/** Cluster strength: strong / moderate / weak based on size, evidence and confidence. */
+export type ClusterStrength = "strong" | "moderate" | "weak";
+export function clusterStrength(size: number, evidence: Record<string, unknown>): { level: ClusterStrength; score: number } {
+  const p = parseEvidence(evidence);
+  let score = 0;
+  // Size factor (max 30)
+  score += Math.min(30, size * 6);
+  // Edge density (max 30)
+  if (p.edges !== null && size > 1) score += Math.min(30, (p.edges / ((size * (size - 1)) / 2)) * 30);
+  // Confidence factor (max 25)
+  if (p.avgConfidence !== null) score += Math.min(25, p.avgConfidence * 25);
+  // Evidence variety (max 15)
+  score += Math.min(15, p.kinds.length * 5);
+  const level: ClusterStrength = score >= 55 ? "strong" : score >= 30 ? "moderate" : "weak";
+  return { level, score: Math.min(100, Math.round(score)) };
 }
 
 /** Rows for the page. Dismissed clusters are hidden unless asked for; clusters that need a decision come first, then by size. */

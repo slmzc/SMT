@@ -4,7 +4,7 @@ import { CHAINS, CHAIN_NAMES } from "@smia/shared";
 import { useActionState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { intakeTokenAction, type TokenIntakeState } from "@/app/tokens/actions";
-import { T, TOption } from "@/components/t";
+import { T } from "@/components/t";
 
 export function AddTokenForm() {
   const [state, action, pending] = useActionState<TokenIntakeState | null, FormData>(intakeTokenAction, null);

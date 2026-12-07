@@ -3,7 +3,6 @@
 import { ActionForm, SubmitButton } from "@/components/action-form";
 import { useT } from "@/components/lang";
 import type { ActionState } from "@/components/action-form";
-import type { ReactNode } from "react";
 
 type FormAction = (prev: ActionState | null, formData: FormData) => Promise<ActionState>;
 

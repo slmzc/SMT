@@ -4,7 +4,6 @@ import { checkEvmBuyersAction } from "@/app/tokens/evm-actions";
 import { loadEvmMoney, loadEvmRisk } from "@/lib/evm-intel";
 import { launchOf } from "@/lib/cached-reads";
 import { holderShares } from "@/lib/holders";
-import { getEvmTokenNames } from "@/lib/token-names";
 import { formatAmount, formatDateTime, formatSigned } from "@/lib/format";
 import { getRepository } from "@/lib/repository";
 import { ProfileLink } from "./profile-link";

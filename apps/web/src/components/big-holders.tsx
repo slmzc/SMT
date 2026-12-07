@@ -10,7 +10,6 @@ import { Identicon } from "./identicon";
 import { Badge } from "./ui";
 import { T } from "./t";
 
-const KIND = { wallet: "wallet", contract: "contract or pool", unknown: "unknown" } as const;
 
 /**
  * The biggest holders of a token, with the early buyers among them marked. `readHref` / `againHref` are the links that
