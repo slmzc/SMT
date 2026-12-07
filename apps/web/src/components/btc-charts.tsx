@@ -157,10 +157,11 @@ export interface BtcDashboardProps {
   orderBook: OrderBookDepthItem[];
   isDemo: boolean;
   updatedAt: string;
+  fetchErrors?: string[];
 }
 
 export function BtcDashboard({
-  analysis, price, oi, funding, longShort, liquidations, takerVol, orderBook, isDemo, updatedAt,
+  analysis, price, oi, funding, longShort, liquidations, takerVol, orderBook, isDemo, updatedAt, fetchErrors,
 }: BtcDashboardProps) {
   const t = useT();
   const [expanded, setExpanded] = useState<string | null>(null);
@@ -195,6 +196,15 @@ export function BtcDashboard({
 
   return (
     <div className="space-y-4">
+      {/* ── Fetch Errors (debug) ── */}
+      {fetchErrors && fetchErrors.length > 0 && (
+        <div className="rounded-lg border border-bad/30 bg-bad/5 p-3 text-sm">
+          <div className="font-semibold text-bad mb-1">⚠️ {t("API fetch errors")}:</div>
+          <ul className="list-disc list-inside space-y-0.5 text-xs text-muted">
+            {fetchErrors.map((e, i) => <li key={i}>{e}</li>)}
+          </ul>
+        </div>
+      )}
       {/* ── Hero: Price + Signal ── */}
       <div className="card overflow-hidden">
         <div className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between">

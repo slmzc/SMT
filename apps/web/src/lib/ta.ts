@@ -1675,4 +1675,5 @@ export const TA: Readonly<Record<string, string>> = {
   "Global accounts ratio across exchanges": "எக்ஸ்சேஞ்ஜ்களில் உலகளாவிய கணக்குகள் விகிதம்",
   "Liquidations (Estimated)": "கலைப்புகள் (மதிப்பீடு)",
   "Data source: Binance Futures (free, no API key)": "தரவு மூலம்: Binance Futures (இலவசம், API key தேவையில்லை)",
+  "API fetch errors": "API பிழைகள்",
 };

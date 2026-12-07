@@ -7,6 +7,7 @@ import {
   getBtcPriceHistory, getBtcOiHistory, getBtcFundingHistory,
   getBtcLongShortRatio, getBtcLiquidationHistory, getBtcTakerVolume,
   getBtcOrderBookDepth, computeBtcAnalysis, getDemoBtcData,
+  clearErrors, getLastErrors,
 } from "@/lib/btc-data";
 
 export const metadata: Metadata = { title: "BTC Analysis" };
@@ -18,6 +19,7 @@ export default async function BtcAnalysisPage() {
   const isDemo = cfg.mode === "demo";
 
   let price, oi, funding, longShort, liquidations, takerVol, orderBook;
+  let fetchErrors: string[] = [];
 
   if (isDemo) {
     const demo = getDemoBtcData();
@@ -29,6 +31,7 @@ export default async function BtcAnalysisPage() {
     takerVol = demo.takerVol;
     orderBook = demo.orderBook;
   } else {
+    clearErrors();
     // Fetch all data in parallel
     [price, oi, funding, longShort, liquidations, takerVol, orderBook] = await Promise.all([
       getBtcPriceHistory("4h", 100),
@@ -39,6 +42,7 @@ export default async function BtcAnalysisPage() {
       getBtcTakerVolume("4h", 50),
       getBtcOrderBookDepth("4h", 50),
     ]);
+    fetchErrors = getLastErrors();
   }
 
   const analysis = computeBtcAnalysis({ price, oi, funding, longShort, liquidations, takerVol, orderBook });
@@ -50,6 +54,7 @@ export default async function BtcAnalysisPage() {
 
   const props: BtcDashboardProps = {
     analysis, price, oi, funding, longShort, liquidations, takerVol, orderBook, isDemo, updatedAt,
+    fetchErrors,
   };
 
   return (

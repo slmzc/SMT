@@ -26,6 +26,11 @@ const cache: Map<string, CacheEntry<unknown>> =
   (globalThis as Record<string, unknown>).__btcDataCache as Map<string, CacheEntry<unknown>>
   ?? ((globalThis as Record<string, unknown>).__btcDataCache = new Map());
 
+/** Collected fetch errors for the current request (shown in UI for debugging) */
+let _lastErrors: string[] = [];
+export function getLastErrors(): string[] { return _lastErrors; }
+export function clearErrors(): void { _lastErrors = []; }
+
 async function apiFetch<T>(base: string, path: string, params: Record<string, string> = {}): Promise<T | null> {
   const url = new URL(path, base);
   for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
@@ -35,11 +40,16 @@ async function apiFetch<T>(base: string, path: string, params: Record<string, st
 
   try {
     const res = await fetch(url.toString(), {
-      headers: { Accept: "application/json" },
-      next: { revalidate: 300 },
+      headers: {
+        Accept: "application/json",
+        "User-Agent": "SMIA/1.0",
+      },
+      cache: "no-store",
     });
     if (!res.ok) {
-      logger.warn("btc-data fetch failed", { status: res.status, path });
+      const msg = `${path} → HTTP ${res.status}`;
+      logger.warn("btc-data fetch failed", { status: res.status, path, url: url.toString() });
+      _lastErrors.push(msg);
       return null;
     }
     const data = (await res.json()) as T;
@@ -47,7 +57,9 @@ async function apiFetch<T>(base: string, path: string, params: Record<string, st
     cache.set(cacheKey, { at: Date.now(), value: data });
     return data;
   } catch (e) {
-    logger.warn("btc-data fetch error", { error: e instanceof Error ? e.message : String(e), path });
+    const msg = `${path} → ${e instanceof Error ? e.message : String(e)}`;
+    logger.warn("btc-data fetch error", { error: msg, path });
+    _lastErrors.push(msg);
     return null;
   }
 }
