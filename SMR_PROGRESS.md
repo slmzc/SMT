@@ -343,3 +343,6 @@ AI integration points across wallet, signals, alerts pages
 
 ## Checkpoint v0.7.55 (2026-12-07)
 Manual cross-chain linking from token page
+
+## Checkpoint v0.7.56 (2026-12-07)
+Dashboard modernization complete

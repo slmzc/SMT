@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.7.56] - 2026-12-07
+
+Dashboard modernization — animated hero section with mesh gradient + live metrics, compact status strip, modern quick-nav cards with gradient icons, activity ticker with radar sweep indicator, new CSS animations (floating orbs, border glow, metric tiles), 9 new Tamil translations (1636 total)
+
 ## [0.7.55] - 2026-12-07
 
 Cross-chain Manual Linking — add/remove contracts from token detail page

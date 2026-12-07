@@ -57,6 +57,9 @@ body { background: rgb(var(--bg)); color: rgb(var(--fg)); font-family: var(--fon
 @keyframes pulse-glow { 0%, 100% { box-shadow: 0 0 8px 0 rgb(var(--accent) / 0.15); } 50% { box-shadow: 0 0 20px 4px rgb(var(--accent) / 0.25); } }
 @keyframes count-up { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes gradient-shift { 0% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } 100% { background-position: 0% 50%; } }
+@keyframes float-slow { 0%, 100% { transform: translateY(0) rotate(0deg); } 50% { transform: translateY(-12px) rotate(2deg); } }
+@keyframes radar-sweep { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+@keyframes border-flow { 0% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } 100% { background-position: 0% 50%; } }
 
 @layer components {
   /* ─── Cards ─── */
@@ -187,6 +190,140 @@ body { background: rgb(var(--bg)); color: rgb(var(--fg)); font-family: var(--fon
     @apply text-2xl font-bold tabular-nums;
     animation: count-up 0.6s cubic-bezier(0.16,1,0.3,1) both;
   }
+
+  /* ─── Dashboard hero ─── */
+  .hero-mesh {
+    position: relative;
+    overflow: hidden;
+    border-radius: 1.25rem;
+    border: 1px solid rgb(var(--line) / 0.3);
+    background: linear-gradient(135deg, rgb(var(--panel)) 0%, rgb(var(--raised)) 100%);
+  }
+  .hero-mesh::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(ellipse at 20% 50%, rgb(var(--accent) / 0.08) 0%, transparent 60%),
+      radial-gradient(ellipse at 80% 20%, rgb(var(--accent2) / 0.06) 0%, transparent 50%),
+      radial-gradient(ellipse at 60% 80%, rgb(var(--good) / 0.04) 0%, transparent 50%);
+    pointer-events: none;
+  }
+  .hero-mesh::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image:
+      linear-gradient(rgb(var(--accent) / 0.015) 1px, transparent 1px),
+      linear-gradient(90deg, rgb(var(--accent) / 0.015) 1px, transparent 1px);
+    background-size: 40px 40px;
+    mask-image: radial-gradient(ellipse at center, black 10%, transparent 70%);
+    -webkit-mask-image: radial-gradient(ellipse at center, black 10%, transparent 70%);
+    pointer-events: none;
+  }
+
+  /* ─── Metric tile in hero ─── */
+  .metric-tile {
+    @apply relative rounded-xl border p-3.5 sm:p-4;
+    border-color: rgb(var(--line) / 0.4);
+    background: rgb(var(--glass) / var(--glass-opacity));
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    transition: border-color 0.3s, transform 0.3s, box-shadow 0.3s;
+  }
+  .metric-tile:hover {
+    border-color: rgb(var(--accent) / 0.4);
+    transform: translateY(-2px);
+    box-shadow: 0 8px 24px rgb(var(--accent) / 0.08);
+  }
+
+  /* ─── Status strip ─── */
+  .status-strip {
+    @apply flex flex-wrap items-center gap-3 rounded-xl border px-4 py-2.5 text-xs;
+    border-color: rgb(var(--line) / 0.4);
+    background: rgb(var(--glass) / var(--glass-opacity));
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+  .status-dot { @apply h-2 w-2 shrink-0 rounded-full; }
+  .status-dot-on { @apply bg-good; animation: pulse-glow 2s ease-in-out infinite; box-shadow: 0 0 6px rgb(var(--good) / 0.4); }
+  .status-dot-warn { @apply bg-warn; }
+  .status-dot-off { @apply bg-muted/40; }
+
+  /* ─── Quick nav card ─── */
+  .nav-card {
+    @apply relative block rounded-2xl border p-4 sm:p-5 overflow-hidden;
+    border-color: rgb(var(--line) / 0.5);
+    background: rgb(var(--panel));
+    transition: all 0.3s cubic-bezier(0.4,0,0.2,1);
+  }
+  .nav-card:hover {
+    border-color: rgb(var(--accent) / 0.4);
+    transform: translateY(-3px);
+    box-shadow: 0 8px 32px rgb(var(--accent) / 0.08), 0 2px 8px rgb(var(--shadow-color) / 0.06);
+  }
+  .nav-icon {
+    @apply flex h-10 w-10 items-center justify-center rounded-xl text-lg;
+    background: linear-gradient(135deg, rgb(var(--accent) / 0.1), rgb(var(--accent2) / 0.08));
+    transition: transform 0.3s, box-shadow 0.3s;
+  }
+  .nav-card:hover .nav-icon {
+    transform: scale(1.1);
+    box-shadow: 0 4px 12px rgb(var(--accent) / 0.15);
+  }
+
+  /* ─── Activity ticker ─── */
+  .ticker-row {
+    @apply flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl px-3 py-2.5 text-sm;
+    transition: background 0.2s;
+  }
+  .ticker-row:hover { background: rgb(var(--raised) / 0.6); }
+  .ticker-side {
+    @apply inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide;
+  }
+  .ticker-buy { @apply bg-good/12 text-good; }
+  .ticker-sell { @apply bg-bad/12 text-bad; }
+
+  /* ─── Floating accent orb (decorative) ─── */
+  .float-orb {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(60px);
+    pointer-events: none;
+    animation: float-slow 8s ease-in-out infinite;
+  }
+
+  /* ─── Radar sweep indicator ─── */
+  .radar-icon {
+    @apply relative inline-flex h-5 w-5 items-center justify-center;
+  }
+  .radar-icon::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border: 2px solid rgb(var(--accent) / 0.3);
+    border-radius: 50%;
+    border-top-color: rgb(var(--accent));
+    animation: radar-sweep 2s linear infinite;
+  }
+
+  /* ─── Animated border card ─── */
+  .border-glow {
+    position: relative;
+  }
+  .border-glow::before {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    border-radius: inherit;
+    background: linear-gradient(135deg, rgb(var(--accent) / 0.3), rgb(var(--accent2) / 0.2), rgb(var(--accent) / 0.3));
+    background-size: 200% 200%;
+    animation: border-flow 4s ease infinite;
+    z-index: -1;
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+  .border-glow:hover::before { opacity: 1; }
 }
 
 /* ─── Login page ─── */
