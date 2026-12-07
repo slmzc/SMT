@@ -248,7 +248,7 @@ body { background: rgb(var(--bg)); color: rgb(var(--fg)); font-family: var(--fon
   .status-dot { @apply h-2 w-2 shrink-0 rounded-full; }
   .status-dot-on { @apply bg-good; animation: pulse-glow 2s ease-in-out infinite; box-shadow: 0 0 6px rgb(var(--good) / 0.4); }
   .status-dot-warn { @apply bg-warn; }
-  .status-dot-off { @apply bg-muted/40; }
+  .status-dot-off { background: rgb(var(--muted) / 0.4); }
 
   /* ─── Quick nav card ─── */
   .nav-card {
@@ -281,8 +281,8 @@ body { background: rgb(var(--bg)); color: rgb(var(--fg)); font-family: var(--fon
   .ticker-side {
     @apply inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide;
   }
-  .ticker-buy { @apply bg-good/12 text-good; }
-  .ticker-sell { @apply bg-bad/12 text-bad; }
+  .ticker-buy { @apply text-good; background: rgb(var(--good) / 0.12); }
+  .ticker-sell { @apply text-bad; background: rgb(var(--bad) / 0.12); }
 
   /* ─── Floating accent orb (decorative) ─── */
   .float-orb {
