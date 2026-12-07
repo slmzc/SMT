@@ -4,7 +4,7 @@ import { loadOperators } from "@/lib/operators";
 import type { Metadata } from "next";
 import { SavedTokenReads } from "@/components/saved-token-reads";
 import { notFound } from "next/navigation";
-import { CHAIN_NAMES, isEvmChain, shortAddress, type BuyerRef } from "@smia/shared";
+import { CHAIN_NAMES, isEvmChain, shortAddress, type BuyerRef, findGroupCandidates } from "@smia/shared";
 import { ChainMark } from "@/components/chain-tag";
 import { getEarlyBuyerRepository, getExtractionProgressRepository, getRepository, getTokenGroupRepository, getTokenQualificationSettingsRepository, getTokenRepository, getTokenResearchRepository } from "@/lib/repository";
 import { RefreshTokenResearchButton } from "@/components/refresh-token-research";
@@ -36,7 +36,7 @@ import { TokenIcon } from "@/components/token-icon";
 import { loadActivity } from "@/lib/activity";
 import { T } from "@/components/t";
 import { ManageEntry } from "@/components/manage-entry";
-import { TokenGroupCard } from "@/components/token-group-card";
+import { CrossChainLinkForm } from "@/components/cross-chain-link-form";
 
 export const metadata: Metadata = { title: "Token research" };
 export const dynamic = "force-dynamic";
@@ -65,6 +65,12 @@ export default async function TokenDetailPage({ params, searchParams }: { params
   if (!token) notFound();
   const groupRepo = await getTokenGroupRepository();
   const tokenGroup = token.groupId && groupRepo ? await groupRepo.getGroup(token.groupId) : null;
+  // Find name-symbol suggestions (NOT auto-grouped) for the cross-chain link form
+  const allTokens = await repo.listTokens({ pageSize: 2000 });
+  const crossChainSuggestions = findGroupCandidates(
+    token.chain, token.address, token.symbol ?? "", token.name,
+    allTokens.items.filter((t) => t.id !== token.id).map((t) => ({ id: t.id, chain: t.chain, address: t.address, symbol: t.symbol, name: t.name, groupId: t.groupId })),
+  ).filter((c) => c.basis === "name-symbol" && !tokenGroup?.members.some((m) => m.tokenId === c.tokenId));
   const latestMarket = market[0];
   const sp = await searchParams;
   const autoStart = sp.analyze === "1" && buyers.length === 0;
@@ -150,7 +156,7 @@ export default async function TokenDetailPage({ params, searchParams }: { params
           <div><div className="label"><T s={"Market cap"} /></div><div className="font-medium">{latestMarket?.marketCapUsd != null ? `$${Math.round(latestMarket.marketCapUsd).toLocaleString("en-US")}` : "—"}</div></div>
           <div><div className="label">DEX</div><div className="font-medium">{latestMarket?.dex ?? "—"}</div></div>
         </section>
-        {tokenGroup ? <TokenGroupCard group={tokenGroup} currentTokenId={token.id} /> : null}
+        <CrossChainLinkForm tokenId={token.id} currentChain={token.chain} group={tokenGroup} suggestions={crossChainSuggestions} />
         {isEvmChain(token.chain) ? null : <AnalyzeToken tokenId={token.id} autoStart={autoStart} hasBuyers={views.length > 0} topN={topN} />}
         <SavedTokenReads tokenId={token.id} chain={token.chain} address={token.address} flags={flags} savedBuyers={savedBuyers} />
         {extractionProgress?.lastError ? <p className="text-xs text-warn">Last queue extraction error: {extractionProgress.lastError}</p> : null}

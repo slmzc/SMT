@@ -127,6 +127,21 @@ export default async function SettingsPage() {
           </ul>
         </section>
 
+        <section className="space-y-3" id="ai">
+          <h2 className="text-base font-semibold"><T s={"AI Features"} /></h2>
+          <p className="text-sm text-muted"><T s={"AI-powered analysis requires an external LLM provider. Configure these environment variables:"} /></p>
+          <div className="card card-pad space-y-2 text-sm">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <div><span className="label">AI_ENABLED</span><p className="text-muted"><T s={"Set to true to enable AI features"} /></p></div>
+              <div><span className="label">AI_PROVIDER</span><p className="text-muted"><T s={"openai, anthropic, or ollama"} /></p></div>
+              <div><span className="label">AI_MODEL</span><p className="text-muted"><T s={"Model name (e.g. gpt-4o-mini)"} /></p></div>
+              <div><span className="label">AI_BASE_URL</span><p className="text-muted"><T s={"Optional: custom endpoint for self-hosted"} /></p></div>
+            </div>
+            <p className="text-xs text-muted"><T s={"Also set OPENAI_API_KEY or ANTHROPIC_API_KEY depending on provider."} /></p>
+          </div>
+          <p className="text-xs text-muted"><T s={"Available: Wallet Analysis, Auto-Naming, Signal Commentary, Alert Summary"} /></p>
+        </section>
+
         <section className="space-y-2">
           <h2 className="text-base font-semibold"><T s={"Change history"} /></h2>
           {history === null ? (

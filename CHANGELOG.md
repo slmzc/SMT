@@ -1,5 +1,46 @@
 # Changelog
 
+## [0.7.55] - 2026-12-07
+
+Cross-chain Manual Linking — add/remove contracts from token detail page
+
+### Added
+- **Manual Cross-Chain Linking**: new `CrossChainLinkForm` on token detail page
+  - Select network + enter contract address → creates token + links to same group
+  - View all linked chain members with chain icons
+  - Remove (✕) any sibling from the group
+  - Auto-resolves identity in live mode after linking
+- **Smart Suggestions**: name-symbol matches shown as 💡 suggestions (not auto-grouped)
+  - User reviews and manually confirms with "Link" button or "View" to inspect
+  - Warning: "may be different coins" to prevent false positives
+- **`linkExistingTokenAction`**: link an already-tracked token to a group by ID
+- **`unlinkFromGroupAction`**: remove a token from its cross-chain group
+
+### Changed
+- **Auto-detection now conservative**: only `verified` (known stablecoins/majors) and `same-address` (identical EVM contract) auto-group on intake
+- `name-symbol` matches no longer auto-group — too unreliable (abandoned contracts, same-name different coins)
+- Replaced `TokenGroupCard` with interactive `CrossChainLinkForm` on token detail page
+- 10 new Tamil translations (total 1627)
+
+## [0.7.54] - 2026-12-07
+
+AI Feature Integration Infrastructure — provider-agnostic LLM abstraction with 4 AI features
+
+### Added
+- **AI Provider Abstraction** (`lib/ai-provider.ts`): supports OpenAI, Anthropic, Ollama, and "none" (disabled) — provider-agnostic factory pattern
+- **AI Service Layer** (`lib/ai-service.ts`): feature-specific prompts with safety rails (no "profitable"/"guaranteed"), JSON-only output enforcement
+- **4 AI Features** (all disabled by default, enable via `AI_ENABLED=true`):
+  - **AI Wallet Analysis**: strategy classification, risk scoring, behavioral observations
+  - **AI Name Suggestion**: auto-label wallets based on on-chain behavior with confidence scores
+  - **AI Signal Commentary**: confluence assessment and caveats for detected signals
+  - **AI Alert Summary**: daily digest with prioritized action items
+- **Reusable AI UI Components** (`components/ai-insight-panel.tsx`): AiBadge, AiInsightPanel with loading/error states, feature-specific result displays
+- **Server Actions** (`app/ai-actions.ts`): all 4 features follow ActionForm pattern with `ActionState`
+- **AI Settings Section** in settings page: configuration guide for AI_PROVIDER, AI_MODEL, AI_BASE_URL env vars
+- **Shared AI Types** (`@smia/shared`): AiFeature, AiRequest/Response, feature-specific Input/Result types
+- 21 new Tamil translations for AI-related UI strings
+- Integration points: wallet detail page, signals page, alerts page
+
 ## [0.7.53] - 2026-12-07
 
 Cross-chain Token Unification + Native Chain SVG Icons

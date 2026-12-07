@@ -42,6 +42,8 @@ import {
   toggleFlagAction,
 } from "../actions";
 import { T } from "@/components/t";
+import { AiWalletSection } from "@/components/ai-wallet-section";
+import { isAiEnabled } from "@/lib/ai-service";
 
 export const metadata: Metadata = { title: "Wallet Profile" };
 export const dynamic = "force-dynamic";
@@ -164,6 +166,19 @@ export default async function WalletProfilePage({ params, searchParams }: { para
       ) : null}
 
       <WalletSummary trades={trades} edges={edges} address={w.address} tier={LIFECYCLE_LABELS[lifecycleState]} tokens={tokens} />
+
+      <AiWalletSection
+        aiEnabled={isAiEnabled()}
+        address={w.address}
+        chain={w.chain}
+        label={w.displayLabel}
+        tradeCount={trades.length}
+        lifecycleState={lifecycleState}
+        relationshipCount={edges.length}
+        recentTokens={trades.slice(0, 10).map((t) => tokens.get(t.tokenMint)?.symbol ?? shortAddress(t.tokenMint, 4, 4))}
+        topTokensTraded={trades.slice(0, 10).map((t) => tokens.get(t.tokenMint)?.symbol ?? shortAddress(t.tokenMint, 4, 4))}
+        knownRelationships={edges.slice(0, 5).map((e) => shortAddress(e.from === w.address ? e.to : e.from, 4, 4))}
+      />
 
       {status ? (
         <section className="card card-pad mb-4 space-y-2" aria-labelledby="act-h">

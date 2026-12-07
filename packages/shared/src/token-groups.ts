@@ -6,10 +6,15 @@ import type { Chain } from "./types";
  * Cross-chain token groups.
  *
  * A group ties together token records that represent "the same coin" on different networks.
- * Detection is automatic:
+ * Primary method is **manual linking** from the token detail page.
+ *
+ * Auto-detection (conservative, only high-confidence matches):
  *  1. Verified-coin family (USDC on Solana + USDC on Ethereum → same group)
  *  2. Same EVM address on different chains (identical deployment)
- *  3. Same symbol + name match (weaker; flagged as "symbol-only")
+ *
+ * NOT auto-grouped (requires manual linking):
+ *  3. Same symbol + name match — too unreliable (different coins share names;
+ *     abandoned contracts on deprecated networks create false positives)
  *
  * The group stores canonical symbol/name/logo; individual token records keep their own chain-specific data.
  */

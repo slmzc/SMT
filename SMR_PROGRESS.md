@@ -337,3 +337,9 @@ M18 Intelligence + Investigation features
 
 ## Checkpoint v0.7.53 (2026-12-07)
 Cross-chain token groups + native chain SVG icons across entire app
+
+## Checkpoint v0.7.54 (2026-12-07)
+AI integration points across wallet, signals, alerts pages
+
+## Checkpoint v0.7.55 (2026-12-07)
+Manual cross-chain linking from token page

@@ -11,6 +11,8 @@ import { Badge, EmptyState, Notice, PageHeader } from "@/components/ui";
 import { ActionForm, SubmitButton } from "@/components/action-form";
 import { recomputeSignalsAction } from "./actions";
 import { T } from "@/components/t";
+import { AiSignalSection } from "@/components/ai-signal-section";
+import { isAiEnabled } from "@/lib/ai-service";
 
 export const metadata: Metadata = { title: "Signals" };
 export const dynamic = "force-dynamic";
@@ -72,6 +74,17 @@ export default async function SignalsPage() {
                     </li>
                   ))}
                 </ul>
+                {s.status === "active" && !stale ? (
+                  <AiSignalSection
+                    aiEnabled={isAiEnabled()}
+                    tokenSymbol={tokens.get(s.mint)?.symbol ?? "???"}
+                    tokenName={tokens.get(s.mint)?.name ?? ""}
+                    walletCount={s.walletCount}
+                    walletLabels={s.evidence.map((e) => e.tier)}
+                    windowHours={consensus.windowMinutes / 60}
+                    riskStatus={s.risk}
+                  />
+                ) : null}
                 <div className="text-xs text-muted">
                   Revision {s.revision} • updated {formatDateTime(s.updatedAt)} • {s.status === "active" ? `lapses by ${formatDateTime(s.expiresAt)}` : s.closedReason}
                 </div>

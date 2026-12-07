@@ -12,6 +12,8 @@ import { TokenLabel } from "@/components/token-label";
 import { AlertSwitches } from "@/components/alert-switches";
 import { setAlertLanguageAction, setAlertsAction, setBtcAlertsAction, setPerpAlertsAction, setTrendAlertsAction, testAlertAction } from "./actions";
 import { getT } from "@/lib/lang-server";
+import { AiAlertSummarySection } from "@/components/ai-alert-summary-section";
+import { isAiEnabled } from "@/lib/ai-service";
 
 export const metadata: Metadata = { title: "Alerts" };
 export const dynamic = "force-dynamic";
@@ -55,6 +57,8 @@ export default async function AlertsPage() {
             setAlertLanguageAction={setAlertLanguageAction}
           />
         </section>
+
+        <AiAlertSummarySection aiEnabled={isAiEnabled()} sentCount={sent.length} healthIssues={health.live ? [] : ["System not in live mode"]} />
 
         <HealthCard health={health} />
 
