@@ -7,7 +7,7 @@ import {
   getBtcPriceHistory, getBtcOiHistory, getBtcFundingHistory,
   getBtcLongShortRatio, getBtcLiquidationHistory, getBtcTakerVolume,
   getBtcOrderBookDepth, computeBtcAnalysis, getDemoBtcData,
-} from "@/lib/coinglass";
+} from "@/lib/btc-data";
 
 export const metadata: Metadata = { title: "BTC Analysis" };
 export const dynamic = "force-dynamic";
@@ -15,7 +15,7 @@ export const maxDuration = 30;
 
 export default async function BtcAnalysisPage() {
   const cfg = await getRuntimeConfig();
-  const isDemo = cfg.mode === "demo" || !process.env.COINGLASS_API_KEY;
+  const isDemo = cfg.mode === "demo";
 
   let price, oi, funding, longShort, liquidations, takerVol, orderBook;
 

@@ -150,6 +150,16 @@ export async function linkCrossChainAction(_prev: ActionState | null, formData: 
       if (siblingToken.groupId === parent.groupId) {
         return { ok: true, message: "This token is already linked in the same group.", at: Date.now() };
       }
+      // Auto-remove any existing member on the same chain (one network = one contract)
+      const existingGroup = await groupRepo.getGroup(parent.groupId);
+      if (existingGroup) {
+        for (const m of existingGroup.members) {
+          if (m.chain === chain && m.tokenId !== parent.id) {
+            await groupRepo.removeFromGroup(m.tokenId);
+            logger.info("auto-removed conflicting same-chain member from group", { removed: m.tokenId, chain, replacedBy: siblingToken.id });
+          }
+        }
+      }
       await groupRepo.addToGroup(parent.groupId, siblingToken.id);
     } else {
       // Create a new group with parent + sibling
@@ -198,7 +208,17 @@ export async function linkExistingTokenAction(_prev: ActionState | null, formDat
       return { ok: true, message: "Already linked in the same group.", at: Date.now() };
     }
 
+    // A network can have only one contract for a token — auto-remove any conflicting same-chain member
     if (parent.groupId) {
+      const existingGroup = await groupRepo.getGroup(parent.groupId);
+      if (existingGroup) {
+        for (const m of existingGroup.members) {
+          if (m.chain === sibling.chain && m.tokenId !== parent.id) {
+            await groupRepo.removeFromGroup(m.tokenId);
+            logger.info("auto-removed conflicting same-chain member from group", { removed: m.tokenId, chain: sibling.chain, replacedBy: siblingTokenId });
+          }
+        }
+      }
       await groupRepo.addToGroup(parent.groupId, siblingTokenId);
     } else {
       const group = await groupRepo.createGroup(

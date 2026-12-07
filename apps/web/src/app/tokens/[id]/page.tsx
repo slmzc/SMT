@@ -4,7 +4,7 @@ import { loadOperators } from "@/lib/operators";
 import type { Metadata } from "next";
 import { SavedTokenReads } from "@/components/saved-token-reads";
 import { notFound } from "next/navigation";
-import { CHAIN_NAMES, isEvmChain, shortAddress, type BuyerRef, findGroupCandidates } from "@smia/shared";
+import { CHAIN_NAMES, isEvmChain, shortAddress, type BuyerRef, type Chain, findGroupCandidates } from "@smia/shared";
 import { ChainMark } from "@/components/chain-tag";
 import { getEarlyBuyerRepository, getExtractionProgressRepository, getRepository, getTokenGroupRepository, getTokenQualificationSettingsRepository, getTokenRepository, getTokenResearchRepository } from "@/lib/repository";
 import { RefreshTokenResearchButton } from "@/components/refresh-token-research";
@@ -77,10 +77,17 @@ export default async function TokenDetailPage({ params, searchParams }: { params
   }
   // Find name-symbol suggestions (NOT auto-grouped) for the cross-chain link form
   const allTokens = await repo.listTokens({ pageSize: 2000 });
+  // Chains already represented in the group (including the current token's chain)
+  const occupiedChains = new Set<Chain>([token.chain, ...(tokenGroup?.members.map((m) => m.chain) ?? [])]);
   const crossChainSuggestions = findGroupCandidates(
     token.chain, token.address, token.symbol ?? "", token.name,
     allTokens.items.filter((t) => t.id !== token.id).map((t) => ({ id: t.id, chain: t.chain, address: t.address, symbol: t.symbol, name: t.name, groupId: t.groupId })),
-  ).filter((c) => c.basis === "name-symbol" && !tokenGroup?.members.some((m) => m.tokenId === c.tokenId));
+  ).filter((c) =>
+    c.basis === "name-symbol"
+    && !tokenGroup?.members.some((m) => m.tokenId === c.tokenId)
+    // Don't suggest a contract on a chain that already has a confirmed member in this group
+    && !occupiedChains.has(c.chain),
+  );
   const latestMarket = market[0];
   const sp = await searchParams;
   const autoStart = sp.analyze === "1" && buyers.length === 0;

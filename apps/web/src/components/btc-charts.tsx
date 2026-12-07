@@ -5,7 +5,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import type {
   OhlcCandle, OiHistoryItem, FundingRateItem, LongShortItem,
   LiquidationItem, TakerBuySellItem, OrderBookDepthItem, BtcAnalysis,
-} from "@/lib/coinglass";
+} from "@/lib/btc-data";
 
 // ── Helpers ──
 
@@ -308,7 +308,7 @@ export function BtcDashboard({
         </Section>
 
         {/* Liquidations */}
-        <Section title={<span>🔥 {t("Liquidations")}</span>}>
+        <Section title={<span>🔥 {t("Liquidations (Estimated)")}</span>}>
           <BarChart data={liqBars} colors={["#ef4444", "#22c55e"]} labels={[t("Long Liq"), t("Short Liq")]} height={80} />
           <div className="mt-1 flex justify-between text-[10px] text-muted">
             <span>24h {t("Long")}: <span className="text-bad">${fmt(totalLiqLong)}</span></span>
@@ -361,7 +361,7 @@ export function BtcDashboard({
 
       {/* ── Footer ── */}
       <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] text-muted">
-        <span>{t("Data from Coinglass")} · {t("Updated")} {updatedAt}</span>
+        <span>{t("Data source: Binance Futures (free, no API key)")} · {t("Updated")} {updatedAt}</span>
         {isDemo ? <span className="rounded-md bg-bad/15 px-2 py-0.5 text-[10px] font-semibold text-bad">SYNTHETIC DATA</span> : null}
         <span>4h {t("interval")} · {t("Free tier endpoints")}</span>
       </div>

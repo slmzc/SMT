@@ -1673,4 +1673,6 @@ export const TA: Readonly<Record<string, string>> = {
   "interval": "இடைவெளி",
   "Free tier endpoints": "இலவச அடுக்கு எண்ட்பாயிண்ட்கள்",
   "Global accounts ratio across exchanges": "எக்ஸ்சேஞ்ஜ்களில் உலகளாவிய கணக்குகள் விகிதம்",
+  "Liquidations (Estimated)": "கலைப்புகள் (மதிப்பீடு)",
+  "Data source: Binance Futures (free, no API key)": "தரவு மூலம்: Binance Futures (இலவசம், API key தேவையில்லை)",
 };

@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.7.58] - 2026-12-07
+
+Switch BTC Analysis from Coinglass to Binance free public API; fix cross-chain occupied-chain filter and auto-remove conflicts
+
 ## [0.7.57] - 2026-12-07
 
 BTC Price Analysis Dashboard replacing Explore page, with Coinglass API integration (OI, funding, long/short ratio, liquidations, taker volume, order book depth, composite direction signal); Token Intelligence cross-chain grouping in list view (groupId rows, multi-chain icons, correct unique count); per-network price/liquidity display in token detail page
