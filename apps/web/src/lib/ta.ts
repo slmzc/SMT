@@ -1492,7 +1492,7 @@ export const TA: Readonly<Record<string, string>> = {
   "Sync all active Solana wallets to the webhook.": "அனைத்து செயலில் உள்ள Solana வாலட்களை webhook-க்கு ஒத்திசைக்கவும்.",
   "Webhook addresses": "Webhook முகவரிகள்",
   "Not configured": "கட்டமைக்கப்படவில்லை",
-  "Set HELIUS_API_KEY and HELIUS_WEBHOOK_ID in environment variables to manage webhook addresses.": "Webhook முகவரிகளை நிர்வகிக்க HELIUS_API_KEY மற்றும் HELIUS_WEBHOOK_ID-ஐ environment variables-ல் அமைக்கவும்.",
+  "Set the Helius API key and webhook ID in environment variables to manage webhook addresses.": "Webhook முகவரிகளை நிர்வகிக்க Helius API key மற்றும் webhook ID-ஐ environment variables-ல் அமைக்கவும்.",
   "addresses on webhook": "webhook-ல் உள்ள முகவரிகள்",
   "No addresses on webhook yet.": "Webhook-ல் இன்னும் முகவரிகள் இல்லை.",
   "Cluster Overview": "கிளஸ்டர் கண்ணோட்டம்",

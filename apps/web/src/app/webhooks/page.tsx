@@ -17,7 +17,7 @@ export default async function WebhooksPage() {
         <div className="card p-6 text-center">
           <p className="text-2xl mb-3">🔗</p>
           <p className="font-semibold text-lg mb-2">{t("Not configured")}</p>
-          <p className="text-muted text-sm">{t("Set HELIUS_API_KEY and HELIUS_WEBHOOK_ID in environment variables to manage webhook addresses.")}</p>
+          <p className="text-muted text-sm">{t("Set the Helius API key and webhook ID in environment variables to manage webhook addresses.")}</p>
         </div>
       </div>
     );

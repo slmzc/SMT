@@ -325,3 +325,6 @@ Webhook management from app interface
 
 ## Checkpoint v0.7.49 (2026-12-07)
 v0.7.49 — Cluster dashboard redesigned for clarity, all build warnings fixed, token intelligence page enhanced
+
+## Checkpoint v0.7.50 (2026-12-07)
+Client bundle security fix

@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.7.50] - 2026-12-07
+
+Fix Vercel CI failure — secret variable name leak in client bundle
+
 ## [0.7.49] - 2026-12-07
 
 Cluster dashboard redesign + build warnings fix + token intelligence enhancement
