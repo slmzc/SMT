@@ -346,3 +346,6 @@ Manual cross-chain linking from token page
 
 ## Checkpoint v0.7.56 (2026-12-07)
 Dashboard modernization complete
+
+## Checkpoint v0.7.57 (2026-12-07)
+BTC Analysis Dashboard with Coinglass derivatives data, Token Intelligence cross-chain grouping, per-network price/liquidity

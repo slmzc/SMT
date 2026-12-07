@@ -5,7 +5,7 @@ import { TokenCard } from "@/components/token-card";
 import { ChainMark, ChainTag } from "@/components/chain-tag";
 import { getEvmTokenNames, getTokenNames } from "@/lib/token-names";
 import { isEvmChain, makeIdentity, type TokenIdentity, type Chain, type TokenRecord, type TokenStatus } from "@smia/shared";
-import { getTokenRepository } from "@/lib/repository";
+import { getTokenGroupRepository, getTokenRepository } from "@/lib/repository";
 import { AddTokenForm } from "@/components/add-token-form";
 import { Badge, EmptyState, PageHeader, Stat } from "@/components/ui";
 import { formatDateTime, formatSupply } from "@/lib/format";
@@ -18,6 +18,19 @@ export const dynamic = "force-dynamic";
 function one(sp: Record<string, string | string[] | undefined>, key: string) {
   const value = Array.isArray(sp[key]) ? sp[key]?.[0] : sp[key];
   return value ?? "";
+}
+
+/** A displayable row: either a single token or a group of cross-chain tokens. */
+interface DisplayRow {
+  key: string;
+  /** The "primary" token for linking/display (most recent or first). */
+  primary: TokenRecord;
+  /** All tokens in this row (1 for ungrouped, N for grouped). */
+  members: TokenRecord[];
+  chains: Chain[];
+  totalIntakes: number;
+  latestSeen: string;
+  groupId: string | null;
 }
 
 export default async function TokensPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -43,11 +56,59 @@ export default async function TokensPage({ searchParams }: { searchParams: Promi
     return makeIdentity(t.address, { symbol: t.symbol ?? found?.symbol, name: t.name ?? found?.name, logoUrl: t.logoUrl ?? found?.logoUrl }, found?.source ?? "registry", t.lastSeenAt);
   };
 
-  // Summary stats
-  const activeCount = data.items.filter((t) => t.status === "active").length;
-  const chainCounts = new Map<Chain, number>();
-  for (const t of data.items) chainCounts.set(t.chain, (chainCounts.get(t.chain) ?? 0) + 1);
-  const topChain = [...chainCounts].sort((a, b) => b[1] - a[1])[0];
+  // ── Build grouped display rows ──
+  // Group tokens by groupId; ungrouped tokens get their own row.
+  const groupMap = new Map<string, TokenRecord[]>();
+  const ungrouped: TokenRecord[] = [];
+  for (const t of data.items) {
+    if (t.groupId) {
+      const arr = groupMap.get(t.groupId) ?? [];
+      arr.push(t);
+      groupMap.set(t.groupId, arr);
+    } else {
+      ungrouped.push(t);
+    }
+  }
+
+  const rows: DisplayRow[] = [];
+
+  // Grouped rows
+  for (const [gid, members] of groupMap) {
+    // Sort: most recent first
+    members.sort((a, b) => (b.lastSeenAt ?? "").localeCompare(a.lastSeenAt ?? ""));
+    const chains = [...new Set(members.map((m) => m.chain))];
+    rows.push({
+      key: `g-${gid}`,
+      primary: members[0]!,
+      members,
+      chains,
+      totalIntakes: members.reduce((s, m) => s + m.intakeCount, 0),
+      latestSeen: members[0]!.lastSeenAt,
+      groupId: gid,
+    });
+  }
+
+  // Ungrouped rows
+  for (const t of ungrouped) {
+    rows.push({
+      key: t.id,
+      primary: t,
+      members: [t],
+      chains: [t.chain],
+      totalIntakes: t.intakeCount,
+      latestSeen: t.lastSeenAt,
+      groupId: null,
+    });
+  }
+
+  // Sort all rows by latest seen descending
+  rows.sort((a, b) => (b.latestSeen ?? "").localeCompare(a.latestSeen ?? ""));
+
+  // ── Summary stats (unique tokens = rows count) ──
+  const uniqueTokens = rows.length;
+  const activeCount = rows.filter((r) => r.members.some((m) => m.status === "active")).length;
+  const allChains = new Set(data.items.map((t) => t.chain));
+  const totalIntakes = data.items.reduce((sum, t) => sum + t.intakeCount, 0);
 
   return (
     <>
@@ -59,10 +120,15 @@ export default async function TokensPage({ searchParams }: { searchParams: Promi
         {/* Stats Row */}
         {data.items.length > 0 ? (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <Stat label={<T s={"Token"} />} value={data.items.length} hint={<T s={"Total supply"} />} />
+            <Stat label={<T s={"Token"} />} value={uniqueTokens} hint={<T s={"Unique tokens"} />} />
             <Stat label={<T s={"active"} />} value={<span className="text-good">{activeCount}</span>} />
-            <Stat label={<T s={"Chain"} />} value={topChain ? <span className="inline-flex items-center gap-1"><ChainMark chain={topChain[0]} />{CHAIN_NAMES[topChain[0]]}</span> : "—"} hint={topChain ? `${topChain[1]} tokens` : undefined} />
-            <Stat label={<T s={"Intakes"} />} value={data.items.reduce((sum, t) => sum + t.intakeCount, 0)} />
+            <Stat label={<T s={"Chain"} />} value={
+              <span className="inline-flex items-center gap-1">
+                {[...allChains].map((c) => <ChainMark key={c} chain={c} />)}
+                <span className="text-sm">{allChains.size}</span>
+              </span>
+            } hint={<T s={"networks"} />} />
+            <Stat label={<T s={"Intakes"} />} value={totalIntakes} />
           </div>
         ) : null}
 
@@ -90,7 +156,7 @@ export default async function TokensPage({ searchParams }: { searchParams: Promi
           </div>
           <button className="btn btn-primary" type="submit"><T s={"Apply"} /></button>
         </form>
-        {data.items.length === 0 ? (
+        {rows.length === 0 ? (
           <EmptyState title={<T s={"No token research records yet"} />}><T s={"Add a token contract or Solana mint address to begin research."} /></EmptyState>
         ) : (
           <div className="overflow-x-auto rounded-2xl border border-line/60">
@@ -99,7 +165,7 @@ export default async function TokensPage({ searchParams }: { searchParams: Promi
                 <tr>
                   <th className="px-3 py-2.5"><T s={"Token"} /></th>
                   <th className="px-3 py-2.5"><T s={"Total supply"} /></th>
-                  <th className="px-3 py-2.5"><T s={"Chain"} /></th>
+                  <th className="px-3 py-2.5"><T s={"Networks"} /></th>
                   <th className="px-3 py-2.5"><T s={"Status"} /></th>
                   <th className="px-3 py-2.5"><T s={"Intakes"} /></th>
                   <th className="px-3 py-2.5"><T s={"Last seen"} /></th>
@@ -107,26 +173,40 @@ export default async function TokensPage({ searchParams }: { searchParams: Promi
                 </tr>
               </thead>
               <tbody>
-                {data.items.map((t: TokenRecord) => (
-                  <tr key={t.id} className="group border-t border-line/40 transition-colors hover:bg-raised/30">
-                    <td className="px-3 py-2.5">
-                      <TokenCard chain={t.chain} address={t.address} identity={merged(t)} href={`/tokens/${t.id}`} showChain={false} />
-                    </td>
-                    <td className="px-3 py-2.5 tabular-nums">{supplies.has(t.address) ? formatSupply(supplies.get(t.address)!.supply) : "—"}</td>
-                    <td className="px-3 py-2.5"><ChainTag chain={t.chain} /></td>
-                    <td className="px-3 py-2.5">
-                      <span className="inline-flex items-center gap-1">
-                        <Badge tone={t.status === "active" ? "good" : t.status === "excluded" ? "bad" : "neutral"}>{t.status}</Badge>
-                        {t.groupId ? <Badge tone="accent" title="Part of a cross-chain token group">🔗</Badge> : null}
-                      </span>
-                    </td>
-                    <td className="px-3 py-2.5 tabular-nums">{t.intakeCount}</td>
-                    <td className="px-3 py-2.5 whitespace-nowrap text-muted">{formatDateTime(t.lastSeenAt)}</td>
-                    <td className="px-3 py-2.5">
-                      <Link href={`/tokens/${t.id}`} className="text-accent opacity-0 transition-opacity group-hover:opacity-100 hover:underline">→</Link>
-                    </td>
-                  </tr>
-                ))}
+                {rows.map((row) => {
+                  const p = row.primary;
+                  const isGrouped = row.members.length > 1;
+                  const anyActive = row.members.some((m) => m.status === "active");
+                  return (
+                    <tr key={row.key} className="group border-t border-line/40 transition-colors hover:bg-raised/30">
+                      <td className="px-3 py-2.5">
+                        <TokenCard chain={p.chain} address={p.address} identity={merged(p)} href={`/tokens/${p.id}`} showChain={false} />
+                      </td>
+                      <td className="px-3 py-2.5 tabular-nums">{supplies.has(p.address) ? formatSupply(supplies.get(p.address)!.supply) : "—"}</td>
+                      <td className="px-3 py-2.5">
+                        {isGrouped ? (
+                          <span className="inline-flex items-center gap-1" title={row.chains.map((c) => CHAIN_NAMES[c]).join(", ")}>
+                            {row.chains.map((c) => <ChainMark key={c} chain={c} size={16} />)}
+                            <span className="text-muted text-[11px]">{row.chains.length}</span>
+                          </span>
+                        ) : (
+                          <ChainTag chain={p.chain} />
+                        )}
+                      </td>
+                      <td className="px-3 py-2.5">
+                        <span className="inline-flex items-center gap-1">
+                          <Badge tone={anyActive ? "good" : p.status === "excluded" ? "bad" : "neutral"}>{anyActive ? "active" : p.status}</Badge>
+                          {isGrouped ? <Badge tone="accent" title={`${row.members.length} networks linked`}>🔗 {row.members.length}</Badge> : null}
+                        </span>
+                      </td>
+                      <td className="px-3 py-2.5 tabular-nums">{row.totalIntakes}</td>
+                      <td className="px-3 py-2.5 whitespace-nowrap text-muted">{formatDateTime(row.latestSeen)}</td>
+                      <td className="px-3 py-2.5">
+                        <Link href={`/tokens/${p.id}`} className="text-accent opacity-0 transition-opacity group-hover:opacity-100 hover:underline">→</Link>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

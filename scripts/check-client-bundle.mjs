@@ -9,10 +9,10 @@ if (!existsSync(root)) {
   console.error("No build found at apps/web/.next/static — run `npm run build` first.");
   process.exit(2);
 }
-const SECRET_ENV = ["SUPABASE_SERVICE_ROLE_KEY", "SMIA_ACCESS_PASSWORD", "HELIUS_API_KEY", "ALCHEMY_API_KEY", "ALCHEMY_API_KEY_ETH", "ALCHEMY_API_KEY_BASE", "ALCHEMY_API_KEY_BNB", "ALCHEMY_API_KEY_ROBINHOOD", "DUNE_API_KEY", "TELEGRAM_BOT_TOKEN", "SMIA_CRON_SECRET", "SMIA_WEBHOOK_SECRET"];
+const SECRET_ENV = ["SUPABASE_SERVICE_ROLE_KEY", "SMIA_ACCESS_PASSWORD", "HELIUS_API_KEY", "ALCHEMY_API_KEY", "ALCHEMY_API_KEY_ETH", "ALCHEMY_API_KEY_BASE", "ALCHEMY_API_KEY_BNB", "ALCHEMY_API_KEY_ROBINHOOD", "DUNE_API_KEY", "TELEGRAM_BOT_TOKEN", "SMIA_CRON_SECRET", "SMIA_WEBHOOK_SECRET", "COINGLASS_API_KEY"];
 const needles = SECRET_ENV.map((k) => [k, process.env[k]]).filter(([, v]) => v && v.length >= 8);
 const patterns = [
-  [/SUPABASE_SERVICE_ROLE_KEY|HELIUS_API_KEY|ALCHEMY_API_KEY|TELEGRAM_BOT_TOKEN|SMIA_ACCESS_PASSWORD|SMIA_CRON_SECRET/, "secret variable NAME referenced in client code"],
+  [/SUPABASE_SERVICE_ROLE_KEY|HELIUS_API_KEY|ALCHEMY_API_KEY|TELEGRAM_BOT_TOKEN|SMIA_ACCESS_PASSWORD|SMIA_CRON_SECRET|COINGLASS_API_KEY/, "secret variable NAME referenced in client code"],
   [/eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}/, "JWT-like token"],
   [/\b\d{8,10}:[A-Za-z0-9_-]{35}\b/, "Telegram bot token"],
   [/(seed phrase|mnemonic|private[_ ]key)\s*[:=]\s*["'][^"']{12,}/i, "private key / seed phrase literal"],

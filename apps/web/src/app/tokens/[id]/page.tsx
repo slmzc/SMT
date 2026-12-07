@@ -65,6 +65,16 @@ export default async function TokenDetailPage({ params, searchParams }: { params
   if (!token) notFound();
   const groupRepo = await getTokenGroupRepository();
   const tokenGroup = token.groupId && groupRepo ? await groupRepo.getGroup(token.groupId) : null;
+  // Fetch market data for all cross-chain group members
+  const memberMarkets = new Map<string, { priceUsd: number | null; liquidityUsd: number | null }>();
+  if (tokenGroup && tokenGroup.members.length > 1) {
+    await Promise.all(tokenGroup.members.filter((m) => m.tokenId !== token.id).map(async (m) => {
+      try {
+        const snap = await research.listMarketSnapshots(m.tokenId, 1);
+        if (snap[0]) memberMarkets.set(m.tokenId, { priceUsd: snap[0].priceUsd ?? null, liquidityUsd: snap[0].liquidityUsd ?? null });
+      } catch { /* best effort */ }
+    }));
+  }
   // Find name-symbol suggestions (NOT auto-grouped) for the cross-chain link form
   const allTokens = await repo.listTokens({ pageSize: 2000 });
   const crossChainSuggestions = findGroupCandidates(
@@ -150,8 +160,43 @@ export default async function TokenDetailPage({ params, searchParams }: { params
           </div>
           <div className="col-span-2 sm:col-span-5 break-all font-mono text-xs text-muted">{token.address}</div>
           <div><div className="label"><T s={"Total supply"} /></div><div className="font-medium tabular-nums" title={supply ? formatInt(Math.round(supply.supply)) : undefined}>{supply ? formatSupply(supply.supply) : "—"}</div></div>
-          <div><div className="label"><T s={"Price"} /></div><div className="font-medium">{latestMarket?.priceUsd != null ? `$${latestMarket.priceUsd}` : "—"}</div>{latestMarket?.priceUsd != null ? <div className="text-[11px] text-muted">{latestMarket.source}</div> : null}</div>
-          <div><div className="label"><T s={"Liquidity"} /></div><div className="font-medium">{latestMarket?.liquidityUsd != null ? `$${Math.round(latestMarket.liquidityUsd).toLocaleString("en-US")}` : "—"}</div></div>
+          <div>
+            <div className="label"><span className="inline-flex items-center gap-1"><ChainMark chain={token.chain} size={12} /><T s={"Price"} /></span></div>
+            <div className="font-medium">{latestMarket?.priceUsd != null ? `$${latestMarket.priceUsd}` : "—"}</div>
+            {latestMarket?.priceUsd != null ? <div className="text-[11px] text-muted">{latestMarket.source}</div> : null}
+            {/* Per-network prices from cross-chain group */}
+            {tokenGroup && tokenGroup.members.length > 1 ? (
+              <div className="mt-1 space-y-0.5">
+                {tokenGroup.members.filter((m) => m.tokenId !== token.id).map((m) => {
+                  const mm = memberMarkets.get(m.tokenId);
+                  return mm?.priceUsd != null ? (
+                    <div key={m.tokenId} className="flex items-center gap-1 text-[11px] text-muted">
+                      <ChainMark chain={m.chain} size={11} />
+                      <span>${mm.priceUsd}</span>
+                    </div>
+                  ) : null;
+                })}
+              </div>
+            ) : null}
+          </div>
+          <div>
+            <div className="label"><span className="inline-flex items-center gap-1"><ChainMark chain={token.chain} size={12} /><T s={"Liquidity"} /></span></div>
+            <div className="font-medium">{latestMarket?.liquidityUsd != null ? `$${Math.round(latestMarket.liquidityUsd).toLocaleString("en-US")}` : "—"}</div>
+            {/* Per-network liquidity from cross-chain group */}
+            {tokenGroup && tokenGroup.members.length > 1 ? (
+              <div className="mt-1 space-y-0.5">
+                {tokenGroup.members.filter((m) => m.tokenId !== token.id).map((m) => {
+                  const mm = memberMarkets.get(m.tokenId);
+                  return mm?.liquidityUsd != null ? (
+                    <div key={m.tokenId} className="flex items-center gap-1 text-[11px] text-muted">
+                      <ChainMark chain={m.chain} size={11} />
+                      <span>${Math.round(mm.liquidityUsd).toLocaleString("en-US")}</span>
+                    </div>
+                  ) : null;
+                })}
+              </div>
+            ) : null}
+          </div>
           <div><div className="label"><T s={"24h volume"} /></div><div className="font-medium">{latestMarket?.volume24hUsd != null ? `$${Math.round(latestMarket.volume24hUsd).toLocaleString("en-US")}` : "—"}</div></div>
           <div><div className="label"><T s={"Market cap"} /></div><div className="font-medium">{latestMarket?.marketCapUsd != null ? `$${Math.round(latestMarket.marketCapUsd).toLocaleString("en-US")}` : "—"}</div></div>
           <div><div className="label">DEX</div><div className="font-medium">{latestMarket?.dex ?? "—"}</div></div>

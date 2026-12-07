@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.7.57] - 2026-12-07
+
+BTC Price Analysis Dashboard replacing Explore page, with Coinglass API integration (OI, funding, long/short ratio, liquidations, taker volume, order book depth, composite direction signal); Token Intelligence cross-chain grouping in list view (groupId rows, multi-chain icons, correct unique count); per-network price/liquidity display in token detail page
+
 ## [0.7.56] - 2026-12-07
 
 Dashboard modernization — animated hero section with mesh gradient + live metrics, compact status strip, modern quick-nav cards with gradient icons, activity ticker with radar sweep indicator, new CSS animations (floating orbs, border glow, metric tiles), 9 new Tamil translations (1636 total)
