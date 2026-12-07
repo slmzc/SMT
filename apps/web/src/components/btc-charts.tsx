@@ -371,7 +371,7 @@ export function BtcDashboard({
 
       {/* ── Footer ── */}
       <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] text-muted">
-        <span>{t("Data source: Binance Futures (free, no API key)")} · {t("Updated")} {updatedAt}</span>
+        <span>{t("Data source: Bybit V5 (free, no API key)")} · {t("Updated")} {updatedAt}</span>
         {isDemo ? <span className="rounded-md bg-bad/15 px-2 py-0.5 text-[10px] font-semibold text-bad">SYNTHETIC DATA</span> : null}
         <span>4h {t("interval")} · {t("Free tier endpoints")}</span>
       </div>

@@ -352,3 +352,6 @@ BTC Analysis Dashboard with Coinglass derivatives data, Token Intelligence cross
 
 ## Checkpoint v0.7.58 (2026-12-07)
 BTC Analysis uses Binance Futures (free, no API key). Cross-chain linking filters occupied chains and auto-removes same-chain conflicts.
+
+## Checkpoint v0.7.59 (2026-12-07)
+v0.7.59 — Bybit V5 API migration for BTC Analysis

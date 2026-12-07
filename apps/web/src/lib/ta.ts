@@ -1676,4 +1676,5 @@ export const TA: Readonly<Record<string, string>> = {
   "Liquidations (Estimated)": "கலைப்புகள் (மதிப்பீடு)",
   "Data source: Binance Futures (free, no API key)": "தரவு மூலம்: Binance Futures (இலவசம், API key தேவையில்லை)",
   "API fetch errors": "API பிழைகள்",
+  "Data source: Bybit V5 (free, no API key)": "தரவு மூலம்: Bybit V5 (இலவசம், API key தேவையில்லை)",
 };

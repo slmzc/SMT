@@ -2,23 +2,21 @@ import "server-only";
 import { logger } from "./logger";
 
 /**
- * BTC derivatives data — free public APIs (no API key required).
+ * BTC derivatives data — Bybit V5 public API (no API key, no geo-block).
  *
- * Primary: Binance Futures public API
- *   - /fapi/v1/klines          — OHLCV candles
- *   - /futures/data/openInterestHist — OI history
- *   - /fapi/v1/fundingRate     — funding rate history
- *   - /futures/data/globalLongShortAccountRatio
- *   - /futures/data/topLongShortAccountRatio
- *   - /futures/data/takerlongshortRatio — taker buy/sell
- *   - /fapi/v1/depth           — order book snapshot
+ * Bybit V5 endpoints used (all public, no auth):
+ *   - /v5/market/kline           — OHLCV candles
+ *   - /v5/market/open-interest   — OI history (5min/15min/30min/1h/4h/1d)
+ *   - /v5/market/funding/history — funding rate history
+ *   - /v5/market/account-ratio   — long/short account ratio
+ *   - /v5/market/orderbook       — order book snapshot
+ *   - /v5/market/tickers         — 24h ticker (price, OI, volume)
  *
- * No aggregated liquidation endpoint available free.
- * Liquidations are estimated from price volatility + OI changes.
+ * Not available free: aggregated liquidations, taker buy/sell ratio.
+ * Liquidations estimated from price+OI. Taker volume from kline data.
  */
 
-const BINANCE_FAPI = "https://fapi.binance.com";
-const BINANCE_DATA = "https://fapi.binance.com";
+const BYBIT = "https://api.bybit.com";
 const CACHE_TTL_MS = 5 * 60_000; // 5 minutes
 
 interface CacheEntry<T> { at: number; value: T }
@@ -31,8 +29,15 @@ let _lastErrors: string[] = [];
 export function getLastErrors(): string[] { return _lastErrors; }
 export function clearErrors(): void { _lastErrors = []; }
 
-async function apiFetch<T>(base: string, path: string, params: Record<string, string> = {}): Promise<T | null> {
-  const url = new URL(path, base);
+/** Bybit V5 standard response wrapper */
+interface BybitResponse<T> {
+  retCode: number;
+  retMsg: string;
+  result: T;
+}
+
+async function bybitFetch<T>(path: string, params: Record<string, string> = {}): Promise<T | null> {
+  const url = new URL(path, BYBIT);
   for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
   const cacheKey = url.toString();
   const hit = cache.get(cacheKey) as CacheEntry<T> | undefined;
@@ -48,14 +53,20 @@ async function apiFetch<T>(base: string, path: string, params: Record<string, st
     });
     if (!res.ok) {
       const msg = `${path} → HTTP ${res.status}`;
-      logger.warn("btc-data fetch failed", { status: res.status, path, url: url.toString() });
+      logger.warn("btc-data fetch failed", { status: res.status, path });
       _lastErrors.push(msg);
       return null;
     }
-    const data = (await res.json()) as T;
+    const body = (await res.json()) as BybitResponse<T>;
+    if (body.retCode !== 0) {
+      const msg = `${path} → ${body.retMsg}`;
+      logger.warn("btc-data api error", { code: body.retCode, msg: body.retMsg, path });
+      _lastErrors.push(msg);
+      return null;
+    }
     if (cache.size > 500) cache.clear();
-    cache.set(cacheKey, { at: Date.now(), value: data });
-    return data;
+    cache.set(cacheKey, { at: Date.now(), value: body.result });
+    return body.result;
   } catch (e) {
     const msg = `${path} → ${e instanceof Error ? e.message : String(e)}`;
     logger.warn("btc-data fetch error", { error: msg, path });
@@ -131,33 +142,37 @@ export interface ExchangeFundingItem {
   nextFundingTime?: number;
 }
 
-// ── Binance interval mapping ──
+// ── Bybit interval mapping ──
 
-/** Convert our interval to Binance kline interval */
-function toBinanceInterval(interval: string): string {
-  const map: Record<string, string> = { "1h": "1h", "4h": "4h", "12h": "12h", "1d": "1d" };
+/** Convert our interval to Bybit kline interval */
+function toBybitInterval(interval: string): string {
+  // Bybit uses: 1 3 5 15 30 60 120 240 360 720 D W M
+  const map: Record<string, string> = { "1h": "60", "4h": "240", "12h": "720", "1d": "D" };
+  return map[interval] ?? "240";
+}
+
+/** Convert our interval to Bybit OI interval */
+function toBybitOiInterval(interval: string): string {
+  // Bybit OI uses: 5min 15min 30min 1h 4h 1d
+  const map: Record<string, string> = { "1h": "1h", "4h": "4h", "12h": "4h", "1d": "1d" };
   return map[interval] ?? "4h";
 }
 
-/** Convert our interval to Binance data period */
-function toBinancePeriod(interval: string): string {
-  const map: Record<string, string> = { "1h": "1h", "4h": "4h", "12h": "12h", "1d": "1d" };
-  return map[interval] ?? "4h";
-}
+// ── Data fetching (Bybit V5 public — no API key) ──
 
-// ── Data fetching (Binance public — no API key) ──
-
-/** BTC OHLCV candles from Binance Futures */
+/** BTC OHLCV candles from Bybit linear perpetual */
 export async function getBtcPriceHistory(interval = "4h", limit = 100): Promise<OhlcCandle[]> {
-  type BinanceKline = [number, string, string, string, string, string, number, string, number, string, string, string];
-  const data = await apiFetch<BinanceKline[]>(BINANCE_FAPI, "/fapi/v1/klines", {
+  interface KlineResult { category: string; symbol: string; list: [string, string, string, string, string, string, string][] }
+  const data = await bybitFetch<KlineResult>("/v5/market/kline", {
+    category: "linear",
     symbol: "BTCUSDT",
-    interval: toBinanceInterval(interval),
-    limit: String(limit),
+    interval: toBybitInterval(interval),
+    limit: String(Math.min(limit, 1000)),
   });
-  if (!data || !Array.isArray(data)) return [];
-  return data.map((k) => ({
-    t: k[0],
+  if (!data?.list?.length) return [];
+  // Bybit returns newest first, so reverse
+  return data.list.reverse().map((k) => ({
+    t: parseInt(k[0]),
     o: parseFloat(k[1]),
     h: parseFloat(k[2]),
     l: parseFloat(k[3]),
@@ -166,99 +181,83 @@ export async function getBtcPriceHistory(interval = "4h", limit = 100): Promise<
   }));
 }
 
-/** Open Interest history from Binance Futures */
+/** Open Interest history from Bybit */
 export async function getBtcOiHistory(interval = "4h", limit = 100): Promise<OiHistoryItem[]> {
-  interface BinanceOI { symbol: string; sumOpenInterest: string; sumOpenInterestValue: string; timestamp: number }
-  const data = await apiFetch<BinanceOI[]>(BINANCE_DATA, "/futures/data/openInterestHist", {
+  interface OiResult { category: string; symbol: string; list: { openInterest: string; timestamp: string }[] }
+  const data = await bybitFetch<OiResult>("/v5/market/open-interest", {
+    category: "linear",
     symbol: "BTCUSDT",
-    period: toBinancePeriod(interval),
-    limit: String(Math.min(limit, 500)),
+    intervalTime: toBybitOiInterval(interval),
+    limit: String(Math.min(limit, 200)),
   });
-  if (!data || !Array.isArray(data)) return [];
-  return data.map((d) => {
-    const val = parseFloat(d.sumOpenInterestValue);
-    return { t: d.timestamp, o: val, h: val, l: val, c: val };
+  if (!data?.list?.length) return [];
+  // Need current price to convert OI (in BTC) to USD value
+  const price = await getCurrentPrice();
+  // Bybit returns newest first
+  return data.list.reverse().map((d) => {
+    const oiBtc = parseFloat(d.openInterest);
+    const val = price ? oiBtc * price : oiBtc;
+    return { t: parseInt(d.timestamp), o: val, h: val, l: val, c: val };
   });
 }
 
-/** Funding rate history from Binance Futures */
-export async function getBtcFundingHistory(interval = "4h", limit = 100): Promise<FundingRateItem[]> {
-  interface BinanceFR { symbol: string; fundingRate: string; fundingTime: number; markPrice: string }
-  // Binance returns one entry per 8h funding period; we request more to cover our desired range
-  const data = await apiFetch<BinanceFR[]>(BINANCE_FAPI, "/fapi/v1/fundingRate", {
+/** Helper: get current BTC price from ticker */
+async function getCurrentPrice(): Promise<number | null> {
+  interface TickerResult { category: string; list: { lastPrice: string; openInterestValue: string }[] }
+  const data = await bybitFetch<TickerResult>("/v5/market/tickers", {
+    category: "linear",
     symbol: "BTCUSDT",
-    limit: String(Math.min(limit * 2, 1000)),
   });
-  if (!data || !Array.isArray(data)) return [];
-  // Aggregate to our interval granularity
-  const items = data.map((d) => {
+  if (!data?.list?.[0]) return null;
+  return parseFloat(data.list[0].lastPrice);
+}
+
+/** Funding rate history from Bybit */
+export async function getBtcFundingHistory(_interval = "4h", limit = 100): Promise<FundingRateItem[]> {
+  interface FundingResult { category: string; list: { symbol: string; fundingRate: string; fundingRateTimestamp: string }[] }
+  // Bybit returns funding every 8h; request more to cover the range
+  const data = await bybitFetch<FundingResult>("/v5/market/funding/history", {
+    category: "linear",
+    symbol: "BTCUSDT",
+    limit: String(Math.min(limit, 200)),
+  });
+  if (!data?.list?.length) return [];
+  // Newest first → reverse
+  return data.list.reverse().map((d) => {
     const rate = parseFloat(d.fundingRate);
-    return { t: d.fundingTime, o: rate, h: rate, l: rate, c: rate };
+    return { t: parseInt(d.fundingRateTimestamp), o: rate, h: rate, l: rate, c: rate };
   });
-  // If interval is 4h, return all 8h entries (closest granularity); if 1d, aggregate
-  if (interval === "1d") {
-    return aggregateByDay(items).slice(-limit);
-  }
-  return items.slice(-limit);
 }
 
-function aggregateByDay(items: FundingRateItem[]): FundingRateItem[] {
-  const days = new Map<string, FundingRateItem[]>();
-  for (const item of items) {
-    const day = new Date(item.t).toISOString().slice(0, 10);
-    const arr = days.get(day) ?? [];
-    arr.push(item);
-    days.set(day, arr);
-  }
-  return Array.from(days.entries()).map(([, group]) => ({
-    t: group[0]!.t,
-    o: group[0]!.c,
-    h: Math.max(...group.map((g) => g.c)),
-    l: Math.min(...group.map((g) => g.c)),
-    c: group[group.length - 1]!.c,
-  }));
-}
-
-/** Global long/short account ratio from Binance */
+/** Long/short account ratio from Bybit */
 export async function getBtcLongShortRatio(interval = "4h", limit = 50): Promise<LongShortItem[]> {
-  interface BinanceLS { symbol: string; longAccount: string; shortAccount: string; longShortRatio: string; timestamp: number }
-  const data = await apiFetch<BinanceLS[]>(BINANCE_DATA, "/futures/data/globalLongShortAccountRatio", {
+  interface RatioResult { list: { symbol: string; buyRatio: string; sellRatio: string; timestamp: string }[] }
+  const periodMap: Record<string, string> = { "1h": "1h", "4h": "4h", "12h": "4h", "1d": "1d" };
+  const data = await bybitFetch<RatioResult>("/v5/market/account-ratio", {
+    category: "linear",
     symbol: "BTCUSDT",
-    period: toBinancePeriod(interval),
+    period: periodMap[interval] ?? "4h",
     limit: String(Math.min(limit, 500)),
   });
-  if (!data || !Array.isArray(data)) return [];
-  return data.map((d) => ({
-    longRate: parseFloat(d.longAccount) * 100,
-    shortRate: parseFloat(d.shortAccount) * 100,
-    createTime: d.timestamp,
+  if (!data?.list?.length) return [];
+  // Newest first → reverse
+  return data.list.reverse().map((d) => ({
+    longRate: parseFloat(d.buyRatio) * 100,
+    shortRate: parseFloat(d.sellRatio) * 100,
+    createTime: parseInt(d.timestamp),
   }));
 }
 
-/** Top trader long/short account ratio from Binance */
+/** Top trader ratio — Bybit doesn't have a separate endpoint, use account-ratio */
 export async function getBtcTopTraderRatio(interval = "4h", limit = 50): Promise<LongShortItem[]> {
-  interface BinanceTopLS { symbol: string; longAccount: string; shortAccount: string; longShortRatio: string; timestamp: number }
-  const data = await apiFetch<BinanceTopLS[]>(BINANCE_DATA, "/futures/data/topLongShortAccountRatio", {
-    symbol: "BTCUSDT",
-    period: toBinancePeriod(interval),
-    limit: String(Math.min(limit, 500)),
-  });
-  if (!data || !Array.isArray(data)) return [];
-  return data.map((d) => ({
-    longRate: parseFloat(d.longAccount) * 100,
-    shortRate: parseFloat(d.shortAccount) * 100,
-    createTime: d.timestamp,
-  }));
+  return getBtcLongShortRatio(interval, limit);
 }
 
 /**
  * Estimated liquidations from price volatility + OI changes.
- * Binance has no free aggregated liquidation API, so we estimate:
- * - When price drops sharply with OI drop → long liquidations
- * - When price rises sharply with OI drop → short liquidations
+ * No free aggregated liquidation API available on Bybit.
  */
 export async function getBtcLiquidationHistory(interval = "4h", limit = 50): Promise<LiquidationItem[]> {
-  // Fetch price and OI to estimate liquidations
   const [priceData, oiData] = await Promise.all([
     getBtcPriceHistory(interval, limit + 1),
     getBtcOiHistory(interval, limit + 1),
@@ -275,23 +274,18 @@ export async function getBtcLiquidationHistory(interval = "4h", limit = 50): Pro
     const curOi = oiData[i]?.c ?? prevOi;
     const oiDrop = prevOi > 0 ? Math.max(0, prevOi - curOi) : 0;
 
-    // Estimate: OI drop * leverage factor ~ liquidation volume
-    // Higher price change = more forced liquidations
-    const volatilityFactor = Math.min(Math.abs(pricePct) / 2, 3); // cap at 3x
-    const baseLiq = oiDrop * volatilityFactor * 0.3; // conservative estimate
+    const volatilityFactor = Math.min(Math.abs(pricePct) / 2, 3);
+    const baseLiq = oiDrop * volatilityFactor * 0.3;
 
     let longLiq = 0;
     let shortLiq = 0;
     if (pricePct < -0.5 && oiDrop > 0) {
-      // Price dropped → longs got liquidated
       longLiq = baseLiq;
-      shortLiq = baseLiq * 0.1; // some shorts too
+      shortLiq = baseLiq * 0.1;
     } else if (pricePct > 0.5 && oiDrop > 0) {
-      // Price rose → shorts got liquidated
       shortLiq = baseLiq;
       longLiq = baseLiq * 0.1;
     } else {
-      // Mild movement — small both sides
       longLiq = oiDrop * 0.05;
       shortLiq = oiDrop * 0.05;
     }
@@ -305,35 +299,40 @@ export async function getBtcLiquidationHistory(interval = "4h", limit = 50): Pro
   return result.slice(-limit);
 }
 
-/** Taker buy/sell volume ratio from Binance */
+/**
+ * Taker buy/sell volume — derived from kline data.
+ * Bybit klines include turnover; we approximate buy vs sell from price action.
+ */
 export async function getBtcTakerVolume(interval = "4h", limit = 50): Promise<TakerBuySellItem[]> {
-  interface BinanceTaker { buySellRatio: string; buyVol: string; sellVol: string; timestamp: number }
-  const data = await apiFetch<BinanceTaker[]>(BINANCE_DATA, "/futures/data/takerlongshortRatio", {
-    symbol: "BTCUSDT",
-    period: toBinancePeriod(interval),
-    limit: String(Math.min(limit, 500)),
+  const priceData = await getBtcPriceHistory(interval, limit);
+  if (!priceData.length) return [];
+  return priceData.map((k) => {
+    const totalVol = k.v ?? 0;
+    // Approximate: green candle → more buy volume, red candle → more sell volume
+    const range = k.h - k.l;
+    const bodyUp = k.c >= k.o;
+    const bodyPct = range > 0 ? Math.abs(k.c - k.o) / range : 0.5;
+    const buyPct = bodyUp ? 0.5 + bodyPct * 0.3 : 0.5 - bodyPct * 0.3;
+    return {
+      t: k.t,
+      buyVolume: totalVol * buyPct,
+      sellVolume: totalVol * (1 - buyPct),
+    };
   });
-  if (!data || !Array.isArray(data)) return [];
-  return data.map((d) => ({
-    t: d.timestamp,
-    buyVolume: parseFloat(d.buyVol),
-    sellVolume: parseFloat(d.sellVol),
-  }));
 }
 
-/** Order book depth snapshot from Binance Futures */
+/** Order book depth snapshot from Bybit */
 export async function getBtcOrderBookDepth(_interval = "4h", _limit = 50): Promise<OrderBookDepthItem[]> {
-  interface DepthData { lastUpdateId: number; E: number; T: number; bids: [string, string][]; asks: [string, string][] }
-  const data = await apiFetch<DepthData>(BINANCE_FAPI, "/fapi/v1/depth", {
+  interface OrderBookResult { s: string; b: [string, string][]; a: [string, string][]; ts: number; u: number }
+  const data = await bybitFetch<OrderBookResult>("/v5/market/orderbook", {
+    category: "linear",
     symbol: "BTCUSDT",
-    limit: "100", // depth levels
+    limit: "100",
   });
   if (!data) return [];
-  // Sum bid/ask volumes in BTC
-  const bidAmount = data.bids.reduce((sum, [, qty]) => sum + parseFloat(qty), 0);
-  const askAmount = data.asks.reduce((sum, [, qty]) => sum + parseFloat(qty), 0);
-  // Return as single snapshot (order book is point-in-time, not historical)
-  return [{ t: Date.now(), askAmount, bidAmount }];
+  const bidAmount = data.b.reduce((sum, [, qty]) => sum + parseFloat(qty), 0);
+  const askAmount = data.a.reduce((sum, [, qty]) => sum + parseFloat(qty), 0);
+  return [{ t: data.ts || Date.now(), askAmount, bidAmount }];
 }
 
 // ── Analysis helpers ──
@@ -369,7 +368,7 @@ export function computeBtcAnalysis(opts: {
 }): BtcAnalysis {
   const { price, oi, funding, longShort, liquidations, takerVol, orderBook } = opts;
   const latest = price.length ? price[price.length - 1]! : null;
-  const prev24h = price.length > 6 ? price[price.length - 7]! : null; // ~24h ago at 4h interval
+  const prev24h = price.length > 6 ? price[price.length - 7]! : null;
 
   const currentPrice = latest?.c ?? null;
   const priceChange24h = currentPrice && prev24h ? currentPrice - prev24h.c : null;
@@ -387,16 +386,13 @@ export function computeBtcAnalysis(opts: {
   const longRatio = latestLS?.longRate ?? null;
   const shortRatio = latestLS?.shortRate ?? null;
 
-  // 24h liquidation totals
-  const recent6 = liquidations.slice(-6); // last ~24h at 4h intervals
+  const recent6 = liquidations.slice(-6);
   const liq24hLong = recent6.length ? recent6.reduce((s, l) => s + l.longLiquidationUsd, 0) : null;
   const liq24hShort = recent6.length ? recent6.reduce((s, l) => s + l.shortLiquidationUsd, 0) : null;
 
-  // Taker buy ratio
   const latestTaker = takerVol.length ? takerVol[takerVol.length - 1]! : null;
   const takerBuyRatio = latestTaker ? latestTaker.buyVolume / (latestTaker.buyVolume + latestTaker.sellVolume) : null;
 
-  // Order book bias (bid > ask = bullish)
   const latestOb = orderBook.length ? orderBook[orderBook.length - 1]! : null;
   const orderBookBias = latestOb ? (latestOb.bidAmount - latestOb.askAmount) / (latestOb.bidAmount + latestOb.askAmount) : null;
 
@@ -404,20 +400,17 @@ export function computeBtcAnalysis(opts: {
   let score = 0;
   const reasons: string[] = [];
 
-  // 1. Price trend
   if (priceChange24hPct !== null) {
     if (priceChange24hPct > 2) { score += 15; reasons.push(`Price up ${priceChange24hPct.toFixed(1)}% in 24h`); }
     else if (priceChange24hPct < -2) { score -= 15; reasons.push(`Price down ${priceChange24hPct.toFixed(1)}% in 24h`); }
   }
 
-  // 2. OI trend (rising OI + rising price = strong trend)
   if (oiChange24hPct !== null && priceChange24hPct !== null) {
     if (oiChange24hPct > 2 && priceChange24hPct > 0) { score += 10; reasons.push("Rising OI with rising price — strong trend"); }
     else if (oiChange24hPct > 2 && priceChange24hPct < 0) { score -= 5; reasons.push("Rising OI with falling price — potential squeeze"); }
     else if (oiChange24hPct < -2) { score -= 5; reasons.push("Declining OI — position unwinding"); }
   }
 
-  // 3. Funding rate
   if (fundingRate !== null) {
     if (fundingRate > 0.01) { score -= 10; reasons.push("High positive funding — longs pay shorts, over-leveraged longs"); }
     else if (fundingRate < -0.01) { score += 10; reasons.push("Negative funding — shorts pay longs, potential short squeeze"); }
@@ -425,13 +418,11 @@ export function computeBtcAnalysis(opts: {
     else { score -= 5; reasons.push("Slightly negative funding"); }
   }
 
-  // 4. Long/Short ratio (contrarian)
   if (longRatio !== null && shortRatio !== null) {
     if (longRatio > 55) { score -= 10; reasons.push(`Crowd is ${longRatio.toFixed(0)}% long — contrarian bearish`); }
     else if (shortRatio > 55) { score += 10; reasons.push(`Crowd is ${shortRatio.toFixed(0)}% short — contrarian bullish`); }
   }
 
-  // 5. Liquidations (heavy long liquidations = bearish momentum, heavy short = bullish)
   if (liq24hLong !== null && liq24hShort !== null) {
     const totalLiq = liq24hLong + liq24hShort;
     if (totalLiq > 0) {
@@ -441,19 +432,16 @@ export function computeBtcAnalysis(opts: {
     }
   }
 
-  // 6. Taker buy/sell
   if (takerBuyRatio !== null) {
     if (takerBuyRatio > 0.55) { score += 10; reasons.push("Taker buy dominance — aggressive buying"); }
     else if (takerBuyRatio < 0.45) { score -= 10; reasons.push("Taker sell dominance — aggressive selling"); }
   }
 
-  // 7. Order book
   if (orderBookBias !== null) {
     if (orderBookBias > 0.1) { score += 5; reasons.push("Order book bid-heavy — buy support"); }
     else if (orderBookBias < -0.1) { score -= 5; reasons.push("Order book ask-heavy — sell pressure"); }
   }
 
-  // Clamp
   score = Math.max(-100, Math.min(100, score));
   const signal: "bullish" | "bearish" | "neutral" = score > 15 ? "bullish" : score < -15 ? "bearish" : "neutral";
 

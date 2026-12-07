@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.7.59] - 2026-12-07
+
+BTC Analysis: Switch from Binance to Bybit V5 public API (fixes HTTP 451 geo-block from US Vercel servers)
+
 ## [0.7.58] - 2026-12-07
 
 Switch BTC Analysis from Coinglass to Binance free public API; fix cross-chain occupied-chain filter and auto-remove conflicts
