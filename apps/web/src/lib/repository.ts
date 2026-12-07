@@ -35,7 +35,8 @@ import { SupabaseWalletLifecycleRepository } from "./supabase-wallet-lifecycle";
 import { MemoryWalletLifecycleRepository, type WalletLifecycleRepository } from "@smia/shared";
 import { SupabaseWalletMonitorRepository } from "./supabase-wallet-monitor";
 import { MemoryWalletMonitorRepository, type WalletMonitorRepository } from "@smia/shared";
-import { MemoryTokenRepository, MemoryTokenResearchRepository, MemoryTokenQualificationRepository, type TokenIntakeRepository, type TokenResearchRepository } from "@smia/shared";
+import { MemoryTokenRepository, MemoryTokenResearchRepository, MemoryTokenQualificationRepository, type TokenIntakeRepository, type TokenResearchRepository, type TokenGroupRepository } from "@smia/shared";
+import { SupabaseTokenGroupRepository } from "./supabase-token-group-repository";
 import type { MemoryTokenQualificationRepository as QualificationStore } from "@smia/shared";
 import { MemoryTokenCandidateQueueRepository, MemoryTokenObservationRepository, MemoryReverseCampaignRepository, type ReverseCampaignRepository, type TokenObservationRepository, type TokenQueueRepository } from "@smia/shared";
 
@@ -46,7 +47,7 @@ export class ConfigError extends Error {
   }
 }
 
-const g = globalThis as unknown as { __smiaRepo?: Promise<WalletRepository>; __smiaDiscovery?: Promise<DiscoveryRepository>; __smiaToken?: Promise<TokenIntakeRepository>; __smiaResearch?: Promise<TokenResearchRepository>; __smiaQualification?: Promise<QualificationStore>; __smiaQueue?: Promise<TokenQueueRepository>; __smiaObservations?: Promise<TokenObservationRepository>; __smiaEarlyBuyers?: Promise<EarlyBuyerRepository>; __smiaExtractionProgress?: Promise<ExtractionProgressRepository>; __smiaCampaigns?: Promise<ReverseCampaignRepository>; __smiaClusters?: Promise<ClusterRepository>; __smiaLifecycle?: Promise<WalletLifecycleRepository>; __smiaMonitor?: Promise<WalletMonitorRepository>; __smiaTokenSettings?: Promise<TokenQualificationSettingsRepository>; __smiaConfig?: AppConfig; __smiaBacktrack?: Promise<BacktrackRepository>; __smiaSignals?: Promise<SignalRepository>; __smiaSettings?: Promise<AppSettingsRepository>; __smiaJobs?: Promise<JobRepository>; __smiaIdentities?: Promise<TokenIdentityRepository>; __smiaSignalLog?: Promise<SignalLogRepository>; __smiaSnapshots?: Promise<AnalysisSnapshotRepository> };
+const g = globalThis as unknown as { __smiaRepo?: Promise<WalletRepository>; __smiaDiscovery?: Promise<DiscoveryRepository>; __smiaToken?: Promise<TokenIntakeRepository>; __smiaResearch?: Promise<TokenResearchRepository>; __smiaQualification?: Promise<QualificationStore>; __smiaQueue?: Promise<TokenQueueRepository>; __smiaObservations?: Promise<TokenObservationRepository>; __smiaEarlyBuyers?: Promise<EarlyBuyerRepository>; __smiaExtractionProgress?: Promise<ExtractionProgressRepository>; __smiaCampaigns?: Promise<ReverseCampaignRepository>; __smiaClusters?: Promise<ClusterRepository>; __smiaLifecycle?: Promise<WalletLifecycleRepository>; __smiaMonitor?: Promise<WalletMonitorRepository>; __smiaTokenSettings?: Promise<TokenQualificationSettingsRepository>; __smiaConfig?: AppConfig; __smiaBacktrack?: Promise<BacktrackRepository>; __smiaSignals?: Promise<SignalRepository>; __smiaSettings?: Promise<AppSettingsRepository>; __smiaJobs?: Promise<JobRepository>; __smiaIdentities?: Promise<TokenIdentityRepository>; __smiaSignalLog?: Promise<SignalLogRepository>; __smiaSnapshots?: Promise<AnalysisSnapshotRepository>; __smiaTokenGroups?: Promise<TokenGroupRepository> };
 
 export function getConfig(): AppConfig {
   return (g.__smiaConfig ??= loadConfig());
@@ -399,4 +400,14 @@ export function getBtcRepository(): BtcRepository {
   const gg = globalThis as unknown as { __smiaBtc?: BtcRepository };
   gg.__smiaBtc ??= cfg.mode === "live" ? new SupabaseBtcRepository(cfg.supabaseUrl!, cfg.supabaseKey!) : new MemoryBtcRepository();
   return gg.__smiaBtc;
+}
+
+/** Cross-chain token groups: same coin unified across networks. Live mode only (groups reference tokens in Supabase). */
+export async function getTokenGroupRepository(): Promise<TokenGroupRepository | null> {
+  const cfg = getConfig();
+  if (cfg.mode !== "live") return null; // demo mode: no persistent groups
+  if (!g.__smiaTokenGroups) {
+    g.__smiaTokenGroups = Promise.resolve(new SupabaseTokenGroupRepository(cfg.supabaseUrl!, cfg.supabaseKey!));
+  }
+  return g.__smiaTokenGroups;
 }

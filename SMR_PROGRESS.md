@@ -334,3 +334,6 @@ Login page complete, auth switched from HTTP Basic to custom UI
 
 ## Checkpoint v0.7.52 (2026-12-07)
 M18 Intelligence + Investigation features
+
+## Checkpoint v0.7.53 (2026-12-07)
+Cross-chain token groups + native chain SVG icons across entire app

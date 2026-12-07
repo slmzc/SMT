@@ -3,7 +3,7 @@ import {
   CHAINS, CHAIN_NAMES, FEED_HOURS, GECKO_NETWORK, MOMENTUM_WARNINGS, exploreHref, priceChange, shortAddress,
   type Chain, type Detection,
 } from "@smia/shared";
-import { ChainTag } from "@/components/chain-tag";
+import { ChainMark, ChainTag } from "@/components/chain-tag";
 import { CopyButton } from "@/components/copy-button";
 import { LiveRefresh } from "@/components/live-refresh";
 import { T } from "@/components/t";
@@ -120,7 +120,7 @@ export default async function TrendingPage({ searchParams }: { searchParams?: Pr
     <div className="min-w-0 space-y-4">
       <PageHeader title={t("Trending")} subtitle={t("Tokens whose trading is speeding up right now. Observed activity, not a forecast.")} actions={<LiveRefresh seconds={60} />} />
       <nav aria-label="Chain" className="flex flex-wrap gap-2">
-        {CHAINS.map((c) => <a key={c} className={`btn ${c === chain ? "btn-primary" : ""}`} aria-current={c === chain ? "page" : undefined} href={`/trending?chain=${c}`}>{CHAIN_NAMES[c]}</a>)}
+        {CHAINS.map((c) => <a key={c} className={`btn ${c === chain ? "btn-primary" : ""}`} aria-current={c === chain ? "page" : undefined} href={`/trending?chain=${c}`}><span className="inline-flex items-center gap-1"><ChainMark chain={c} />{CHAIN_NAMES[c]}</span></a>)}
       </nav>
       <TrendNotify items={starting.map((p) => ({ key: `${chain}:${p.token}`, title: `${p.symbol ?? shortAddress(p.token, 4, 4)} · ${CHAIN_NAMES[chain]}`, body: `5m ${pct(p.change.m5)} · ${p.flow.m5.buyers}/${p.flow.m5.sellers}` }))} />
       {scan.demo ? <Notice tone="bad" title={t("synthetic")}>{t("These are invented pools for trying the page.")}</Notice> : null}

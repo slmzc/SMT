@@ -95,6 +95,7 @@ export * from "./explore";
 export * from "./momentum";
 export * from "./holders";
 export * from "./cross-chain";
+export * from "./token-groups";
 export * from "./holder-names";
 export * from "./perps";
 export * from "./bitcoin";

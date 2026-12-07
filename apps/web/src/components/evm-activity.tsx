@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { EVM_CHAINS, NATIVE_SYMBOL, explorerTxUrl, shortAddress, type EvmChain } from "@smia/shared";
+import { CHAIN_NAMES, EVM_CHAINS, NATIVE_SYMBOL, explorerTxUrl, shortAddress, type EvmChain } from "@smia/shared";
+import { ChainMark } from "./chain-tag";
 import { monitoredEvmWallets } from "@/lib/evm-monitor";
 import { formatAmount, formatDateTime } from "@/lib/format";
 import { getRepository } from "@/lib/repository";
@@ -26,7 +27,7 @@ export async function EvmActivity() {
       <h2 id="ea-h" className="text-sm font-semibold"><T s={"EVM wallets"} /> ({wallets.length})</h2>
       {rows.length ? <ul className="space-y-1 text-sm">{rows.map((t) => (
         <li key={`${t.w.id}${t.signature}${t.tokenMint}${t.side}`} className="flex flex-wrap items-center gap-2">
-          <Badge tone={t.side === "buy" ? "good" : "warn"}>{t.side}</Badge><Badge>{t.w.chain}</Badge>
+          <Badge tone={t.side === "buy" ? "good" : "warn"}>{t.side}</Badge><Badge><span className="inline-flex items-center gap-1"><ChainMark chain={t.w.chain} />{CHAIN_NAMES[t.w.chain as EvmChain]}</span></Badge>
           <Link className="font-mono underline" href={`/wallets/${t.w.id}`}>{t.w.displayLabel ?? shortAddress(t.w.address, 5, 5)}</Link>
           <TokenLabel chain={t.w.chain} mint={t.tokenMint} tokens={names.get(t.w.chain as EvmChain) ?? new Map()} compact />
           <span className="tabular-nums">{formatAmount(t.quoteAmount)} {t.quoteKind === "NATIVE" ? NATIVE_SYMBOL[t.w.chain as EvmChain] : "USD"}</span>

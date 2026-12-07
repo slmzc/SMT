@@ -2,7 +2,7 @@ import Link from "next/link";
 import { CHAINS, CHAIN_NAMES } from "@smia/shared";
 import type { Metadata } from "next";
 import { TokenCard } from "@/components/token-card";
-import { ChainTag } from "@/components/chain-tag";
+import { ChainMark, ChainTag } from "@/components/chain-tag";
 import { getEvmTokenNames, getTokenNames } from "@/lib/token-names";
 import { isEvmChain, makeIdentity, type TokenIdentity, type Chain, type TokenRecord, type TokenStatus } from "@smia/shared";
 import { getTokenRepository } from "@/lib/repository";
@@ -61,7 +61,7 @@ export default async function TokensPage({ searchParams }: { searchParams: Promi
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <Stat label={<T s={"Token"} />} value={data.items.length} hint={<T s={"Total supply"} />} />
             <Stat label={<T s={"active"} />} value={<span className="text-good">{activeCount}</span>} />
-            <Stat label={<T s={"Chain"} />} value={topChain ? CHAIN_NAMES[topChain[0]] : "—"} hint={topChain ? `${topChain[1]} tokens` : undefined} />
+            <Stat label={<T s={"Chain"} />} value={topChain ? <span className="inline-flex items-center gap-1"><ChainMark chain={topChain[0]} />{CHAIN_NAMES[topChain[0]]}</span> : "—"} hint={topChain ? `${topChain[1]} tokens` : undefined} />
             <Stat label={<T s={"Intakes"} />} value={data.items.reduce((sum, t) => sum + t.intakeCount, 0)} />
           </div>
         ) : null}
@@ -114,7 +114,12 @@ export default async function TokensPage({ searchParams }: { searchParams: Promi
                     </td>
                     <td className="px-3 py-2.5 tabular-nums">{supplies.has(t.address) ? formatSupply(supplies.get(t.address)!.supply) : "—"}</td>
                     <td className="px-3 py-2.5"><ChainTag chain={t.chain} /></td>
-                    <td className="px-3 py-2.5"><Badge tone={t.status === "active" ? "good" : t.status === "excluded" ? "bad" : "neutral"}>{t.status}</Badge></td>
+                    <td className="px-3 py-2.5">
+                      <span className="inline-flex items-center gap-1">
+                        <Badge tone={t.status === "active" ? "good" : t.status === "excluded" ? "bad" : "neutral"}>{t.status}</Badge>
+                        {t.groupId ? <Badge tone="accent" title="Part of a cross-chain token group">🔗</Badge> : null}
+                      </span>
+                    </td>
                     <td className="px-3 py-2.5 tabular-nums">{t.intakeCount}</td>
                     <td className="px-3 py-2.5 whitespace-nowrap text-muted">{formatDateTime(t.lastSeenAt)}</td>
                     <td className="px-3 py-2.5">

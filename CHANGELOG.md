@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.7.53] - 2026-12-07
+
+Cross-chain Token Unification + Native Chain SVG Icons
+
+### Added
+- Cross-chain Token Unification: tokens on multiple networks (e.g., USDC on Solana, Ethereum, Base) auto-grouped as one unified token
+  - New token_groups table (migration 0043) with group_id FK on tokens
+  - Auto-detection via 3 strategies: verified-coin family, same EVM address, same symbol+name
+  - TokenGroupCard shows all chain members with native SVG icons on token detail page
+  - Grouped tokens marked with 🔗 badge on tokens list page
+- Native SVG chain icons replace letter marks (E, S, B, BN, R) throughout entire app
+  - Custom SVG icons for Solana, Ethereum, Base, BNB, Robinhood
+  - Applied to chain navigation, wallet pages, token pages, explore, trending, relationships, EVM profiles, cross-chain views
+
 ## [0.7.52] - 2026-12-07
 
 Token Screener, Fund Flow Visualization, Cluster Activity Heatmap

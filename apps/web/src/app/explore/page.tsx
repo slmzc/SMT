@@ -4,7 +4,7 @@ import {
   CHAIN_NAMES, EVM_CHAINS, exploreHref, explorerUrl, isEvmChain, isValidAddress, normalizeAddress, parseDomain, parseTrail, shortAddress, trailWith, verifiedCoin,
   type Chain, type ExploreRef,
 } from "@smia/shared";
-import { ChainTag } from "@/components/chain-tag";
+import { ChainMark, ChainTag } from "@/components/chain-tag";
 import { CopyButton } from "@/components/copy-button";
 import { ExploreHistory, RememberVisit } from "@/components/explore-history";
 import { ExploreToken } from "@/components/explore-token";
@@ -152,7 +152,7 @@ export default async function ExplorePage({ searchParams }: { searchParams?: Pro
               const p = presence.find((x) => x.chain === c);
               return (
                 <a key={c} className={`btn ${c === chain ? "btn-primary" : ""}`} href={exploreHref({ chain: c, address }, trail)}>
-                  {CHAIN_NAMES[c]}{p?.answered ? <span className="ml-1 text-[11px] opacity-75">{p.contract ? "◆" : p.sent || p.coin ? "●" : "○"}</span> : null}
+                  <span className="inline-flex items-center gap-1"><ChainMark chain={c} />{CHAIN_NAMES[c]}</span>{p?.answered ? <span className="ml-1 text-[11px] opacity-75">{p.contract ? "◆" : p.sent || p.coin ? "●" : "○"}</span> : null}
                 </a>
               );
             })}

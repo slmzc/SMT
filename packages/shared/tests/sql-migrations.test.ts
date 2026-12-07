@@ -998,3 +998,19 @@ describe("Perp trader name source (0042)", () => {
     await db.query("delete from perp_traders where address = $1", [a]);
   });
 });
+
+describe("Token groups (0043)", () => {
+  it("creates a group and links a token to it", async () => {
+    const { rows: [g] } = await db.query<{ id: string }>("insert into token_groups (symbol, name) values ('USDC', 'USD Coin') returning id");
+    const { rows: [t] } = await db.query<{ id: string; group_id: string | null }>(
+      "insert into tokens (chain, address, symbol, status, source, group_id) values ('solana', 'USDCmintTest123', 'USDC', 'active', 'manual', $1) returning id, group_id",
+      [g!.id],
+    );
+    expect(t!.group_id).toBe(g!.id);
+    // Deleting the group sets token's group_id to null (ON DELETE SET NULL)
+    await db.query("delete from token_groups where id = $1", [g!.id]);
+    const { rows: [after] } = await db.query<{ group_id: string | null }>("select group_id from tokens where id = $1", [t!.id]);
+    expect(after!.group_id).toBeNull();
+    await db.query("delete from tokens where id = $1", [t!.id]);
+  });
+});

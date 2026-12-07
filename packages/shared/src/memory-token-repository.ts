@@ -40,6 +40,7 @@ export class MemoryTokenRepository implements TokenIntakeRepository {
         source: input.source ?? "manual",
         intakeCount: 1,
         metadata: input.metadata ?? {},
+        groupId: null,
         firstSeenAt: now,
         lastSeenAt: now,
         createdAt: now,

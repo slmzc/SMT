@@ -2,6 +2,7 @@ import Link from "next/link";
 import { CHAIN_NAMES, NATIVE_SYMBOL, formatLKDateTime } from "@smia/shared";
 import type { EvmRadarView } from "@/lib/evm-radar";
 import { T } from "@/components/t";
+import { ChainMark } from "./chain-tag";
 import { Badge } from "./ui";
 import { TokenIcon } from "./token-icon";
 
@@ -20,7 +21,7 @@ export function EvmRadarPanel({ view, window }: { view: EvmRadarView; window: st
               <div className="flex flex-wrap items-center gap-2">
                 <TokenIcon url={r.logoUrl} text={r.symbol} />
                 <Link className="font-semibold underline" href={`/search?q=${r.mint}`}>{r.symbol}</Link>
-                <Badge tone="neutral">{CHAIN_NAMES[r.chain]}</Badge>
+                <Badge tone="neutral"><span className="inline-flex items-center gap-1"><ChainMark chain={r.chain} />{CHAIN_NAMES[r.chain]}</span></Badge>
                 <Badge tone={r.independent >= 2 ? "good" : "neutral"}>{r.independent} <T s={"independent buyers"} /></Badge>
                 <span className="text-muted">
                   {r.boughtNative > 0 ? `${r.boughtNative.toFixed(4)} ${NATIVE_SYMBOL[r.chain]}` : ""}

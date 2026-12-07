@@ -3,6 +3,7 @@ import Link from "next/link";
 import {
   CHAIN_NAMES, EVM_CHAINS, exploreHref, GRADE_TEXT, NATIVE_SYMBOL, explorerTxUrl, explorerUrl, shortAddress, type EvmChain,
 } from "@smia/shared";
+import { ChainMark } from "./chain-tag";
 import { addNoteAction, addTagAction, followAction, nameEntityAction, removeTagAction } from "@/app/entity/[address]/actions";
 import { loadEvmEntity } from "@/lib/evm-entity";
 import { formatAmount, formatDateTime, formatSigned } from "@/lib/format";
@@ -38,7 +39,7 @@ export async function EvmProfile({ chain, address, money }: { chain: EvmChain; a
   return (
     <div className="min-w-0 space-y-4 [&>*]:min-w-0">
       <nav aria-label="Chain" className="flex flex-wrap gap-2">
-        {EVM_CHAINS.map((c) => <Link key={c} className={`btn ${c === chain ? "btn-primary" : ""}`} href={`/entity/${address}?chain=${c}`}>{CHAIN_NAMES[c]}</Link>)}
+        {EVM_CHAINS.map((c) => <Link key={c} className={`btn ${c === chain ? "btn-primary" : ""}`} href={`/entity/${address}?chain=${c}`}><span className="inline-flex items-center gap-1"><ChainMark chain={c} />{CHAIN_NAMES[c]}</span></Link>)}
       </nav>
       <header className="card card-pad space-y-3">
         <div className="flex flex-wrap items-start gap-3">
@@ -47,7 +48,7 @@ export async function EvmProfile({ chain, address, money }: { chain: EvmChain; a
             <h1 className="truncate text-xl font-semibold tracking-tight sm:text-2xl">{w?.displayLabel ?? shortAddress(address, 6, 6)}</h1>
             <p className="break-all font-mono text-xs text-muted">{address} <CopyButton value={address} label="Copy address" /></p>
             <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-              <Badge tone="accent">{CHAIN_NAMES[chain]}</Badge>
+              <Badge tone="accent"><span className="inline-flex items-center gap-1"><ChainMark chain={chain} />{CHAIN_NAMES[chain]}</span></Badge>
               <Badge title={GRADE_TEXT[r.grade].help}><T s={GRADE_TEXT[r.grade].label} /></Badge>
               {w?.isWatchlisted ? <Badge tone="info"><T s={"watching"} /></Badge> : null}
               {w?.isSynthetic ? <Badge tone="bad">Synthetic</Badge> : null}

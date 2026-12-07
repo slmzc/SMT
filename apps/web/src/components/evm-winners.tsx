@@ -3,7 +3,7 @@ import { CHAIN_NAMES, GRADE_TEXT, nativeSymbol, type TraderGrade } from "@smia/s
 import type { EvmChainWinners, EvmWinnerRow } from "@/lib/evm-winners";
 import { EVM_LISTED } from "@/lib/evm-winners";
 import { ActivityBadge } from "./activity-badge";
-import { ChainTag } from "./chain-tag";
+import { ChainMark, ChainTag } from "./chain-tag";
 import { TokenCard } from "./token-card";
 import { Badge } from "./ui";
 import { WinnerMap } from "./winner-map";
@@ -30,7 +30,7 @@ export function EvmWinnerSection({ data, sort, hideBots }: { data: EvmChainWinne
   return (
     <section className="card card-pad space-y-2">
       <div className="flex flex-wrap items-center gap-2">
-        <h2 className="text-sm font-semibold">{CHAIN_NAMES[data.chain]}</h2>
+        <h2 className="inline-flex items-center gap-1.5 text-sm font-semibold"><ChainMark chain={data.chain} size={16} />{CHAIN_NAMES[data.chain]}</h2>
         <ChainTag chain={data.chain} />
         <Badge>{rows.length} wallets with wins</Badge>
         <span className="text-xs text-muted">{data.checked} wallets checked</span>

@@ -1,6 +1,7 @@
 import { CHAIN_NAMES, exploreHref, shortAddress, type Chain, type CrossChainData, type ExploreRef, type LiquidityLevel, type MatchBasis } from "@smia/shared";
 import type { Stored } from "@/lib/evm-snapshot";
 import { formatDateTime } from "@/lib/format";
+import { ChainIcon } from "./chain-icon";
 import { CopyButton } from "./copy-button";
 import { Badge } from "./ui";
 import { T } from "./t";
@@ -70,7 +71,7 @@ export function CrossChain({ chain: _chain, stored, asked, readHref, againHref, 
                     <tr key={`${r.chain}|${r.address}`} className={r.basis === "this" ? "bg-accent/10" : r.basis === "lookalike" ? "opacity-70" : ""}>
                       <td className="td">
                         <span className="flex flex-wrap items-center gap-1.5">
-                          <b>{CHAIN_NAMES[r.chain]}</b>
+                          <ChainIcon chain={r.chain} size={16} /><b>{CHAIN_NAMES[r.chain]}</b>
                           {r.basis === "this" ? <span className="font-mono text-xs">{shortAddress(r.address, 6, 6)}</span> : <a className="font-mono text-xs hover:text-accent hover:underline" href={exploreHref({ chain: r.chain, address: r.address }, trail, { as: "token" })}>{shortAddress(r.address, 6, 6)}</a>}
                           <CopyButton value={r.address} label="Copy address" />
                           {r.symbol ? <span className="text-xs text-muted">{r.symbol}</span> : null}

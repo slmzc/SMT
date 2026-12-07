@@ -1591,4 +1591,9 @@ export const TA: Readonly<Record<string, string>> = {
   "coins": "நாணயங்கள்",
   "Shared tokens": "பகிரப்பட்ட டோக்கன்கள்",
   "No wallets yet": "இன்னும் வாலெட்கள் இல்லை",
+  "Cross-chain group": "குறுக்கு-சங்கிலி குழு",
+  "networks": "நெட்வொர்க்குகள்",
+  "This token exists on multiple networks. The same coin is tracked as one unified group.": "இந்த token பல நெட்வொர்க்குகளில் உள்ளது. ஒரே நாணயம் ஒற்றை குழுவாக கண்காணிக்கப்படுகிறது.",
+  "current": "தற்போதைய",
+  "View": "காண்க",
 };

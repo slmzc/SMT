@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { CHAINS, CHAIN_NAMES, exploreHref, formatLKDateTime, isValidAddress, shortAddress, type Chain } from "@smia/shared";
+import { ChainMark } from "./chain-tag";
 import { useT } from "./lang";
 
 // Kept only in this browser: exploring must not add anything to the app's lists.
@@ -52,7 +53,7 @@ export function ExploreHistory() {
           {list.map((v) => (
             <li key={`${v.chain}:${v.address}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm">
               <a className="font-mono font-semibold hover:text-accent hover:underline" href={exploreHref(v)}>{v.label ?? shortAddress(v.address, 6, 6)}</a>
-              <span className="text-xs text-muted">{t(v.kind)} · {CHAIN_NAMES[v.chain]}</span>
+              <span className="inline-flex items-center gap-1 text-xs text-muted">{t(v.kind)} · <ChainMark chain={v.chain} />{CHAIN_NAMES[v.chain]}</span>
               <span className="ml-auto text-xs text-muted">{formatLKDateTime(v.at)}</span>
             </li>
           ))}

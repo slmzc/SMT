@@ -12,7 +12,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
-  isEvmChain, nativeSymbol, buildEntityIndex, explorerUrl, matchThroughExchange, shortAddress, utcDay, LIFECYCLE_LABELS, type LifecycleHistoryEntry, type LifecycleState, type WalletLifecycleRecord } from "@smia/shared";
+  CHAIN_NAMES, isEvmChain, nativeSymbol, buildEntityIndex, explorerUrl, matchThroughExchange, shortAddress, utcDay, LIFECYCLE_LABELS, type LifecycleHistoryEntry, type LifecycleState, type WalletLifecycleRecord } from "@smia/shared";
+import { ChainMark } from "@/components/chain-tag";
 import { computeWalletUnrealizedPnl } from "@/lib/wallet-unrealized";
 import { computeWalletScoreV2 } from "@/lib/wallet-score-v2";
 import { getDiscoveryRepository, getRepository, getWalletLifecycleRepository } from "@/lib/repository";
@@ -147,7 +148,7 @@ export default async function WalletProfilePage({ params, searchParams }: { para
         }
       />
       <div className="mb-4 flex flex-wrap items-center gap-1.5">
-        <Badge>{w.chain}</Badge>
+        <Badge><span className="inline-flex items-center gap-1"><ChainMark chain={w.chain} />{CHAIN_NAMES[w.chain]}</span></Badge>
         <Badge tone={w.status === "active" ? "good" : w.status === "excluded" ? "bad" : "warn"}>{w.status}</Badge>
         {w.isWatchlisted ? <Badge tone="info"><T s={"watching"} /></Badge> : null}
         {w.isMonitored ? <Badge tone="accent"><T s={"monitored"} /></Badge> : null}

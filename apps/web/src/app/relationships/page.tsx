@@ -5,6 +5,7 @@ import { getRepository } from "@/lib/repository";
 import { getRuntimeConfig } from "@/lib/runtime-settings";
 import { formatInt } from "@/lib/format";
 import { Badge, EmptyState, Notice, PageHeader, Stat } from "@/components/ui";
+import { ChainMark } from "@/components/chain-tag";
 import { EdgeList } from "@/components/relationships";
 import { RunLog } from "@/components/relationship-panel";
 import { FlowSection } from "@/components/flow-section";
@@ -54,7 +55,7 @@ export default async function RelationshipsPage({ searchParams }: { searchParams
       </div>
 
       <nav aria-label="Chain" className="mb-3 flex flex-wrap gap-2">
-        {CHAINS.map((c) => <Link key={c} className={`btn ${c === chain ? "btn-primary" : ""}`} href={`/relationships?chain=${c}`}>{CHAIN_NAMES[c]}</Link>)}
+        {CHAINS.map((c) => <Link key={c} className={`btn ${c === chain ? "btn-primary" : ""}`} href={`/relationships?chain=${c}`}><span className="inline-flex items-center gap-1"><ChainMark chain={c} />{CHAIN_NAMES[c]}</span></Link>)}
       </nav>
 
       <section aria-label="Summary" className="grid grid-cols-2 gap-3 lg:grid-cols-4">

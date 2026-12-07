@@ -33,6 +33,7 @@ function toToken(r: Row): TokenRecord {
     source: r.source,
     intakeCount: Number(r.intake_count ?? 1),
     metadata: r.metadata ?? {},
+    groupId: r.group_id ?? null,
     firstSeenAt: r.first_seen_at,
     lastSeenAt: r.last_seen_at,
     createdAt: r.created_at,

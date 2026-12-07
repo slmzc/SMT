@@ -19,6 +19,8 @@ export interface TokenRecord {
   source: string;
   intakeCount: number;
   metadata: Record<string, unknown>;
+  /** Cross-chain group this token belongs to (null if ungrouped). */
+  groupId: string | null;
   firstSeenAt: string;
   lastSeenAt: string;
   createdAt: string;

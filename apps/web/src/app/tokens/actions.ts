@@ -1,8 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { tokenIntakeSchema, intakeToken } from "@smia/shared";
-import { getConfig, getTokenRepository } from "@/lib/repository";
+import { tokenIntakeSchema, intakeToken, findGroupCandidates } from "@smia/shared";
+import { getConfig, getTokenRepository, getTokenGroupRepository } from "@/lib/repository";
 import { refreshTokenResearchById } from "@/lib/token-research";
 import { evaluateTokenQualificationById } from "@/lib/token-qualification";
 import { logger } from "@/lib/logger";
@@ -34,6 +34,34 @@ export async function intakeTokenAction(_prev: TokenIntakeState | null, formData
       actor: "user:tokens",
       metadata: { intake: "manual" },
     });
+    // Auto-group: find cross-chain siblings and create/join a group (best effort).
+    if (res.tokenCreated) {
+      try {
+        const groupRepo = await getTokenGroupRepository();
+        if (groupRepo) {
+          const repo = await getTokenRepository();
+          const all = await repo.listTokens({ pageSize: 2000 });
+          const candidates = findGroupCandidates(
+            res.token.chain, res.token.address, res.token.symbol ?? "", res.token.name,
+            all.items.filter((t) => t.id !== res.token.id).map((t) => ({ id: t.id, chain: t.chain, address: t.address, symbol: t.symbol, name: t.name, groupId: t.groupId })),
+          );
+          if (candidates.length > 0) {
+            // Check if any candidate is already in a group
+            const existingGroupMember = candidates.find((c) => all.items.find((t) => t.id === c.tokenId)?.groupId);
+            const existingGroupId = existingGroupMember ? all.items.find((t) => t.id === existingGroupMember.tokenId)?.groupId : null;
+            if (existingGroupId) {
+              await groupRepo.addToGroup(existingGroupId, res.token.id);
+            } else {
+              const group = await groupRepo.createGroup(res.token.symbol ?? candidates[0]?.symbol ?? "UNKNOWN", res.token.name, res.token.logoUrl);
+              await groupRepo.addToGroup(group.id, res.token.id);
+              for (const c of candidates) await groupRepo.addToGroup(group.id, c.tokenId);
+            }
+          }
+        }
+      } catch (e) {
+        logger.warn("auto-group after intake failed", { error: e instanceof Error ? e.message : String(e) });
+      }
+    }
     // Resolve identity + market data immediately (best effort). The token is saved either way; failures can be retried with "Refresh research".
     let resolved = "";
     if (cfg.mode === "live") {
