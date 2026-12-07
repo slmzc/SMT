@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.7.52] - 2026-12-07
+
+Token Screener, Fund Flow Visualization, Cluster Activity Heatmap
+
 ## [0.7.51] - 2026-12-07
 
 Custom login page — glassmorphism UI with animated orbs, cookie-based sessions, show/hide password, logout button in sidebar

@@ -17,6 +17,7 @@ export interface ModuleDef {
 export const MODULES: ModuleDef[] = [
   { slug: "", title: "Overview", group: "Intelligence", milestone: "M15", status: "live", purpose: "Search, shortcuts, latest followed trades; system status and milestone tracker.", planned: [], guardrails: [] },
   { slug: "trending", title: "Trending", group: "Intelligence", milestone: "M15", status: "live", purpose: "Notice tokens whose trading is speeding up now, then look into them.", planned: [], guardrails: [] },
+  { slug: "screener", title: "Token Screener", group: "Intelligence", milestone: "M18", status: "live", purpose: "Filter and sort tokens by market cap, liquidity, volume, early buyers and age.", planned: [], guardrails: [] },
   { slug: "bitcoin", title: "Bitcoin wallets", group: "Intelligence", milestone: "M17", status: "live", purpose: "Follow Bitcoin addresses you name (whales, institutions, exchanges) and see every inflow and outflow.", planned: [], guardrails: [] },
   { slug: "perps", title: "Top position holders", group: "Intelligence", milestone: "M16", status: "live", purpose: "Follow the biggest long and short perpetual positions of leaderboard traders on Hyperliquid and see when they open, close or change them.", planned: [], guardrails: [] },
   { slug: "explore", title: "Explore", group: "Intelligence", milestone: "M15", status: "live", purpose: "Follow addresses and tokens link by link without saving them.", planned: [], guardrails: [] },
@@ -56,6 +57,7 @@ export const MODULES: ModuleDef[] = [
     planned: [], guardrails: [],
   },
   { slug: "alerts", title: "Alerts", group: "Intelligence", milestone: "M16", status: "live", purpose: "Telegram messages when followed wallets buy, sell or move tokens. Off until you switch it on.", planned: [], guardrails: [] },
+  { slug: "flow", title: "Fund Flow", group: "Investigation", milestone: "M18", status: "live", purpose: "Sankey-style flow diagram showing SOL and token flow between connected wallets.", planned: [], guardrails: [] },
   { slug: "relationships", title: "Relationship Explorer", group: "Investigation", milestone: "M3", status: "live", purpose: "Funding paths, transfers and counterparties with transaction evidence. A connection picture shows who sent money to whom.", planned: [], guardrails: [] },
   { slug: "backtesting", title: "Signal Results", group: "Investigation", milestone: "M11", status: "live", purpose: "What the price did after each radar signal. Fees and slippage are not counted.", planned: [], guardrails: [] },
   { slug: "watchlists", title: "Watchlists", group: "Investigation", milestone: "M1", status: "live", purpose: "Wallets you are watching or monitoring.", planned: [], guardrails: [] },

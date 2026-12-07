@@ -331,3 +331,6 @@ Client bundle security fix
 
 ## Checkpoint v0.7.51 (2026-12-07)
 Login page complete, auth switched from HTTP Basic to custom UI
+
+## Checkpoint v0.7.52 (2026-12-07)
+M18 Intelligence + Investigation features

@@ -11,7 +11,7 @@ import { Toaster } from "./toaster";
 import { logoutAction } from "@/app/login/actions";
 
 /** The everyday pages, in order. Every other module stays reachable under "Advanced". */
-const EVERYDAY = ["", "trending", "explore", "perps", "bitcoin", "winners", "tokens", "wallets", "activity", "backtesting", "alerts", "settings"];
+const EVERYDAY = ["", "trending", "screener", "explore", "perps", "bitcoin", "winners", "tokens", "wallets", "activity", "backtesting", "alerts", "settings"];
 
 function NavList({ onNavigate }: { onNavigate?: () => void }) {
   const path = usePathname();

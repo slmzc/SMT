@@ -16,6 +16,7 @@ import { describeCluster } from "@/lib/cluster-picture";
 import { formatDateTime } from "@/lib/format";
 import { StrengthMeter, EvidenceBreakdown, ReviewStatus } from "@/components/cluster-stats";
 import { T } from "@/components/t";
+import { ClusterHeatmap, type ClusterHeatmapEntry } from "@/components/cluster-heatmap";
 
 export const metadata: Metadata = { title: "Cluster intelligence" };
 export const dynamic = "force-dynamic";
@@ -85,6 +86,27 @@ export default async function ClustersPage({ searchParams }: { searchParams: Pro
             <Stat label={<T s={"Confirmed"} />} value={<span className="text-good">{confirmedCount}</span>} />
             <Stat label={<T s={"Dismissed"} />} value={dismissedCount} />
           </div>
+
+          {/* ── Cluster Heatmap Overview ── */}
+          {rows.length > 0 && (
+            <ClusterHeatmap clusters={rows.map((r): ClusterHeatmapEntry => {
+              const { score } = clusterStrength(r.cluster.size, r.cluster.evidence);
+              const d = data.get(r.cluster.id);
+              return {
+                clusterId: r.cluster.id,
+                label: `Cluster #${r.cluster.id.slice(0, 6)}`,
+                memberCount: r.cluster.size,
+                coinCount: d?.coins.length ?? 0,
+                strength: score / 100,
+                reviewStatus: r.review.status,
+                chain: r.cluster.chain,
+                topCoins: (d?.coins ?? []).map((c) => {
+                  const id = names.get(`${r.cluster.chain}|${c.mint}`);
+                  return id?.symbol ?? c.mint.slice(0, 6);
+                }),
+              };
+            })} />
+          )}
 
           {/* ── Latest Run Info ── */}
           {latest ? (
