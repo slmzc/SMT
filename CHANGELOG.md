@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.7.69] - 2026-12-08
+
+Explore: tabs (Portfolio, Recent trades, Connected addresses, Transfer history); a network card now filters the coin list to that network instantly, with an All networks card; trades and connections follow the chosen network and redraw alone
+
 ## [0.7.68] - 2026-12-08
 
 Every EVM network scanned (41 chains) via one portfolio read; net worth shown opposite the address on wallet profile, Explore and entity pages; Explore chain switch and trade/connection reads redraw only their own section (no page reload)

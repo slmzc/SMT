@@ -21,7 +21,7 @@ import { LifecycleOverrideForm } from "@/components/lifecycle-override-form";
 import { toCandidateSummary, toProvenanceView, toStatusHistory } from "@/lib/provenance-view";
 import { getEvmTokenNames, getTokenNames } from "@/lib/token-names";
 import { scanPortfolio } from "@/lib/portfolio";
-import { NetWorthFigure, PortfolioSection } from "@/components/portfolio-view";
+import { NetWorthFigure, PortfolioSection } from "@/components/portfolio-section";
 import { SectionSkeleton } from "@/components/section-skeleton";
 import { Suspense } from "react";
 import { EvmMoneyPanel } from "@/components/evm-intel";

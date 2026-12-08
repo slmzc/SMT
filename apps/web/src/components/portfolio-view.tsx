@@ -1,7 +1,10 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState, useTransition } from "react";
 import { CHAIN_NAMES, PORTFOLIO_CHAINS, exploreHref, nativeSymbol, portfolioTotal, shortAddress, type Chain, type ExploreRef, type PortfolioChain } from "@smia/shared";
 import { formatAmount } from "@/lib/format";
 import { ChainMark } from "./chain-tag";
-import { LiveLink } from "./live-link";
 import { TokenIcon } from "./token-icon";
 import { VerifiedBadge } from "./verified-badge";
 import { T } from "./t";
@@ -20,28 +23,21 @@ function CoinIcon({ url, text, chain, native, size = 32 }: { url: string | null;
   );
 }
 
-/** The total, for the corner of a page header. Waits for the scan on its own, so the page does not. */
-export async function NetWorthFigure({ scan }: { scan: Promise<PortfolioChain[] | null> }) {
-  const chains = await scan;
-  return (
-    <div className="text-right">
-      <p className="text-[11px] uppercase tracking-wide text-muted"><T s={"Net Worth"} /></p>
-      <p className="text-2xl font-bold tabular-nums">{chains ? usdText(portfolioTotal(chains)) : "—"}</p>
-    </div>
-  );
-}
-
-export async function PortfolioSection({ scan, address, trail, activeChain, linkChains = false }: { scan: Promise<PortfolioChain[] | null>; address: string; trail?: ExploreRef[]; activeChain?: Chain; linkChains?: boolean }) {
-  const chains = await scan;
-  if (!chains) return <p className="text-sm text-muted"><T s={"Balances were not read: no live provider, or today’s budget is used up."} /></p>;
-  return <PortfolioView chains={chains} address={address} trail={trail} activeChain={activeChain} linkChains={linkChains} />;
-}
-
 /** One address on every network at once, in one list: the chain is shown on each coin, not chosen. */
-export function PortfolioView({ chains, address, trail, activeChain, linkChains = false }: { chains: PortfolioChain[]; address?: string; trail?: ExploreRef[]; activeChain?: Chain; linkChains?: boolean }) {
+export function PortfolioView({ chains, address, trail, syncChain = false }: { chains: PortfolioChain[]; address?: string; trail?: ExploreRef[]; syncChain?: boolean }) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  // Which network's coins are listed. The first look is every network; a card narrows the list at once, with no reload.
+  const [only, setOnly] = useState<Chain | "all">("all");
   const total = portfolioTotal(chains);
-  const cards = chains.filter((c) => c.totalUsd > 0 || c.chain === activeChain).sort((a, b) => b.totalUsd - a.totalUsd);
-  const rows = chains.flatMap((c) => c.tokens.map((t) => ({ chain: c.chain, t })));
+  const cards = chains.filter((c) => c.totalUsd > 0).sort((a, b) => b.totalUsd - a.totalUsd);
+  const shown = only === "all" ? chains : chains.filter((c) => c.chain === only);
+  const rows = shown.flatMap((c) => c.tokens.map((t) => ({ chain: c.chain, t })));
+  const pick = (next: Chain | "all") => {
+    setOnly(next);
+    // The tabs that read one network (trades, connections) follow the same choice; only they are redrawn.
+    if (syncChain && address && next !== "all") start(() => router.replace(exploreHref({ chain: next, address }, trail), { scroll: false }));
+  };
   const priced = rows.filter((r) => r.t.valueUsd !== null).sort((a, b) => b.t.valueUsd! - a.t.valueUsd!);
   const unpriced = rows.filter((r) => r.t.valueUsd === null);
   const line = ({ chain, t }: (typeof rows)[number], i: number) => {
@@ -79,23 +75,28 @@ export function PortfolioView({ chains, address, trail, activeChain, linkChains 
   );
   return (
     <div className="space-y-5">
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
-        {cards.slice(0, 15).map((c) => {
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5" role="group" aria-label="Network">
+        <button type="button" aria-pressed={only === "all"} onClick={() => pick("all")} className={`flex items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left ${only === "all" ? "border-accent bg-accent/10" : "border-line hover:bg-raised"}`}>
+          <span className="grid h-[22px] w-[22px] shrink-0 place-items-center rounded-full bg-accent/15 text-[10px] font-bold text-accent">{cards.length}</span>
+          <span className="min-w-0 leading-tight">
+            <span className="block truncate text-xs text-muted"><T s={"All networks"} /></span>
+            <span className="block text-sm font-semibold tabular-nums">{usdText(total)}</span>
+          </span>
+        </button>
+        {cards.slice(0, 19).map((c) => {
           const pct = total > 0 ? (c.totalUsd / total) * 100 : 0;
-          const cls = `flex items-center gap-2.5 rounded-xl border px-3 py-2.5 ${c.chain === activeChain ? "border-accent bg-accent/10" : "border-line"}`;
-          const body = (
-            <>
+          return (
+            <button key={c.chain} type="button" aria-pressed={only === c.chain} onClick={() => pick(c.chain)} className={`flex items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left ${only === c.chain ? "border-accent bg-accent/10" : "border-line hover:bg-raised"} ${pending && only === c.chain ? "opacity-70" : ""}`}>
               <ChainMark chain={c.chain} size={22} />
               <span className="min-w-0 leading-tight">
                 <span className="block truncate text-xs text-muted">{CHAIN_NAMES[c.chain]}</span>
                 <span className="block text-sm font-semibold tabular-nums">{usdText(c.totalUsd)} <span className="text-[11px] font-normal text-muted">{pct > 0 && pct < 1 ? "<1" : Math.round(pct)}%</span></span>
               </span>
-            </>
+            </button>
           );
-          return address && linkChains ? <LiveLink key={c.chain} className={`${cls} hover:bg-raised`} href={exploreHref({ chain: c.chain, address }, trail)}>{body}</LiveLink> : <div key={c.chain} className={cls}>{body}</div>;
         })}
       </div>
-      {cards.length > 15 ? <p className="text-xs text-muted">+{cards.length - 15} <T s={"more chains with holdings"} /></p> : null}
+      {cards.length > 19 ? <p className="text-xs text-muted">+{cards.length - 19} <T s={"more chains with holdings"} /></p> : null}
 
       {rows.length === 0 ? <p className="text-sm text-muted"><T s={"no holdings"} /></p> : (
         <div className="-mx-1 overflow-x-auto">

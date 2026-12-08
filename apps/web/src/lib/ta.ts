@@ -1220,7 +1220,7 @@ export const TA: Readonly<Record<string, string>> = {
   "Last 5 minutes: price {change}%, {buyers} buyers, {sellers} sellers": "கடந்த 5 நிமிடங்கள்: விலை {change}%, வாங்குவோர் {buyers}, விற்போர் {sellers}",
   "Observed activity, not advice. It can reverse within minutes.": "பார்க்கப்பட்ட செயற்பாடு மட்டுமே, ஆலோசனை அல்ல. சில நிமிடங்களில் திரும்பலாம்.",
   "Notice tokens whose trading is speeding up now, then look into them.": "trading வேகமெடுக்கும் tokens ஐக் கவனித்து, பின்பு ஆராயலாம்.",
-  "Transfer history": "பரிமாற்ற வரலாறு",
+  "Transfer history": "Transfer வரலாறு",
   "Show connections and history": "தொடர்புகளையும் வரலாற்றையும் காட்டு",
   "This saved result has no history. Use “Search again” to read it.": "இந்தச் சேமித்த முடிவில் வரலாறு இல்லை. படிக்க “மீண்டும் தேடு” அழுத்துங்கள்.",
   "Chain coin and verified coins, identified by contract address.": "Chain coin உம் verified coins உம்; contract address மூலம் அடையாளம் காணப்பட்டவை.",
@@ -1872,4 +1872,5 @@ export const TA: Readonly<Record<string, string>> = {
   "Anyone can send an unwanted token to any address. These are not counted in the total.": "யார் வேண்டுமானாலும் எந்த address க்கும் தேவையற்ற token அனுப்பலாம். இவை மொத்தத்தில் சேர்க்கப்படவில்லை.",
   "networks scanned": "networks ஸ்கேன் செய்யப்பட்டன",
   "Recent trades and connections are read for Ethereum, Base, BNB Smart Chain and Robinhood Chain only.": "சமீபத்திய trades மற்றும் இணைப்புகள் Ethereum, Base, BNB Smart Chain, Robinhood Chain ஆகியவற்றுக்கு மட்டுமே படிக்கப்படும்.",
+  "All networks": "எல்லா networks",
 };

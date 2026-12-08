@@ -100,7 +100,7 @@ function History({ here, moves, info, names, demo }: { here: Here; moves: Histor
 }
 
 /** Who this wallet sent to or received from. Every row opens that address; the path back is kept. */
-export async function ExploreLinks({ here, show, again, inPlace = false }: { here: Here; show: boolean; again: boolean; inPlace?: boolean }) {
+export async function ExploreLinks({ here, show, again, inPlace = false, part = "both" }: { here: Here; show: boolean; again: boolean; inPlace?: boolean; part?: "connected" | "history" | "both" }) {
   const { chain, address, trail, next } = here;
   const stored = await loadLinks(chain, address, { read: show, again });
   const data = stored?.data;
@@ -112,7 +112,7 @@ export async function ExploreLinks({ here, show, again, inPlace = false }: { her
   const row = (p: LinkedAddress) => <Party key={p.address} p={p} chain={chain} trail={next} info={info.get(p.address)} contract={data!.contracts.includes(p.address)} names={names} />;
   return (
     <div className="space-y-4">
-    <section className="card card-pad space-y-2" aria-labelledby="xl-h">
+    {part === "history" ? null : <section className="card card-pad space-y-2" aria-labelledby="xl-h">
       <h2 id="xl-h" className="font-semibold"><T s={"Connected addresses"} /></h2>
       {!data ? (
         <>
@@ -140,8 +140,8 @@ export async function ExploreLinks({ here, show, again, inPlace = false }: { her
           <ReadBar stored={stored!} here={here} flag="links" inPlace={inPlace} />
         </>
       )}
-    </section>
-    {data ? <History here={here} moves={data.history} info={info} names={names} demo={stored!.saved === false && (await getRuntimeConfig()).mode === "demo"} /> : null}
+    </section>}
+    {data && part !== "connected" ? <History here={here} moves={data.history} info={info} names={names} demo={stored!.saved === false && (await getRuntimeConfig()).mode === "demo"} /> : null}
     </div>
   );
 }

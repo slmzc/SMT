@@ -13,7 +13,7 @@ import { namesFor } from "@/components/explore-links";
 import type { Here } from "@/components/explore-parts";
 import { Identicon } from "@/components/identicon";
 import { QuickAdd } from "@/components/quick-add";
-import { NetWorthFigure } from "@/components/portfolio-view";
+import { NetWorthFigure } from "@/components/portfolio-section";
 import { Suspense } from "react";
 import { TokenIcon } from "@/components/token-icon";
 import { Badge, PageHeader } from "@/components/ui";

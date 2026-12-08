@@ -1,5 +1,5 @@
 import { scanPortfolio } from "@/lib/portfolio";
-import { NetWorthFigure, PortfolioSection } from "./portfolio-view";
+import { NetWorthFigure, PortfolioSection } from "./portfolio-section";
 import { SectionSkeleton } from "./section-skeleton";
 import { Suspense } from "react";
 import Link from "next/link";
@@ -91,7 +91,7 @@ export async function EvmProfile({ chain, address, money }: { chain: EvmChain; a
       ) : null}
 
       <section className="card card-pad" aria-label="Portfolio">
-        <Suspense fallback={<SectionSkeleton lines={6} />}><PortfolioSection scan={scan} address={address} activeChain={chain} /></Suspense>
+        <Suspense fallback={<SectionSkeleton lines={6} />}><PortfolioSection scan={scan} address={address} /></Suspense>
       </section>
 
       <div className="grid grid-cols-1 gap-4 [&>*]:min-w-0">
