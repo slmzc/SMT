@@ -20,7 +20,8 @@ export const MODULES: ModuleDef[] = [
   { slug: "screener", title: "Token Screener", group: "Intelligence", milestone: "M18", status: "live", purpose: "Filter and sort tokens by market cap, liquidity, volume, early buyers and age.", planned: [], guardrails: [] },
   { slug: "bitcoin", title: "Bitcoin wallets", group: "Intelligence", milestone: "M17", status: "live", purpose: "Follow Bitcoin addresses you name (whales, institutions, exchanges) and see every inflow and outflow.", planned: [], guardrails: [] },
   { slug: "perps", title: "Top position holders", group: "Intelligence", milestone: "M16", status: "live", purpose: "Follow the biggest long and short perpetual positions of leaderboard traders on Hyperliquid and see when they open, close or change them.", planned: [], guardrails: [] },
-  { slug: "explore", title: "BTC Analysis", group: "Intelligence", milestone: "M19", status: "live", purpose: "Bitcoin derivatives analysis dashboard with open interest, funding, liquidation, long/short ratio and direction signals from Coinglass data.", planned: [], guardrails: [] },
+  { slug: "explore", title: "Explore", group: "Investigation", milestone: "M5", status: "live", purpose: "Open any wallet or token address and see holdings, links, early buyers, DEX pools and more — without saving it first.", planned: [], guardrails: [] },
+  { slug: "btc-analysis", title: "BTC Analysis", group: "Intelligence", milestone: "M19", status: "live", purpose: "Bitcoin market analysis — exchange comparison, fear & greed index, volume trends and direction signals.", planned: [], guardrails: [] },
   {
     slug: "radar", title: "Smart Money Radar", group: "Intelligence", milestone: "M4", status: "live", // real page since M4.3; candidate review, history and settings since M4.9; discovery built in M4 (live verification pending, see docs/limitations.md)
     purpose: "Discover new high-quality wallet candidates automatically.",
@@ -57,6 +58,7 @@ export const MODULES: ModuleDef[] = [
     planned: [], guardrails: [],
   },
   { slug: "alerts", title: "Alerts", group: "Intelligence", milestone: "M16", status: "live", purpose: "Telegram messages when followed wallets buy, sell or move tokens. Off until you switch it on.", planned: [], guardrails: [] },
+  { slug: "pools", title: "Pool Monitor", group: "Intelligence", milestone: "M20", status: "live", purpose: "Dark pool discovery, liquidity monitoring, flash crash & wick attack detection across 30+ chains. Powered by a local Python script writing to Supabase.", planned: [], guardrails: [] },
   { slug: "flow", title: "Fund Flow", group: "Investigation", milestone: "M18", status: "live", purpose: "Sankey-style flow diagram showing SOL and token flow between connected wallets.", planned: [], guardrails: [] },
   { slug: "relationships", title: "Relationship Explorer", group: "Investigation", milestone: "M3", status: "live", purpose: "Funding paths, transfers and counterparties with transaction evidence. A connection picture shows who sent money to whom.", planned: [], guardrails: [] },
   { slug: "backtesting", title: "Signal Results", group: "Investigation", milestone: "M11", status: "live", purpose: "What the price did after each radar signal. Fees and slippage are not counted.", planned: [], guardrails: [] },

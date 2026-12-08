@@ -37,6 +37,7 @@ import { SupabaseWalletMonitorRepository } from "./supabase-wallet-monitor";
 import { MemoryWalletMonitorRepository, type WalletMonitorRepository } from "@smia/shared";
 import { MemoryTokenRepository, MemoryTokenResearchRepository, MemoryTokenQualificationRepository, type TokenIntakeRepository, type TokenResearchRepository, type TokenGroupRepository } from "@smia/shared";
 import { SupabaseTokenGroupRepository } from "./supabase-token-group-repository";
+import { SupabasePoolRepository } from "./supabase-pools";
 import type { MemoryTokenQualificationRepository as QualificationStore } from "@smia/shared";
 import { MemoryTokenCandidateQueueRepository, MemoryTokenObservationRepository, MemoryReverseCampaignRepository, type ReverseCampaignRepository, type TokenObservationRepository, type TokenQueueRepository } from "@smia/shared";
 
@@ -410,4 +411,13 @@ export async function getTokenGroupRepository(): Promise<TokenGroupRepository | 
     g.__smiaTokenGroups = Promise.resolve(new SupabaseTokenGroupRepository(cfg.supabaseUrl!, cfg.supabaseKey!));
   }
   return g.__smiaTokenGroups;
+}
+
+/** Pool monitor repository — reads pool discoveries/events/alerts written by the external Python monitor script. Live mode only. */
+export function getPoolRepository(): SupabasePoolRepository | null {
+  const cfg = getConfig();
+  if (cfg.mode !== "live") return null;
+  const gg = globalThis as unknown as { __smiaPool?: SupabasePoolRepository };
+  gg.__smiaPool ??= new SupabasePoolRepository(cfg.supabaseUrl!, cfg.supabaseKey!);
+  return gg.__smiaPool;
 }

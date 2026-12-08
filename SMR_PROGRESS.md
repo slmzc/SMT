@@ -358,3 +358,9 @@ v0.7.59 — Bybit V5 API migration for BTC Analysis
 
 ## Checkpoint v0.7.60 (2026-12-07)
 BTC Analysis page redesigned with CoinGecko keyless API + Alternative.me Fear & Greed
+
+## Checkpoint v0.7.61 (2026-12-08)
+Pool Monitor feature complete — Python script + web dashboard
+
+## Checkpoint v0.7.62 (2026-12-08)
+Explore page restored, BTC Analysis moved to /btc-analysis

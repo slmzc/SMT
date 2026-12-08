@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.7.62] - 2026-12-08
+
+Fix: restore wallet Explore page — BTC Analysis moved to /btc-analysis so profile links work again
+
+## [0.7.61] - 2026-12-08
+
+Pool Monitor: dark pool discovery + flash crash detection dashboard with local Python monitor script integration
+
 ## [0.7.60] - 2026-12-07
 
 CoinGecko + Alternative.me API switch — replace geo-blocked Bybit/Binance with cloud-friendly free APIs; dashboard redesign with exchange comparison, Fear & Greed Index, volume trends
