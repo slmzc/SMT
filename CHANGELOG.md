@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.7.60] - 2026-12-07
+
+CoinGecko + Alternative.me API switch — replace geo-blocked Bybit/Binance with cloud-friendly free APIs; dashboard redesign with exchange comparison, Fear & Greed Index, volume trends
+
 ## [0.7.59] - 2026-12-07
 
 BTC Analysis: Switch from Binance to Bybit V5 public API (fixes HTTP 451 geo-block from US Vercel servers)

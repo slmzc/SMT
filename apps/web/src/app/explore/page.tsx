@@ -4,9 +4,8 @@ import { T } from "@/components/t";
 import { BtcDashboard, type BtcDashboardProps } from "@/components/btc-charts";
 import { getRuntimeConfig } from "@/lib/runtime-settings";
 import {
-  getBtcPriceHistory, getBtcOiHistory, getBtcFundingHistory,
-  getBtcLongShortRatio, getBtcLiquidationHistory, getBtcTakerVolume,
-  getBtcOrderBookDepth, computeBtcAnalysis, getDemoBtcData,
+  getBtcPriceHistory, getBtcVolumeHistory, getBtcDerivatives,
+  getFearGreedHistory, computeBtcAnalysis, getDemoBtcData,
   clearErrors, getLastErrors,
 } from "@/lib/btc-data";
 
@@ -18,34 +17,27 @@ export default async function BtcAnalysisPage() {
   const cfg = await getRuntimeConfig();
   const isDemo = cfg.mode === "demo";
 
-  let price, oi, funding, longShort, liquidations, takerVol, orderBook;
+  let price, fearGreed, volumes, exchanges;
   let fetchErrors: string[] = [];
 
   if (isDemo) {
     const demo = getDemoBtcData();
     price = demo.price;
-    oi = demo.oi;
-    funding = demo.funding;
-    longShort = demo.longShort;
-    liquidations = demo.liquidations;
-    takerVol = demo.takerVol;
-    orderBook = demo.orderBook;
+    fearGreed = demo.fearGreed;
+    volumes = demo.volumes;
+    exchanges = demo.exchanges;
   } else {
     clearErrors();
-    // Fetch all data in parallel
-    [price, oi, funding, longShort, liquidations, takerVol, orderBook] = await Promise.all([
-      getBtcPriceHistory("4h", 100),
-      getBtcOiHistory("4h", 100),
-      getBtcFundingHistory("4h", 100),
-      getBtcLongShortRatio("4h", 50),
-      getBtcLiquidationHistory("4h", 50),
-      getBtcTakerVolume("4h", 50),
-      getBtcOrderBookDepth("4h", 50),
+    [price, fearGreed, volumes, exchanges] = await Promise.all([
+      getBtcPriceHistory(30),
+      getFearGreedHistory(30),
+      getBtcVolumeHistory(30),
+      getBtcDerivatives(),
     ]);
     fetchErrors = getLastErrors();
   }
 
-  const analysis = computeBtcAnalysis({ price, oi, funding, longShort, liquidations, takerVol, orderBook });
+  const analysis = computeBtcAnalysis({ price, exchanges, fearGreed, volumes });
 
   const updatedAt = new Date().toLocaleString("en-GB", {
     day: "2-digit", month: "short", year: "numeric",
@@ -53,8 +45,7 @@ export default async function BtcAnalysisPage() {
   });
 
   const props: BtcDashboardProps = {
-    analysis, price, oi, funding, longShort, liquidations, takerVol, orderBook, isDemo, updatedAt,
-    fetchErrors,
+    analysis, price, fearGreed, volumes, exchanges, isDemo, updatedAt, fetchErrors,
   };
 
   return (
@@ -67,7 +58,7 @@ export default async function BtcAnalysisPage() {
             {isDemo ? <Badge tone="bad"><T s={"synthetic"} /></Badge> : <Badge tone="good">LIVE</Badge>}
           </span>
         }
-        subtitle={<T s={"Bitcoin derivatives analysis — open interest, funding, liquidations, long/short ratio and direction signals"} />}
+        subtitle={<T s={"Bitcoin market analysis — exchange comparison, fear & greed index, volume trends and direction signals"} />}
       />
       <BtcDashboard {...props} />
     </div>

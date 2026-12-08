@@ -355,3 +355,6 @@ BTC Analysis uses Binance Futures (free, no API key). Cross-chain linking filter
 
 ## Checkpoint v0.7.59 (2026-12-07)
 v0.7.59 — Bybit V5 API migration for BTC Analysis
+
+## Checkpoint v0.7.60 (2026-12-07)
+BTC Analysis page redesigned with CoinGecko keyless API + Alternative.me Fear & Greed
