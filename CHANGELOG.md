@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.7.66] - 2026-12-08
+
+DeBank-style portfolio view redesign — chain distribution bar, consolidated holdings table with chain icons on tokens, grand total at top
+
 ## [0.7.65] - 2026-12-08
 
 Task #122: Universal wallet profile links — all addresses/contracts across all pages now link to wallet profile (/search or /explore). AddressLink component, updated evm-intel, verified-list, relationship-panel, token-targets-panel, radar/history, relationships, relationships/labels, trending, radar, winners pages.

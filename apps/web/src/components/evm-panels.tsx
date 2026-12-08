@@ -14,23 +14,132 @@ import { T } from "./t";
 export const CHAIN_NAME: Record<EvmChain, string> = CHAIN_NAMES;
 
 const usdText = (n: number) => `$${new Intl.NumberFormat("en-US", { notation: n >= 10_000 ? "compact" : "standard", maximumFractionDigits: 2 }).format(n)}`;
+const priceText = (n: number) => {
+  if (n >= 1) return `$${new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 }).format(n)}`;
+  if (n >= 0.0001) return `$${n.toFixed(6)}`;
+  return `$${n.toExponential(2)}`;
+};
 
-/** All-chain balance summary: shows balances across every EVM chain in a grid. */
+/** Token icon with a small chain badge overlaid at bottom-right, DeBank-style. */
+function ChainTokenIcon({ url, text, chain, size = 28 }: { url: string | null | undefined; text: string; chain: EvmChain; size?: number }) {
+  return (
+    <span className="relative inline-flex shrink-0" style={{ width: size, height: size }}>
+      <TokenIcon url={url} text={text} size={size} />
+      <span className="absolute -bottom-0.5 -right-0.5 rounded-full ring-1 ring-base" style={{ width: size * 0.46, height: size * 0.46 }}>
+        <ChainMark chain={chain} size={Math.round(size * 0.46)} />
+      </span>
+    </span>
+  );
+}
+
+/** DeBank-style chain distribution bar segment colors. */
+const CHAIN_BAR_COLORS: Record<EvmChain, string> = {
+  ethereum: "#627EEA", base: "#0052FF", bnb: "#F3BA2F", robinhood: "#00C805",
+};
+
+/** All-chain portfolio view — DeBank-style layout with chain distribution + consolidated holdings table. */
 export function MultiChainBalanceList({ results }: { results: { chain: EvmChain; balances: EvmBalances | null }[] }) {
   const filled = results.filter((r): r is { chain: EvmChain; balances: EvmBalances } => r.balances !== null);
   if (!filled.length) return <p className="text-sm text-muted"><T s={"No EVM balances found"} /></p>;
   const grandTotal = filled.reduce((sum, r) => sum + countedUsd(r.balances), 0);
+  const chainTotals = filled.map((r) => ({ chain: r.chain, total: countedUsd(r.balances), balances: r.balances })).sort((a, b) => b.total - a.total);
+  // Build a flat list of all tokens (including native) across chains, sorted by USD value desc.
+  type HoldingRow = { chain: EvmChain; symbol: string; name: string | null; address: string | null; amount: number; priceUsd: number | null; valueUsd: number | null; logoUrl: string | null; priceSource?: string; isNative: boolean };
+  const allHoldings: HoldingRow[] = [];
+  for (const { chain, balances } of filled) {
+    if (balances.native > 0 || balances.nativeUsd) {
+      allHoldings.push({ chain, symbol: NATIVE_SYMBOL[chain], name: NATIVE_SYMBOL[chain], address: null, amount: balances.native, priceUsd: balances.nativeUsd !== null && balances.native > 0 ? balances.nativeUsd / balances.native : null, valueUsd: balances.nativeUsd, logoUrl: null, isNative: true });
+    }
+    for (const t of balances.tokens) {
+      allHoldings.push({ chain, symbol: t.symbol ?? shortAddress(t.address, 4, 4), name: t.name, address: t.address, amount: t.amount, priceUsd: t.priceUsd, valueUsd: t.valueUsd, logoUrl: t.logoUrl, priceSource: t.priceSource, isNative: false });
+    }
+  }
+  allHoldings.sort((a, b) => (b.valueUsd ?? -1) - (a.valueUsd ?? -1));
+
   return (
-    <div className="space-y-3">
-      {grandTotal > 0 ? <p className="text-lg font-semibold tabular-nums">≈ {usdText(grandTotal)} <span className="text-xs font-normal text-muted"><T s={"Total across all chains"} /></span></p> : null}
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {results.map(({ chain, balances }) => (
-          <div key={chain} className="rounded-lg border border-line p-3 space-y-2">
-            <h3 className="text-sm font-semibold flex items-center gap-1"><ChainMark chain={chain} />{CHAIN_NAMES[chain]}</h3>
-            {balances ? <EvmBalanceList chain={chain} value={balances} /> : <p className="text-xs text-muted"><T s={"No balances found on this chain"} /></p>}
-          </div>
-        ))}
+    <div className="space-y-4">
+      {/* ── Grand total ── */}
+      <div>
+        <p className="text-xs text-muted uppercase tracking-wide"><T s={"Net Worth"} /></p>
+        <p className="text-2xl font-bold tabular-nums">{grandTotal > 0 ? usdText(grandTotal) : "$0"}</p>
       </div>
+
+      {/* ── Chain distribution bar + legend ── */}
+      {grandTotal > 0 ? (
+        <div className="space-y-2">
+          <p className="text-xs font-medium text-muted"><T s={"Chain Distribution"} /></p>
+          <div className="flex h-2 w-full overflow-hidden rounded-full bg-raised">
+            {chainTotals.filter((c) => c.total > 0).map((c) => (
+              <div key={c.chain} style={{ width: `${(c.total / grandTotal) * 100}%`, background: CHAIN_BAR_COLORS[c.chain] ?? "#555" }} title={`${CHAIN_NAMES[c.chain]}: ${usdText(c.total)}`} />
+            ))}
+          </div>
+          <div className="flex flex-wrap gap-x-4 gap-y-1">
+            {chainTotals.map((c) => {
+              const pct = grandTotal > 0 ? (c.total / grandTotal) * 100 : 0;
+              return (
+                <span key={c.chain} className="inline-flex items-center gap-1.5 text-xs">
+                  <ChainMark chain={c.chain} size={14} />
+                  <span className="font-medium">{CHAIN_NAMES[c.chain]}</span>
+                  <span className="tabular-nums text-muted">{usdText(c.total)}</span>
+                  <span className="tabular-nums text-muted">({pct < 0.1 && pct > 0 ? "<0.1" : pct.toFixed(1)}%)</span>
+                </span>
+              );
+            })}
+          </div>
+        </div>
+      ) : null}
+
+      {/* ── Consolidated holdings table ── */}
+      <div>
+        <p className="mb-2 text-xs font-medium text-muted"><T s={"Wallet Holdings"} /> ({allHoldings.length})</p>
+        {allHoldings.length === 0 ? (
+          <p className="text-sm text-muted"><T s={"no holdings"} /></p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-line text-left text-xs text-muted">
+                  <th className="pb-2 font-medium"><T s={"Token"} /></th>
+                  <th className="pb-2 text-right font-medium"><T s={"Price"} /></th>
+                  <th className="pb-2 text-right font-medium"><T s={"Amount"} /></th>
+                  <th className="pb-2 text-right font-medium"><T s={"USD Value"} /></th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {allHoldings.map((h, i) => (
+                  <tr key={`${h.chain}-${h.address ?? "native"}-${i}`} className="group">
+                    <td className="py-2">
+                      <span className="flex items-center gap-2">
+                        <ChainTokenIcon url={h.logoUrl} text={h.symbol} chain={h.chain} size={28} />
+                        <span className="min-w-0">
+                          <span className="flex items-center gap-1">
+                            {h.address ? (
+                              <Link className="truncate font-medium hover:underline" href={`/search?q=${h.address}`}>{h.symbol}</Link>
+                            ) : (
+                              <span className="font-medium">{h.symbol}</span>
+                            )}
+                            {h.address ? <VerifiedBadge chain={h.chain} address={h.address} compact /> : null}
+                          </span>
+                          <span className="block text-[11px] text-muted">{h.name && h.name !== h.symbol ? h.name : CHAIN_NAMES[h.chain]}</span>
+                        </span>
+                      </span>
+                    </td>
+                    <td className="py-2 text-right tabular-nums">{h.priceUsd !== null ? priceText(h.priceUsd) : <span className="text-muted">—</span>}</td>
+                    <td className="py-2 text-right tabular-nums">{formatAmount(h.amount)}</td>
+                    <td className="py-2 text-right tabular-nums font-medium">{h.valueUsd !== null ? usdText(h.valueUsd) : <span className="text-xs text-muted"><T s={"no price"} /></span>}{h.priceSource === "alchemy" ? <span className="block text-[11px] text-warn"><T s={"liquidity unknown, not in total"} /></span> : null}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {/* ── Token count / spam notice ── */}
+      {filled.some((r) => r.balances.tokenCount !== null && r.balances.tokenCount > r.balances.tokens.length) ? (
+        <p className="text-xs text-muted"><T s={"more tokens not listed"} /></p>
+      ) : null}
+      <p className="text-xs text-muted"><T s={"Token names are not verified; unsolicited spam tokens are common."} /></p>
     </div>
   );
 }

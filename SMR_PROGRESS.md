@@ -373,3 +373,6 @@ Bitcoin wallet detail page with stats, entity relations, chain badge, improved l
 
 ## Checkpoint v0.7.65 (2026-12-03)
 All 4 upgrade tasks (121-124) complete. CI green: 957+233 tests pass.
+
+## Checkpoint v0.7.66 (2026-12-03)
+DeBank portfolio redesign

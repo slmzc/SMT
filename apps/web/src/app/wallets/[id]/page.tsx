@@ -288,8 +288,7 @@ export default async function WalletProfilePage({ params, searchParams }: { para
         </section>
 
         {isEvmChain(w.chain) && allChainBalances ? (
-          <section className="card card-pad lg:col-span-3 space-y-2">
-            <h2 className="text-sm font-semibold"><T s={"All chains balances"} /></h2>
+          <section className="card card-pad lg:col-span-3">
             <MultiChainBalanceList results={allChainBalances} />
           </section>
         ) : null}
