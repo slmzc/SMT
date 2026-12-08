@@ -1,7 +1,10 @@
-import { countedUsd, getEvmBalances } from "@/lib/evm-read";
+import { scanPortfolio } from "@/lib/portfolio";
+import { NetWorthFigure, PortfolioSection } from "./portfolio-view";
+import { SectionSkeleton } from "./section-skeleton";
+import { Suspense } from "react";
 import Link from "next/link";
 import {
-  CHAIN_NAMES, EVM_CHAINS, GRADE_TEXT, NATIVE_SYMBOL, explorerTxUrl, shortAddress, type EvmChain,
+  CHAIN_NAMES, GRADE_TEXT, NATIVE_SYMBOL, explorerTxUrl, shortAddress, type EvmChain,
 } from "@smia/shared";
 import { ChainMark } from "./chain-tag";
 import { addNoteAction, addTagAction, followAction, removeTagAction } from "@/app/entity/[address]/actions";
@@ -12,7 +15,6 @@ import { ActivityBadge } from "./activity-badge";
 import { VERDICT, pct } from "./buyer-results";
 import { CopyButton } from "./copy-button";
 import { EvmMoneyPanel } from "./evm-intel";
-import { MultiChainBalanceList } from "./evm-panels";
 import { FlowSection } from "./flow-section";
 import { Identicon } from "./identicon";
 import { QuickAdd } from "./quick-add";
@@ -33,9 +35,8 @@ export async function EvmProfile({ chain, address, money }: { chain: EvmChain; a
   const refreshOff = cfg.mode !== "live" ? "Demo mode: no live provider is connected, so history cannot be fetched."
     : !cfg.alchemyKeys[chain] ? "The live data key is not set on the server." : w?.status === "excluded" ? "Excluded wallets are not scanned. Change its status first." : null;
   const counts = (Object.keys(VERDICT) as (keyof typeof VERDICT)[]).map((v) => [v, e.results.filter((x) => x.verdict === v).length] as const);
-  // Every EVM chain at once, so the portfolio is one list and not one chain at a time.
-  const all = cfg.mode === "live" ? await Promise.all(EVM_CHAINS.map(async (c) => ({ chain: c, balances: c === chain ? e.balances : await getEvmBalances(c, address) }))) : [{ chain, balances: e.balances }];
-  const value = all.some((r) => r.balances) ? all.reduce((n, r) => n + (r.balances ? countedUsd(r.balances) : 0), 0) : null;
+  // Every EVM network at once; the figure and the list stream in without holding the page.
+  const scan = scanPortfolio(address);
   const maxHour = Math.max(1, ...e.hours);
   const hidden = (name: string, v: string) => <input type="hidden" name={name} value={v} />;
   return (
@@ -55,7 +56,8 @@ export async function EvmProfile({ chain, address, money }: { chain: EvmChain; a
               {e.trades[0] ? <span className="text-xs text-muted"><T s={"last trade"} /> {formatDateTime(e.trades[0].blockTime)}</span> : null}
             </div>
           </div>
-          <div className="flex flex-wrap items-start gap-2">
+          <div className="ml-auto flex flex-wrap items-start justify-end gap-3">
+            <Suspense fallback={<div className="h-14 w-28 animate-pulse rounded bg-raised" />}><NetWorthFigure scan={scan} /></Suspense>
             {w ? (
               <ReloadForm action={followAction}>
                 {hidden("id", w.id)}{hidden("value", String(!w.isWatchlisted))}
@@ -68,8 +70,7 @@ export async function EvmProfile({ chain, address, money }: { chain: EvmChain; a
         </div>
       </header>
 
-      <section aria-label="Summary" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label={<T s={"Holdings now"} />} value={value === null ? "—" : `$${formatAmount(value, 2)}`} hint={e.balances ? `${formatAmount(e.balances.native)} ${coin}` : <T s={"balances not read"} />} />
+      <section aria-label="Summary" className="grid grid-cols-2 gap-3 lg:grid-cols-3">
         <Stat label={<T s={"Realized result"} />} value={e.netNative === null ? "—" : `${formatSigned(e.netNative)} ${coin}`} hint={e.netUsd === null ? <T s={"closed trades, before fees"} /> : `${formatSigned(e.netUsd, 2)} USD`} />
         <Stat label={<T s={"Ended higher"} />} value={r.winRate === null ? "—" : `${Math.round(r.winRate)}%`} hint={`${r.wins} / ${r.closed}`} />
         <Stat label={<T s={"Typical hold"} />} value={r.medianHoldMinutes === null ? "—" : r.medianHoldMinutes < 90 ? `${Math.round(r.medianHoldMinutes)} min` : `${(r.medianHoldMinutes / 60).toFixed(1)} h`} />
@@ -90,7 +91,7 @@ export async function EvmProfile({ chain, address, money }: { chain: EvmChain; a
       ) : null}
 
       <section className="card card-pad" aria-label="Portfolio">
-        {all.some((r) => r.balances) ? <MultiChainBalanceList results={all} address={address} activeChain={chain} /> : <p className="text-sm text-muted"><T s={"Balances were not read: no live provider, or today’s budget is used up."} /></p>}
+        <Suspense fallback={<SectionSkeleton lines={6} />}><PortfolioSection scan={scan} address={address} activeChain={chain} /></Suspense>
       </section>
 
       <div className="grid grid-cols-1 gap-4 [&>*]:min-w-0">

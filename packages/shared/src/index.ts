@@ -102,3 +102,4 @@ export * from "./bitcoin";
 export * from "./ai-types";
 export * from "./ai-capture";
 export * from "./memory-ai-capture";
+export * from "./portfolio";

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import {
-  CHAIN_NAMES, EVM_CHAINS, exploreHref, isEvmChain, isValidAddress, normalizeAddress, parseDomain, parseTrail, shortAddress, trailWith, verifiedCoin,
+  CHAIN_NAMES, PORTFOLIO_CHAINS, exploreHref, isEvmChain, isValidAddress, normalizeAddress, parseDomain, parseTrail, shortAddress, trailWith, verifiedCoin,
   type Chain, type ExploreRef,
 } from "@smia/shared";
 import { ChainTag } from "@/components/chain-tag";
@@ -13,11 +13,14 @@ import { namesFor } from "@/components/explore-links";
 import type { Here } from "@/components/explore-parts";
 import { Identicon } from "@/components/identicon";
 import { QuickAdd } from "@/components/quick-add";
+import { NetWorthFigure } from "@/components/portfolio-view";
+import { Suspense } from "react";
 import { TokenIcon } from "@/components/token-icon";
 import { Badge, PageHeader } from "@/components/ui";
 import { VerifiedBadge } from "@/components/verified-badge";
 import { T } from "@/components/t";
 import { savedNames } from "@/lib/holder-names";
+import { scanPortfolio } from "@/lib/portfolio";
 import { previewAddress } from "@/lib/address-preview";
 import { evmKind, evmPresence, firstUsed, type ChainPresence } from "@/lib/explore";
 import { getT } from "@/lib/lang-server";
@@ -98,7 +101,7 @@ export default async function ExplorePage({ searchParams }: { searchParams?: Pro
   const address = normalizeAddress(solana ? "solana" : "ethereum", q);
   const cfg = await getRuntimeConfig();
   const asked = one(params.chain);
-  const evmAsked = EVM_CHAINS.find((c) => c === asked);
+  const evmAsked = PORTFOLIO_CHAINS.find((c) => c === asked);
   // A 0x address has the same form on every EVM chain: without one in the link, look where it is actually used.
   const presence: ChainPresence[] = solana ? [] : await evmPresence(address);
   const chain: Chain = solana ? "solana" : evmAsked ?? firstUsed(presence);
@@ -109,12 +112,14 @@ export default async function ExplorePage({ searchParams }: { searchParams?: Pro
   let kind: "token" | "wallet" | "contract";
   // Links from a pool list say it is a token, which also covers a brand new one the other look-ups miss.
   if (one(params.as) === "token") kind = "token";
-  else if (isEvmChain(chain)) kind = await evmKind(chain, address, presence.find((p) => p.chain === chain));
+  else if (!solana) kind = isEvmChain(chain) ? await evmKind(chain, address, presence.find((p) => p.chain === chain)) : "wallet";
   else kind = verifiedCoin("solana", address) || (await previewAddress(address)).kind === "token" ? "token" : "wallet";
 
   const repo = await getRepository();
   const wallet = await safe(() => repo.findWallet(chain, address), null);
   const token = (await safe(async () => (await (await getTokenRepository()).listTokens({ q: address, status: "all", pageSize: 5 })).items, [])).find((t) => t.address === address && t.chain === chain);
+  // One read of every network, started now and awaited only where it is shown: the header and the list stream in.
+  const scan = !solana && kind !== "token" ? scanPortfolio(address) : null;
   const t = await getT();
   const given = kind === "token" ? undefined : (await savedNames(chain, [address])).get(address);
   const identity = kind === "token" ? (await namesFor(chain, [address])).get(address) : undefined;
@@ -139,16 +144,17 @@ export default async function ExplorePage({ searchParams }: { searchParams?: Pro
               {cfg.mode === "demo" ? <Badge tone="bad"><T s={"synthetic"} /></Badge> : null}
             </div>
           </div>
-          {wallet || token ? null : (
-            <div className="flex flex-wrap items-start gap-2">
-              <QuickAdd chain={chain} address={address} mode={kind === "token" ? "token" : "wallet"} label={t(kind === "token" ? "Add this token" : "Add this wallet")} primary withName={kind !== "token"} />
+          {scan || !(wallet || token) ? (
+            <div className="ml-auto flex flex-col items-end gap-2">
+              {scan ? <Suspense fallback={<div className="h-14 w-28 animate-pulse rounded bg-raised" />}><NetWorthFigure scan={scan} /></Suspense> : null}
+              {wallet || token ? null : <QuickAdd chain={chain} address={address} mode={kind === "token" ? "token" : "wallet"} label={t(kind === "token" ? "Add this token" : "Add this wallet")} primary withName={kind !== "token"} />}
             </div>
-          )}
+          ) : null}
         </div>
         {kind === "contract" ? <p className="text-sm text-warn"><T s={"This is a contract (for example a pool, router or smart wallet), not one person’s account."} /></p> : null}
       </header>
 
-      {kind === "token" ? <ExploreToken here={here} flags={flags} /> : <ExploreWallet here={here} flags={flags} />}
+      {kind === "token" ? <ExploreToken here={here} flags={flags} /> : <ExploreWallet here={here} flags={flags} scan={scan} />}
     </div>
   );
 }

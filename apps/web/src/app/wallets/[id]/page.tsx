@@ -12,7 +12,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
-  EVM_CHAINS, isEvmChain, nativeSymbol, buildEntityIndex, matchThroughExchange, shortAddress, utcDay, LIFECYCLE_LABELS, type LifecycleHistoryEntry, type LifecycleState, type WalletLifecycleRecord } from "@smia/shared";
+  isEvmChain, nativeSymbol, buildEntityIndex, matchThroughExchange, shortAddress, utcDay, LIFECYCLE_LABELS, type LifecycleHistoryEntry, type LifecycleState, type WalletLifecycleRecord } from "@smia/shared";
 import { computeWalletUnrealizedPnl } from "@/lib/wallet-unrealized";
 import { computeWalletScoreV2 } from "@/lib/wallet-score-v2";
 import { getDiscoveryRepository, getRepository, getWalletLifecycleRepository } from "@/lib/repository";
@@ -20,8 +20,10 @@ import { getRuntimeConfig } from "@/lib/runtime-settings";
 import { LifecycleOverrideForm } from "@/components/lifecycle-override-form";
 import { toCandidateSummary, toProvenanceView, toStatusHistory } from "@/lib/provenance-view";
 import { getEvmTokenNames, getTokenNames } from "@/lib/token-names";
-import { getEvmBalances } from "@/lib/evm-read";
-import { MultiChainBalanceList } from "@/components/evm-panels";
+import { scanPortfolio } from "@/lib/portfolio";
+import { NetWorthFigure, PortfolioSection } from "@/components/portfolio-view";
+import { SectionSkeleton } from "@/components/section-skeleton";
+import { Suspense } from "react";
 import { EvmMoneyPanel } from "@/components/evm-intel";
 import { ManageEntry } from "@/components/manage-entry";
 import { WalletSummary } from "@/components/wallet-summary";
@@ -104,10 +106,8 @@ export default async function WalletProfilePage({ params, searchParams }: { para
   })();
   // Most recent first: these are the tokens the page shows.
   // Invented demo wallets are never looked up (reads happen in live mode only).
-  // Scan ALL EVM chains in parallel so the profile shows holdings everywhere.
-  const allChainBalances = isEvmChain(w.chain) && !w.isSynthetic
-    ? await Promise.all(EVM_CHAINS.map(async (chain) => ({ chain, balances: await getEvmBalances(chain, w.address) })))
-    : null;
+  // Every EVM network is read at once; the page does not wait for it: the figure and the list stream in.
+  const scan = isEvmChain(w.chain) && !w.isSynthetic ? scanPortfolio(w.address) : null;
   const tokens = isEvmChain(w.chain)
     // Most traded tokens first, so the summary at the top is always named.
     ? await getEvmTokenNames(w.chain, [...mostTraded(trades), ...trades.slice(0, 200).map((t) => t.quoteMint), ...edges.flatMap((e) => e.evidence.map((x) => x.asset))])
@@ -145,6 +145,7 @@ export default async function WalletProfilePage({ params, searchParams }: { para
         }
         actions={
           <>
+            {scan ? <Suspense fallback={<div className="h-14 w-28 animate-pulse rounded bg-raised" />}><NetWorthFigure scan={scan} /></Suspense> : null}
             <LiveRefresh seconds={60} />
             <Link className="btn btn-primary" href={isEvmChain(w.chain) ? `/entity/${w.address}?chain=${w.chain}` : `/entity/${w.address}`}><T s={"Full profile"} /></Link>
           </>
@@ -168,9 +169,9 @@ export default async function WalletProfilePage({ params, searchParams }: { para
       <WalletSummary trades={trades} edges={edges} address={w.address} tier={LIFECYCLE_LABELS[lifecycleState]} tokens={tokens} />
 
       {/* ── DeBank-style portfolio — full width, right after summary ── */}
-      {isEvmChain(w.chain) && allChainBalances ? (
-        <section className="card card-pad mb-4">
-          <MultiChainBalanceList results={allChainBalances} />
+      {scan ? (
+        <section className="card card-pad mb-4" aria-label="Portfolio">
+          <Suspense fallback={<SectionSkeleton lines={6} />}><PortfolioSection scan={scan} address={w.address} /></Suspense>
         </section>
       ) : null}
 

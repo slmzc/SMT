@@ -379,3 +379,6 @@ DeBank portfolio redesign
 
 ## Checkpoint v0.7.67 (2026-12-03)
 DeBank everywhere
+
+## Checkpoint v0.7.68 (2026-12-03)
+multi-chain scan + in-place sections

@@ -8,6 +8,7 @@ import { getRuntimeConfig } from "@/lib/runtime-settings";
 import { getTokenNames, getEvmTokenNames } from "@/lib/token-names";
 import { CopyButton } from "./copy-button";
 import { Identicon } from "./identicon";
+import { LiveLink } from "./live-link";
 import { Badge } from "./ui";
 import { ReadBar, type Here } from "./explore-parts";
 import { TokenLabel } from "./token-label";
@@ -99,7 +100,7 @@ function History({ here, moves, info, names, demo }: { here: Here; moves: Histor
 }
 
 /** Who this wallet sent to or received from. Every row opens that address; the path back is kept. */
-export async function ExploreLinks({ here, show, again }: { here: Here; show: boolean; again: boolean }) {
+export async function ExploreLinks({ here, show, again, inPlace = false }: { here: Here; show: boolean; again: boolean; inPlace?: boolean }) {
   const { chain, address, trail, next } = here;
   const stored = await loadLinks(chain, address, { read: show, again });
   const data = stored?.data;
@@ -116,7 +117,9 @@ export async function ExploreLinks({ here, show, again }: { here: Here; show: bo
       {!data ? (
         <>
           {show || again ? <p className="text-sm text-warn"><T s={"Not available: it needs live mode, the chain’s data key and remaining daily budget."} /></p> : null}
-          <a className="btn btn-primary" href={exploreHref({ chain, address }, trail, { links: "1" })}><T s={"Show connections and history"} /></a>
+          {inPlace
+            ? <LiveLink className="btn btn-primary" href={exploreHref({ chain, address }, trail, { links: "1" })}><T s={"Show connections and history"} /></LiveLink>
+            : <a className="btn btn-primary" href={exploreHref({ chain, address }, trail, { links: "1" })}><T s={"Show connections and history"} /></a>}
           <p className="text-xs text-muted">{chain === "solana" ? <T s={"Reads one page of recent transfers: 1 provider call."} /> : <T s={"Reads recent transfers in both directions: about 4 provider calls."} />}</p>
         </>
       ) : (
@@ -134,7 +137,7 @@ export async function ExploreLinks({ here, show, again }: { here: Here; show: bo
             <T s={"Observed transfers only. A transfer does not show that two addresses have one owner."} />{" "}
             {data.truncated ? <T s={"Older transfers were not read."} /> : null}
           </p>
-          <ReadBar stored={stored!} here={here} flag="links" />
+          <ReadBar stored={stored!} here={here} flag="links" inPlace={inPlace} />
         </>
       )}
     </section>

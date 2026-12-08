@@ -1867,4 +1867,9 @@ export const TA: Readonly<Record<string, string>> = {
   "no holdings": "வைத்திருப்புகள் இல்லை",
   "Add this token": "இந்த token ஐச் சேர்",
   "Name (optional)": "பெயர் (விருப்பம்)",
+  "more chains with holdings": "மேலும் இருப்பு உள்ள chains",
+  "Tokens with no market price": "சந்தை விலை இல்லாத tokens",
+  "Anyone can send an unwanted token to any address. These are not counted in the total.": "யார் வேண்டுமானாலும் எந்த address க்கும் தேவையற்ற token அனுப்பலாம். இவை மொத்தத்தில் சேர்க்கப்படவில்லை.",
+  "networks scanned": "networks ஸ்கேன் செய்யப்பட்டன",
+  "Recent trades and connections are read for Ethereum, Base, BNB Smart Chain and Robinhood Chain only.": "சமீபத்திய trades மற்றும் இணைப்புகள் Ethereum, Base, BNB Smart Chain, Robinhood Chain ஆகியவற்றுக்கு மட்டுமே படிக்கப்படும்.",
 };
