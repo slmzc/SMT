@@ -1,5 +1,5 @@
 import {
-  EVM_NATIVE, SOL_MINT, exploreHref, explorerTxUrl, isKnownCoin, nativeSymbol, shortAddress, verifiedCoin,
+  EVM_NATIVE, SOL_MINT, exploreHref, explorerTxUrl, isEvmChain, isKnownCoin, nativeSymbol, shortAddress, verifiedCoin,
   type Chain, type ExploreRef, type HistoryEntry, type LinkedAddress, type TokenIdentity,
 } from "@smia/shared";
 import { describeAddresses, loadLinks } from "@/lib/explore";
@@ -15,7 +15,9 @@ import { VerifiedBadge } from "./verified-badge";
 import { T } from "./t";
 
 export async function namesFor(chain: Chain, mints: readonly string[]): Promise<Map<string, TokenIdentity>> {
-  return chain === "solana" ? getTokenNames(mints) : getEvmTokenNames(chain, mints);
+  if (chain === "solana") return getTokenNames(mints);
+  if (isEvmChain(chain)) return getEvmTokenNames(chain, mints);
+  return new Map();
 }
 
 function Party({ p, chain, trail, info, contract, names }: {

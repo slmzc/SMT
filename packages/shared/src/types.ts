@@ -1,7 +1,27 @@
 import type { CandidateStatus } from "./discovery-types";
-export const CHAINS = ["solana", "base", "ethereum", "bnb", "robinhood"] as const;
+export const CHAINS = [
+  "solana", "ethereum", "base", "bnb", "polygon", "arbitrum", "optimism",
+  "avalanche", "linea", "scroll", "zksync", "gnosis", "mantle", "sonic",
+  "celo", "cronos", "sei", "metis", "mode", "berachain", "ronin",
+  "boba", "opbnb", "worldchain", "unichain", "apechain", "astar",
+  "kaia", "zetachain", "xlayer", "soneium", "abstract", "bob", "frax",
+  "flow", "hyperliquid", "lens", "monad", "megaeth", "ink", "zora",
+  "robinhood",
+] as const;
 export type Chain = (typeof CHAINS)[number];
-export const CHAIN_NAMES: Record<Chain, string> = { solana: "Solana", base: "Base", ethereum: "Ethereum", bnb: "BNB Smart Chain", robinhood: "Robinhood Chain" };
+export const CHAIN_NAMES: Record<Chain, string> = {
+  solana: "Solana", ethereum: "Ethereum", base: "Base", bnb: "BNB Smart Chain",
+  polygon: "Polygon", arbitrum: "Arbitrum", optimism: "Optimism",
+  avalanche: "Avalanche", linea: "Linea", scroll: "Scroll", zksync: "zkSync Era",
+  gnosis: "Gnosis", mantle: "Mantle", sonic: "Sonic", celo: "Celo",
+  cronos: "Cronos", sei: "Sei", metis: "Metis", mode: "Mode",
+  berachain: "Berachain", ronin: "Ronin", boba: "Boba", opbnb: "opBNB",
+  worldchain: "World Chain", unichain: "Unichain", apechain: "ApeChain",
+  astar: "Astar", kaia: "Kaia", zetachain: "ZetaChain", xlayer: "X Layer",
+  soneium: "Soneium", abstract: "Abstract", bob: "BOB", frax: "Fraxtal",
+  flow: "Flow", hyperliquid: "Hyperliquid", lens: "Lens", monad: "Monad",
+  megaeth: "MegaETH", ink: "Ink", zora: "Zora", robinhood: "Robinhood Chain",
+};
 /** DexScreener's name for a chain. */
 export const dexSlug = (chain: string) => (chain === "bnb" ? "bsc" : chain);
 

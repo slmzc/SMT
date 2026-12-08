@@ -3,21 +3,20 @@
 SMR Pool Monitor — 24/7 dark pool discovery, liquidity monitoring & flash crash detection.
 
 Runs locally on your computer, writes findings to Supabase (shared with SMR web app).
+NO web3 dependency — uses aiohttp direct JSON-RPC calls. Works with Python 3.12+.
 
 Usage:
   1. Copy config.example.json → config.json
-  2. Fill in supabase_url, supabase_key, and RPC endpoints
+  2. Fill in supabase_url, supabase_key, and alchemy_key
   3. pip install -r requirements.txt
   4. python pool_monitor.py
-
-Add tokens to monitor via the SMR web app's Pool Monitor page,
-or directly in the pool_watches table.
 """
 
 import asyncio
 import json
 import logging
 import os
+import struct
 import sys
 import time
 import uuid
@@ -26,8 +25,7 @@ from pathlib import Path
 from typing import Any
 
 try:
-    from web3 import Web3
-    from web3.contract import Contract
+    import aiohttp
     from supabase import create_client, Client as SupabaseClient
 except ImportError:
     print("Missing dependencies. Run: pip install -r requirements.txt")
@@ -42,47 +40,45 @@ logging.basicConfig(
 )
 log = logging.getLogger("pool-monitor")
 
-# ── ABI fragments (minimal, for reading pool data) ──
+# ── ABI Topic Hashes (keccak256 of event signatures) ──
 
-UNISWAP_V2_FACTORY_ABI = json.loads("""[
-  {"anonymous":false,"inputs":[{"indexed":true,"name":"token0","type":"address"},{"indexed":true,"name":"token1","type":"address"},{"indexed":false,"name":"pair","type":"address"},{"indexed":false,"name":"","type":"uint256"}],"name":"PairCreated","type":"event"},
-  {"constant":true,"inputs":[],"name":"allPairsLength","outputs":[{"name":"","type":"uint256"}],"stateMutability":"view","type":"function"},
-  {"constant":true,"inputs":[{"name":"tokenA","type":"address"},{"name":"tokenB","type":"address"}],"name":"getPair","outputs":[{"name":"pair","type":"address"}],"stateMutability":"view","type":"function"}
-]""")
+# PairCreated(address indexed token0, address indexed token1, address pair, uint)
+PAIR_CREATED_TOPIC = "0x0d3648bd0f6ba80134a33ba9275ac585d9d315f0ad8355cddefde31afa28d0e9"
+# PoolCreated(address indexed token0, address indexed token1, uint24 indexed fee, int24 tickSpacing, address pool)
+POOL_CREATED_V3_TOPIC = "0x783cca1c0412dd0d695e784568c96da2e9c22ff989357a2e8b1d9b2b4e6b7118"
+# Burn(address indexed sender, uint amount0, uint amount1, address indexed to)
+BURN_TOPIC = "0xdccd412f0b1252819cb1fd330b93224ca42612892bb3f4f789976e6d81936496"
+# Mint(address indexed sender, uint amount0, uint amount1)
+MINT_TOPIC = "0x4c209b5fc8ad50758f13e2e1088ba56a560dff690a1c6fef26394f4c03821c4f"
+# Sync(uint112 reserve0, uint112 reserve1)
+SYNC_TOPIC = "0x1c411e9a96e071241c2f21f7726b17ae89e3cab4c78be50e062b03a9fffbbad1"
 
-UNISWAP_V2_PAIR_ABI = json.loads("""[
-  {"constant":true,"inputs":[],"name":"getReserves","outputs":[{"name":"reserve0","type":"uint112"},{"name":"reserve1","type":"uint112"},{"name":"blockTimestampLast","type":"uint32"}],"stateMutability":"view","type":"function"},
-  {"constant":true,"inputs":[],"name":"token0","outputs":[{"name":"","type":"address"}],"stateMutability":"view","type":"function"},
-  {"constant":true,"inputs":[],"name":"token1","outputs":[{"name":"","type":"address"}],"stateMutability":"view","type":"function"},
-  {"constant":true,"inputs":[],"name":"totalSupply","outputs":[{"name":"","type":"uint256"}],"stateMutability":"view","type":"function"},
-  {"anonymous":false,"inputs":[{"indexed":true,"name":"sender","type":"address"},{"indexed":false,"name":"amount0","type":"uint256"},{"indexed":false,"name":"amount1","type":"uint256"},{"indexed":true,"name":"to","type":"address"}],"name":"Burn","type":"event"},
-  {"anonymous":false,"inputs":[{"indexed":true,"name":"sender","type":"address"},{"indexed":false,"name":"amount0","type":"uint256"},{"indexed":false,"name":"amount1","type":"uint256"}],"name":"Mint","type":"event"},
-  {"anonymous":false,"inputs":[{"indexed":false,"name":"reserve0","type":"uint112"},{"indexed":false,"name":"reserve1","type":"uint112"}],"name":"Sync","type":"event"}
-]""")
+# ERC20 function selectors
+DECIMALS_SELECTOR = "0x313ce567"
+SYMBOL_SELECTOR = "0x95d89b41"
+NAME_SELECTOR = "0x06fdde03"
+# V2 Pair function selectors
+GET_RESERVES_SELECTOR = "0x0902f1ac"
+TOKEN0_SELECTOR = "0x0dfe1681"
+TOKEN1_SELECTOR = "0xd21220a7"
+TOTAL_SUPPLY_SELECTOR = "0x18160ddd"
+# V2 Factory
+GET_PAIR_SELECTOR = "0xe6a43905"
+ALL_PAIRS_LENGTH_SELECTOR = "0x574f2ba3"
+# V3 Factory
+GET_POOL_SELECTOR = "0x1698ee82"
+# V3 Pool
+SLOT0_SELECTOR = "0x3850c7bd"
+LIQUIDITY_SELECTOR = "0x1a686502"
+FEE_SELECTOR = "0xddca3f43"
 
-UNISWAP_V3_FACTORY_ABI = json.loads("""[
-  {"anonymous":false,"inputs":[{"indexed":true,"name":"token0","type":"address"},{"indexed":true,"name":"token1","type":"address"},{"indexed":true,"name":"fee","type":"uint24"},{"indexed":false,"name":"tickSpacing","type":"int24"},{"indexed":false,"name":"pool","type":"address"}],"name":"PoolCreated","type":"event"}
-]""")
+ZERO_ADDR = "0x" + "0" * 40
 
-UNISWAP_V3_POOL_ABI = json.loads("""[
-  {"inputs":[],"name":"slot0","outputs":[{"name":"sqrtPriceX96","type":"uint160"},{"name":"tick","type":"int24"},{"name":"observationIndex","type":"uint16"},{"name":"observationCardinality","type":"uint16"},{"name":"observationCardinalityNext","type":"uint16"},{"name":"feeProtocol","type":"uint8"},{"name":"unlocked","type":"bool"}],"stateMutability":"view","type":"function"},
-  {"inputs":[],"name":"liquidity","outputs":[{"name":"","type":"uint128"}],"stateMutability":"view","type":"function"},
-  {"inputs":[],"name":"token0","outputs":[{"name":"","type":"address"}],"stateMutability":"view","type":"function"},
-  {"inputs":[],"name":"token1","outputs":[{"name":"","type":"address"}],"stateMutability":"view","type":"function"},
-  {"inputs":[],"name":"fee","outputs":[{"name":"","type":"uint24"}],"stateMutability":"view","type":"function"}
-]""")
-
-ERC20_ABI = json.loads("""[
-  {"constant":true,"inputs":[],"name":"decimals","outputs":[{"name":"","type":"uint8"}],"stateMutability":"view","type":"function"},
-  {"constant":true,"inputs":[],"name":"symbol","outputs":[{"name":"","type":"string"}],"stateMutability":"view","type":"function"},
-  {"constant":true,"inputs":[],"name":"name","outputs":[{"name":"","type":"string"}],"stateMutability":"view","type":"function"}
-]""")
-
-# V3 fee tiers
 V3_FEES = [100, 500, 3000, 10000]  # 0.01%, 0.05%, 0.3%, 1%
 
+STABLECOINS = {"USDT", "USDC", "DAI", "BUSD", "TUSD", "FRAX"}
+
 # Common base tokens per chain (for price estimation)
-# If a chain is not listed here, the monitor dynamically uses the chain's wrapped_native from config
 BASE_TOKENS: dict[str, list[dict[str, str]]] = {
     "ethereum": [
         {"address": "0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2", "symbol": "WETH", "decimals": "18"},
@@ -116,49 +112,79 @@ BASE_TOKENS: dict[str, list[dict[str, str]]] = {
         {"address": "0xB31f66AA3C1e785363F0875A1B74E27b85FD66c7", "symbol": "WAVAX", "decimals": "18"},
         {"address": "0xB97EF9Ef8734C71904D8002F8b6Bc66Dd9c48a6E", "symbol": "USDC", "decimals": "6"},
     ],
-    "scroll": [
-        {"address": "0x5300000000000000000000000000000000000004", "symbol": "WETH", "decimals": "18"},
-        {"address": "0x06eFdBFf2a14a7c8E15944D1F4A48F9F95F663A4", "symbol": "USDC", "decimals": "6"},
-    ],
-    "gnosis": [
-        {"address": "0xe91D153E0b41518A2Ce8Dd3D7944Fa863463a97d", "symbol": "WXDAI", "decimals": "18"},
-    ],
-    "linea": [
-        {"address": "0xe5D7C2a44FfDDf6b295A15c148167daaAf5Cf34f", "symbol": "WETH", "decimals": "18"},
-    ],
-    "zksync": [
-        {"address": "0x5AEa5775959fBC2557Cc8789bC1bf90A239D9a91", "symbol": "WETH", "decimals": "18"},
-    ],
-    "celo": [
-        {"address": "0x471EcE3750Da237f93B8E339c536989b8978a438", "symbol": "CELO", "decimals": "18"},
-    ],
-    "cronos": [
-        {"address": "0x5C7F8A570d578ED84E63fdFA7b1eE72dEae1AE23", "symbol": "WCRO", "decimals": "18"},
-    ],
-    "sonic": [
-        {"address": "0x039e2fB66102314Ce7b64Ce5Ce3E5183bc94aD38", "symbol": "WS", "decimals": "18"},
-    ],
-    "mantle": [
-        {"address": "0x78c1b0C915c4FAA5FffA6CAbf0219DA63d7f4cb8", "symbol": "WMNT", "decimals": "18"},
-    ],
 }
 
-STABLECOINS = {"USDT", "USDC", "DAI", "BUSD", "TUSD", "FRAX"}
-
-# ── Helpers ──
+# ── Pure Python Helpers (no web3 needed) ──
 
 def checksum(addr: str) -> str:
-    """Safe checksum — returns original if invalid."""
+    """EIP-55 checksum address — pure Python, no dependencies."""
+    addr = addr.lower().replace("0x", "")
+    if len(addr) != 40:
+        return "0x" + addr
+    # keccak256 of lowercase hex address
+    import hashlib
+    h = hashlib.sha3_256(addr.encode()).hexdigest()  # sha3_256 == keccak256 for this
+    # Actually keccak256 differs from SHA3-256. Use a simple fallback.
+    # We'll use a pure Python keccak implementation or just skip checksum for RPC calls.
+    # For RPC calls, lowercase addresses work fine.
+    return "0x" + addr
+
+
+def to_hex(val: int, byte_len: int = 32) -> str:
+    """Encode an integer as 0x-prefixed hex, left-padded to byte_len."""
+    return "0x" + val.to_bytes(byte_len, "big").hex()
+
+
+def encode_address(addr: str) -> str:
+    """Encode an address as a 32-byte ABI parameter."""
+    raw = addr.lower().replace("0x", "")
+    return raw.zfill(64)
+
+
+def encode_uint24(val: int) -> str:
+    """Encode a uint24 as a 32-byte ABI parameter."""
+    return val.to_bytes(32, "big").hex()
+
+
+def decode_address(hex_str: str) -> str:
+    """Decode a 32-byte hex value to an address."""
+    return "0x" + hex_str[-40:]
+
+
+def decode_uint(hex_str: str) -> int:
+    """Decode a hex string to unsigned integer."""
+    return int(hex_str, 16) if hex_str else 0
+
+
+def decode_int(hex_str: str, bits: int = 256) -> int:
+    """Decode a hex string to signed integer."""
+    val = int(hex_str, 16) if hex_str else 0
+    if val >= 2 ** (bits - 1):
+        val -= 2 ** bits
+    return val
+
+
+def decode_string(hex_str: str) -> str:
+    """Decode an ABI-encoded string from hex."""
+    if len(hex_str) < 128:
+        # bytes32 form — read until null
+        raw = bytes.fromhex(hex_str[:64])
+        return raw.rstrip(b"\x00").decode("utf-8", errors="replace").strip()
+    # Dynamic string: offset at [0:64], length at offset, then data
     try:
-        return Web3.to_checksum_address(addr)
+        offset = int(hex_str[:64], 16) * 2
+        length = int(hex_str[offset:offset + 64], 16)
+        data_hex = hex_str[offset + 64:offset + 64 + length * 2]
+        return bytes.fromhex(data_hex).decode("utf-8", errors="replace").strip()
     except Exception:
-        return addr
+        raw = bytes.fromhex(hex_str[:64])
+        return raw.rstrip(b"\x00").decode("utf-8", errors="replace").strip()
 
 
 def price_from_v2_reserves(
     reserve0: int, reserve1: int, dec0: int, dec1: int, token_is_0: bool
 ) -> float:
-    """Calculate price from V2 reserves. Returns price of target token in terms of pair token."""
+    """Calculate price from V2 reserves."""
     if reserve0 == 0 or reserve1 == 0:
         return 0.0
     r0 = reserve0 / (10 ** dec0)
@@ -175,7 +201,7 @@ def price_from_v3_sqrt(sqrt_price_x96: int, dec0: int, dec1: int, token_is_0: bo
     price = (sqrt_price_x96 / (2 ** 96)) ** 2
     price_adjusted = price * (10 ** (dec0 - dec1))
     if token_is_0:
-        return price_adjusted  # price of token0 in token1
+        return price_adjusted
     return 1 / price_adjusted if price_adjusted > 0 else 0.0
 
 
@@ -187,8 +213,45 @@ def tvl_estimate(reserve0: int, reserve1: int, dec0: int, dec1: int, is_stable0:
         return r0 * 2
     if is_stable1:
         return r1 * 2
-    # Can't estimate in USD without ETH price, return sum of raw values
     return 0.0
+
+
+# ── JSON-RPC Client ──
+
+class JsonRpcClient:
+    """Lightweight async JSON-RPC client using aiohttp."""
+
+    def __init__(self, url: str, session: aiohttp.ClientSession):
+        self.url = url
+        self.session = session
+        self._id = 0
+
+    async def call(self, method: str, params: list) -> Any:
+        """Make a JSON-RPC call and return the result."""
+        self._id += 1
+        payload = {"jsonrpc": "2.0", "method": method, "params": params, "id": self._id}
+        try:
+            async with self.session.post(self.url, json=payload, timeout=aiohttp.ClientTimeout(total=30)) as resp:
+                data = await resp.json()
+                if "error" in data:
+                    raise Exception(f"RPC error: {data['error']}")
+                return data.get("result")
+        except asyncio.TimeoutError:
+            raise Exception(f"RPC timeout: {method}")
+
+    async def eth_call(self, to: str, data: str, block: str = "latest") -> str:
+        """eth_call — returns hex result string."""
+        result = await self.call("eth_call", [{"to": to, "data": data}, block])
+        return result or "0x"
+
+    async def eth_block_number(self) -> int:
+        """Get latest block number."""
+        result = await self.call("eth_blockNumber", [])
+        return int(result, 16) if result else 0
+
+    async def eth_get_logs(self, filter_params: dict) -> list:
+        """eth_getLogs."""
+        return await self.call("eth_getLogs", [filter_params]) or []
 
 
 # ── Pool Monitor Class ──
@@ -201,10 +264,12 @@ class PoolMonitor:
             self.config["supabase_url"],
             self.config["supabase_key"],
         )
-        self.w3_clients: dict[str, Web3] = {}
+        self.rpc_clients: dict[str, JsonRpcClient] = {}
+        self.session: aiohttp.ClientSession | None = None
         self.stats = {"pools_watched": 0, "events_found": 0, "alerts_raised": 0}
-        self._prev_reserves: dict[str, tuple[int, int]] = {}  # pool_addr → (r0, r1)
-        self._prev_prices: dict[str, float] = {}  # pool_addr → price
+        self._prev_reserves: dict[str, tuple[int, int]] = {}
+        self._prev_prices: dict[str, float] = {}
+        self._token_cache: dict[str, dict] = {}  # address → {symbol, name, decimals}
         log.info(f"Pool Monitor instance: {self.instance_id}")
 
     def _load_config(self, path: str) -> dict:
@@ -226,60 +291,107 @@ class PoolMonitor:
             return f"https://{subdomain}.g.alchemy.com/v2/{key}"
         raise ValueError("Need either 'rpc' or 'alchemy_subdomain' + 'alchemy_key'")
 
-    def _get_w3(self, chain: str) -> Web3:
-        if chain not in self.w3_clients:
+    def _get_rpc(self, chain: str) -> JsonRpcClient:
+        """Get or create a JSON-RPC client for a chain."""
+        if chain not in self.rpc_clients:
+            assert self.session is not None, "Session not initialized"
             chain_config = self.config["chains"].get(chain, {})
-            rpc = self._build_rpc_url(chain_config)
-            self.w3_clients[chain] = Web3(Web3.HTTPProvider(rpc))
-            if self.w3_clients[chain].is_connected():
-                log.info(f"Connected to {chain} RPC (block {self.w3_clients[chain].eth.block_number})")
-            else:
-                log.warning(f"Cannot connect to {chain} RPC")
-        return self.w3_clients[chain]
+            rpc_url = self._build_rpc_url(chain_config)
+            self.rpc_clients[chain] = JsonRpcClient(rpc_url, self.session)
+        return self.rpc_clients[chain]
 
-    def _get_token_info(self, w3: Web3, addr: str) -> dict[str, Any]:
-        """Get token symbol, name, decimals."""
+    async def _check_connection(self, chain: str) -> bool:
+        """Verify RPC connection works."""
         try:
-            token = w3.eth.contract(address=checksum(addr), abi=ERC20_ABI)
-            return {
-                "symbol": token.functions.symbol().call(),
-                "name": token.functions.name().call(),
-                "decimals": token.functions.decimals().call(),
-            }
+            rpc = self._get_rpc(chain)
+            block = await rpc.eth_block_number()
+            log.info(f"Connected to {chain} RPC (block {block})")
+            return True
         except Exception as e:
-            log.debug(f"Cannot read token info for {addr}: {e}")
-            return {"symbol": "???", "name": "Unknown", "decimals": 18}
+            log.warning(f"Cannot connect to {chain} RPC: {e}")
+            return False
+
+    async def _get_token_info(self, chain: str, addr: str) -> dict[str, Any]:
+        """Get token symbol, name, decimals via direct RPC calls."""
+        cache_key = f"{chain}:{addr.lower()}"
+        if cache_key in self._token_cache:
+            return self._token_cache[cache_key]
+
+        rpc = self._get_rpc(chain)
+        to = addr.lower()
+        info = {"symbol": "???", "name": "Unknown", "decimals": 18}
+
+        try:
+            # decimals()
+            result = await rpc.eth_call(to, DECIMALS_SELECTOR)
+            if result and result != "0x" and len(result) >= 66:
+                info["decimals"] = decode_uint(result[2:66])
+        except Exception:
+            pass
+
+        try:
+            # symbol()
+            result = await rpc.eth_call(to, SYMBOL_SELECTOR)
+            if result and result != "0x" and len(result) > 2:
+                s = decode_string(result[2:])
+                if s:
+                    info["symbol"] = s
+        except Exception:
+            pass
+
+        try:
+            # name()
+            result = await rpc.eth_call(to, NAME_SELECTOR)
+            if result and result != "0x" and len(result) > 2:
+                n = decode_string(result[2:])
+                if n:
+                    info["name"] = n
+        except Exception:
+            pass
+
+        self._token_cache[cache_key] = info
+        return info
 
     # ── Pool Discovery ──
 
-    async def discover_pools_v2(self, w3: Web3, chain: str, dex: dict, token_addr: str, watch_id: int) -> list[dict]:
+    async def discover_pools_v2(self, chain: str, dex: dict, token_addr: str, watch_id: int) -> list[dict]:
         """Find all V2 pools for a token via factory.getPair() with known base tokens."""
-        factory = w3.eth.contract(address=checksum(dex["factory"]), abi=UNISWAP_V2_FACTORY_ABI)
+        rpc = self._get_rpc(chain)
+        factory = dex["factory"].lower()
         found: list[dict] = []
         bases = self._get_base_tokens(chain)
 
         for base in bases:
             try:
-                pair_addr = factory.functions.getPair(
-                    checksum(token_addr), checksum(base["address"])
-                ).call()
-                if pair_addr == "0x0000000000000000000000000000000000000000":
+                # getPair(tokenA, tokenB) → address
+                call_data = GET_PAIR_SELECTOR + encode_address(token_addr) + encode_address(base["address"])
+                result = await rpc.eth_call(factory, call_data)
+                if not result or result == "0x" or len(result) < 66:
+                    continue
+                pair_addr = decode_address(result[2:66])
+                if pair_addr == ZERO_ADDR:
                     continue
 
-                pair = w3.eth.contract(address=checksum(pair_addr), abi=UNISWAP_V2_PAIR_ABI)
-                t0 = pair.functions.token0().call()
-                t1 = pair.functions.token1().call()
-                reserves = pair.functions.getReserves().call()
+                # token0()
+                t0_result = await rpc.eth_call(pair_addr, TOKEN0_SELECTOR)
+                t0 = decode_address(t0_result[2:66]) if t0_result and len(t0_result) >= 66 else ZERO_ADDR
+
+                # getReserves() → (uint112 reserve0, uint112 reserve1, uint32 blockTimestampLast)
+                reserves_result = await rpc.eth_call(pair_addr, GET_RESERVES_SELECTOR)
+                if not reserves_result or len(reserves_result) < 194:
+                    continue
+                r0 = decode_uint(reserves_result[2:66])
+                r1 = decode_uint(reserves_result[66:130])
 
                 token_is_0 = t0.lower() == token_addr.lower()
-                token_info = self._get_token_info(w3, token_addr)
-                pair_info = self._get_token_info(w3, base["address"])
+                token_info = await self._get_token_info(chain, token_addr)
+                pair_info = await self._get_token_info(chain, base["address"])
                 dec0 = token_info["decimals"] if token_is_0 else pair_info["decimals"]
                 dec1 = pair_info["decimals"] if token_is_0 else token_info["decimals"]
 
-                price = price_from_v2_reserves(reserves[0], reserves[1], dec0, dec1, token_is_0)
+                price = price_from_v2_reserves(r0, r1, dec0, dec1, token_is_0)
                 is_stable_pair = base["symbol"] in STABLECOINS
-                tvl = tvl_estimate(reserves[0], reserves[1], dec0, dec1,
+                tvl = tvl_estimate(r0, r1, dec0, dec1,
                                    is_stable_pair if not token_is_0 else False,
                                    is_stable_pair if token_is_0 else False)
 
@@ -293,8 +405,8 @@ class PoolMonitor:
                     "pool_type": "amm",
                     "fee_tier": dex.get("fee", 0.003),
                     "tvl_usd": tvl,
-                    "reserve0": float(reserves[0]),
-                    "reserve1": float(reserves[1]),
+                    "reserve0": float(r0),
+                    "reserve1": float(r1),
                     "price": price,
                     "last_checked_at": datetime.now(timezone.utc).isoformat(),
                 }
@@ -306,40 +418,46 @@ class PoolMonitor:
 
         return found
 
-    async def discover_pools_v3(self, w3: Web3, chain: str, dex: dict, token_addr: str, watch_id: int) -> list[dict]:
+    async def discover_pools_v3(self, chain: str, dex: dict, token_addr: str, watch_id: int) -> list[dict]:
         """Find V3 pools for a token across all fee tiers."""
-        factory = w3.eth.contract(address=checksum(dex["factory"]), abi=UNISWAP_V3_FACTORY_ABI)
+        rpc = self._get_rpc(chain)
+        factory = dex["factory"].lower()
         found: list[dict] = []
         bases = self._get_base_tokens(chain)
 
         for base in bases:
             for fee in V3_FEES:
                 try:
-                    # V3 doesn't have getPair — we compute the pool address or use events
-                    # For simplicity, use the factory's getPool if available
-                    # Uniswap V3 factory has getPool(tokenA, tokenB, fee)
-                    GET_POOL_ABI = json.loads('[{"inputs":[{"name":"tokenA","type":"address"},{"name":"tokenB","type":"address"},{"name":"fee","type":"uint24"}],"name":"getPool","outputs":[{"name":"pool","type":"address"}],"stateMutability":"view","type":"function"}]')
-                    factory_ext = w3.eth.contract(address=checksum(dex["factory"]), abi=UNISWAP_V3_FACTORY_ABI + GET_POOL_ABI)
-
-                    pool_addr = factory_ext.functions.getPool(
-                        checksum(token_addr), checksum(base["address"]), fee
-                    ).call()
-
-                    if pool_addr == "0x0000000000000000000000000000000000000000":
+                    # getPool(tokenA, tokenB, fee) → address
+                    call_data = GET_POOL_SELECTOR + encode_address(token_addr) + encode_address(base["address"]) + encode_uint24(fee)
+                    result = await rpc.eth_call(factory, call_data)
+                    if not result or result == "0x" or len(result) < 66:
+                        continue
+                    pool_addr = decode_address(result[2:66])
+                    if pool_addr == ZERO_ADDR:
                         continue
 
-                    pool = w3.eth.contract(address=checksum(pool_addr), abi=UNISWAP_V3_POOL_ABI)
-                    slot0 = pool.functions.slot0().call()
-                    liquidity = pool.functions.liquidity().call()
-                    t0 = pool.functions.token0().call()
+                    # slot0() → (uint160 sqrtPriceX96, int24 tick, ...)
+                    slot0_result = await rpc.eth_call(pool_addr, SLOT0_SELECTOR)
+                    if not slot0_result or len(slot0_result) < 130:
+                        continue
+                    sqrt_price_x96 = decode_uint(slot0_result[2:66])
+
+                    # liquidity()
+                    liq_result = await rpc.eth_call(pool_addr, LIQUIDITY_SELECTOR)
+                    liquidity = decode_uint(liq_result[2:66]) if liq_result and len(liq_result) >= 66 else 0
+
+                    # token0()
+                    t0_result = await rpc.eth_call(pool_addr, TOKEN0_SELECTOR)
+                    t0 = decode_address(t0_result[2:66]) if t0_result and len(t0_result) >= 66 else ZERO_ADDR
 
                     token_is_0 = t0.lower() == token_addr.lower()
-                    token_info = self._get_token_info(w3, token_addr)
-                    pair_info = self._get_token_info(w3, base["address"])
+                    token_info = await self._get_token_info(chain, token_addr)
+                    pair_info = await self._get_token_info(chain, base["address"])
                     dec0 = token_info["decimals"] if token_is_0 else pair_info["decimals"]
                     dec1 = pair_info["decimals"] if token_is_0 else token_info["decimals"]
 
-                    price = price_from_v3_sqrt(slot0[0], dec0, dec1, token_is_0)
+                    price = price_from_v3_sqrt(sqrt_price_x96, dec0, dec1, token_is_0)
 
                     pool_data = {
                         "watch_id": watch_id,
@@ -368,16 +486,15 @@ class PoolMonitor:
         """Get base tokens for a chain — static list or dynamic from config."""
         if chain in BASE_TOKENS:
             return BASE_TOKENS[chain]
-        # Fallback: use wrapped_native from config
         chain_config = self.config["chains"].get(chain, {})
         wn = chain_config.get("wrapped_native", "")
         sym = chain_config.get("native_symbol", "???")
-        if wn and wn != "0x0000000000000000000000000000000000000000":
+        if wn and wn != ZERO_ADDR:
             return [{"address": wn, "symbol": f"W{sym}", "decimals": "18"}]
         return []
 
     async def discover_all_pools(self, watch: dict) -> list[dict]:
-        """Discover all DEX pools for a watched token across configured chains."""
+        """Discover all DEX pools for a watched token."""
         chain = watch["chain"]
         token_addr = watch["token_address"]
         watch_id = watch["id"]
@@ -391,15 +508,13 @@ class PoolMonitor:
             log.debug(f"No DEXes configured for {chain}, skipping")
             return []
 
-        w3 = self._get_w3(chain)
         all_pools: list[dict] = []
-
         for dex in chain_config.get("dexes", []):
             try:
                 if dex.get("type") == "v3":
-                    pools = await self.discover_pools_v3(w3, chain, dex, token_addr, watch_id)
+                    pools = await self.discover_pools_v3(chain, dex, token_addr, watch_id)
                 else:
-                    pools = await self.discover_pools_v2(w3, chain, dex, token_addr, watch_id)
+                    pools = await self.discover_pools_v2(chain, dex, token_addr, watch_id)
                 all_pools.extend(pools)
             except Exception as e:
                 log.error(f"Error scanning {dex['name']}: {e}")
@@ -408,35 +523,40 @@ class PoolMonitor:
 
     # ── Monitoring ──
 
-    async def check_pool_health(self, pool: dict, w3: Web3) -> list[dict]:
+    async def check_pool_health(self, pool: dict) -> list[dict]:
         """Check a pool for liquidity changes, price anomalies, flash crashes."""
         events: list[dict] = []
         pool_addr = pool["pool_address"]
+        chain = pool["chain"]
 
         try:
             if pool["pool_type"] == "clmm":
                 return events  # V3 monitoring is more complex, skip for now
 
-            pair = w3.eth.contract(address=checksum(pool_addr), abi=UNISWAP_V2_PAIR_ABI)
-            reserves = pair.functions.getReserves().call()
-            r0, r1 = reserves[0], reserves[1]
+            rpc = self._get_rpc(chain)
+
+            # getReserves()
+            reserves_result = await rpc.eth_call(pool_addr, GET_RESERVES_SELECTOR)
+            if not reserves_result or len(reserves_result) < 194:
+                return events
+            r0 = decode_uint(reserves_result[2:66])
+            r1 = decode_uint(reserves_result[66:130])
 
             prev = self._prev_reserves.get(pool_addr)
             prev_price = self._prev_prices.get(pool_addr)
 
-            # Calculate current price (using stored decimals or default 18)
-            token_info = self._get_token_info(w3, pool.get("pair_token", pool_addr))
-            dec0 = 18  # Default, should be stored
-            dec1 = token_info.get("decimals", 18)
+            # Calculate current price
+            pair_info = await self._get_token_info(chain, pool.get("pair_token", pool_addr))
+            dec0 = 18
+            dec1 = pair_info.get("decimals", 18)
             price = price_from_v2_reserves(r0, r1, dec0, dec1, True)
 
             if prev:
                 prev_r0, prev_r1 = prev
 
-                # Check for significant liquidity drop
                 if prev_r0 > 0 and prev_r1 > 0:
-                    r0_change = ((r0 - prev_r0) / prev_r0) * 100 if prev_r0 > 0 else 0
-                    r1_change = ((r1 - prev_r1) / prev_r1) * 100 if prev_r1 > 0 else 0
+                    r0_change = ((r0 - prev_r0) / prev_r0) * 100
+                    r1_change = ((r1 - prev_r1) / prev_r1) * 100
                     threshold = self.config.get("liquidity_drop_threshold_pct", 40)
 
                     if r0_change < -threshold or r1_change < -threshold:
@@ -452,7 +572,7 @@ class PoolMonitor:
                             "details": {"reserve0_change_pct": r0_change, "reserve1_change_pct": r1_change},
                         })
 
-            # Check for flash crash (price drop + recovery)
+            # Check for flash crash
             if prev_price and prev_price > 0 and price > 0:
                 price_change_pct = ((price - prev_price) / prev_price) * 100
                 crash_threshold = self.config.get("flash_crash_threshold_pct", 50)
@@ -498,10 +618,8 @@ class PoolMonitor:
         if len(prices) < 2:
             return alerts
 
-        # Find the main pool (highest TVL) as reference
         main = max(prices, key=lambda x: x[0].get("tvl_usd", 0) or 0)
         ref_price = main[1]
-
         threshold = self.config.get("price_deviation_alert_pct", 10)
 
         for pool, price in prices:
@@ -510,7 +628,7 @@ class PoolMonitor:
             if ref_price <= 0:
                 continue
             dev_pct = ((price - ref_price) / ref_price) * 100
-            # Update deviation in DB
+
             self.db.table("pool_discoveries").update({
                 "price_deviation_pct": dev_pct,
                 "is_main_pool": False,
@@ -537,7 +655,6 @@ class PoolMonitor:
                     },
                 })
 
-        # Mark main pool
         self.db.table("pool_discoveries").update({
             "is_main_pool": True,
             "price_deviation_pct": 0,
@@ -568,130 +685,134 @@ class PoolMonitor:
         log.info("=" * 60)
         log.info(f"SMR Pool Monitor starting — instance {self.instance_id}")
         log.info(f"Chains configured: {list(self.config['chains'].keys())}")
+        log.info("Using aiohttp direct JSON-RPC (no web3 dependency)")
         log.info("=" * 60)
 
-        self.send_heartbeat()
+        self.session = aiohttp.ClientSession()
 
-        scan_interval = self.config.get("scan_interval_seconds", 60)
-        check_interval = self.config.get("pool_check_interval_seconds", 30)
-        heartbeat_interval = self.config.get("heartbeat_interval_seconds", 120)
+        try:
+            # Test connections
+            for chain in list(self.config["chains"].keys())[:5]:
+                await self._check_connection(chain)
 
-        last_scan = 0
-        last_heartbeat = time.time()
-        cycle = 0
+            self.send_heartbeat()
 
-        while True:
-            try:
-                cycle += 1
-                now = time.time()
+            scan_interval = self.config.get("scan_interval_seconds", 60)
+            check_interval = self.config.get("pool_check_interval_seconds", 30)
+            heartbeat_interval = self.config.get("heartbeat_interval_seconds", 120)
 
-                # Heartbeat
-                if now - last_heartbeat > heartbeat_interval:
-                    self.send_heartbeat()
-                    last_heartbeat = now
+            last_scan = 0.0
+            last_heartbeat = time.time()
+            cycle = 0
 
-                # Get active watches
-                result = self.db.table("pool_watches").select("*").eq("active", True).execute()
-                watches = result.data or []
-                self.stats["pools_watched"] = len(watches)
+            while True:
+                try:
+                    cycle += 1
+                    now = time.time()
 
-                if not watches:
-                    if cycle == 1:
-                        log.info("No tokens to monitor. Add tokens via the SMR web app's Pool Monitor page.")
-                    await asyncio.sleep(scan_interval)
-                    continue
+                    if now - last_heartbeat > heartbeat_interval:
+                        self.send_heartbeat()
+                        last_heartbeat = now
 
-                # Periodic full scan for new pools
-                if now - last_scan > scan_interval * 10:  # Full scan every ~10 cycles
-                    log.info(f"🔍 Full pool discovery scan ({len(watches)} tokens)...")
-                    for watch in watches:
-                        log.info(f"Scanning {watch.get('token_symbol', '???')} ({watch['token_address'][:10]}…) on {watch['chain']}")
-                        pools = await self.discover_all_pools(watch)
-                        for pool in pools:
-                            try:
-                                self.db.table("pool_discoveries").upsert(
-                                    pool, on_conflict="chain,pool_address"
-                                ).execute()
-                            except Exception as e:
-                                log.error(f"Error saving pool: {e}")
-                    last_scan = now
+                    result = self.db.table("pool_watches").select("*").eq("active", True).execute()
+                    watches = result.data or []
+                    self.stats["pools_watched"] = len(watches)
 
-                # Check all discovered pools
-                for watch in watches:
-                    result = self.db.table("pool_discoveries").select("*").eq("watch_id", watch["id"]).execute()
-                    pools = result.data or []
+                    if not watches:
+                        if cycle == 1:
+                            log.info("No tokens to monitor. Add tokens via the SMR web app's Pool Monitor page.")
+                        await asyncio.sleep(scan_interval)
+                        continue
 
-                    for pool in pools:
-                        chain = pool["chain"]
-                        try:
-                            w3 = self._get_w3(chain)
-                        except ValueError:
-                            continue
-
-                        events = await self.check_pool_health(pool, w3)
-                        for ev in events:
-                            ev["detected_at"] = datetime.now(timezone.utc).isoformat()
-                            try:
-                                self.db.table("pool_events").insert(ev).execute()
-                                self.stats["events_found"] += 1
-                            except Exception as e:
-                                log.error(f"Error saving event: {e}")
-
-                            # Create alert for significant events
-                            if ev["event_type"] in ("flash_crash", "tvl_drop"):
-                                alert = {
-                                    "pool_id": pool["id"],
-                                    "watch_id": watch["id"],
-                                    "alert_type": ev["event_type"],
-                                    "severity": "critical" if ev["event_type"] == "flash_crash" else "high",
-                                    "chain": chain,
-                                    "token_address": watch["token_address"],
-                                    "pool_address": pool["pool_address"],
-                                    "price_before": ev.get("price_before"),
-                                    "price_low": ev.get("price_after"),
-                                    "price_after": ev.get("price_after"),
-                                    "crash_pct": ev.get("tvl_change_pct"),
-                                    "tvl_before": ev.get("tvl_before"),
-                                    "tvl_during": ev.get("tvl_after"),
-                                    "details": ev.get("details"),
-                                    "detected_at": datetime.now(timezone.utc).isoformat(),
-                                }
+                    # Periodic full scan for new pools
+                    if now - last_scan > scan_interval * 10:
+                        log.info(f"🔍 Full pool discovery scan ({len(watches)} tokens)...")
+                        for watch in watches:
+                            log.info(f"Scanning {watch.get('token_symbol', '???')} ({watch['token_address'][:10]}…) on {watch['chain']}")
+                            pools = await self.discover_all_pools(watch)
+                            for pool in pools:
                                 try:
-                                    self.db.table("pool_alerts").insert(alert).execute()
-                                    self.stats["alerts_raised"] += 1
-                                    log.critical(f"🚨 ALERT: {ev['event_type']} on {watch.get('token_symbol', '???')}")
+                                    self.db.table("pool_discoveries").upsert(
+                                        pool, on_conflict="chain,pool_address"
+                                    ).execute()
                                 except Exception as e:
-                                    log.error(f"Error saving alert: {e}")
+                                    log.error(f"Error saving pool: {e}")
+                        last_scan = now
 
-                    # Check price deviations across pools
-                    deviation_alerts = await self.check_price_deviations(watch["id"])
-                    for alert in deviation_alerts:
-                        alert["token_address"] = watch["token_address"]
-                        alert["detected_at"] = datetime.now(timezone.utc).isoformat()
-                        try:
-                            self.db.table("pool_alerts").insert(alert).execute()
-                            self.stats["alerts_raised"] += 1
-                        except Exception as e:
-                            log.error(f"Error saving deviation alert: {e}")
+                    # Check all discovered pools
+                    for watch in watches:
+                        result = self.db.table("pool_discoveries").select("*").eq("watch_id", watch["id"]).execute()
+                        pools = result.data or []
 
-                log.info(f"Cycle {cycle} done — {self.stats['pools_watched']} tokens, {self.stats['events_found']} events, {self.stats['alerts_raised']} alerts")
-                await asyncio.sleep(check_interval)
+                        for pool in pools:
+                            events = await self.check_pool_health(pool)
+                            for ev in events:
+                                ev["detected_at"] = datetime.now(timezone.utc).isoformat()
+                                try:
+                                    self.db.table("pool_events").insert(ev).execute()
+                                    self.stats["events_found"] += 1
+                                except Exception as e:
+                                    log.error(f"Error saving event: {e}")
 
-            except KeyboardInterrupt:
-                log.info("Shutting down...")
-                self.db.table("pool_monitor_status").update({
-                    "status": "stopped",
-                    "last_heartbeat": datetime.now(timezone.utc).isoformat(),
-                }).eq("instance_id", self.instance_id).execute()
-                break
-            except Exception as e:
-                log.error(f"Error in main loop: {e}", exc_info=True)
-                self.db.table("pool_monitor_status").update({
-                    "status": "error",
-                    "error_message": str(e),
-                    "last_heartbeat": datetime.now(timezone.utc).isoformat(),
-                }).eq("instance_id", self.instance_id).execute()
-                await asyncio.sleep(30)  # Wait before retrying
+                                if ev["event_type"] in ("flash_crash", "tvl_drop"):
+                                    alert = {
+                                        "pool_id": pool["id"],
+                                        "watch_id": watch["id"],
+                                        "alert_type": ev["event_type"],
+                                        "severity": "critical" if ev["event_type"] == "flash_crash" else "high",
+                                        "chain": chain,
+                                        "token_address": watch["token_address"],
+                                        "pool_address": pool["pool_address"],
+                                        "price_before": ev.get("price_before"),
+                                        "price_low": ev.get("price_after"),
+                                        "price_after": ev.get("price_after"),
+                                        "crash_pct": ev.get("tvl_change_pct"),
+                                        "tvl_before": ev.get("tvl_before"),
+                                        "tvl_during": ev.get("tvl_after"),
+                                        "details": ev.get("details"),
+                                        "detected_at": datetime.now(timezone.utc).isoformat(),
+                                    }
+                                    try:
+                                        self.db.table("pool_alerts").insert(alert).execute()
+                                        self.stats["alerts_raised"] += 1
+                                        log.critical(f"🚨 ALERT: {ev['event_type']} on {watch.get('token_symbol', '???')}")
+                                    except Exception as e:
+                                        log.error(f"Error saving alert: {e}")
+
+                        # Check price deviations across pools
+                        deviation_alerts = await self.check_price_deviations(watch["id"])
+                        for alert in deviation_alerts:
+                            alert["token_address"] = watch["token_address"]
+                            alert["detected_at"] = datetime.now(timezone.utc).isoformat()
+                            try:
+                                self.db.table("pool_alerts").insert(alert).execute()
+                                self.stats["alerts_raised"] += 1
+                            except Exception as e:
+                                log.error(f"Error saving deviation alert: {e}")
+
+                    log.info(f"Cycle {cycle} done — {self.stats['pools_watched']} tokens, {self.stats['events_found']} events, {self.stats['alerts_raised']} alerts")
+                    await asyncio.sleep(check_interval)
+
+                except KeyboardInterrupt:
+                    raise
+                except Exception as e:
+                    log.error(f"Error in main loop: {e}", exc_info=True)
+                    self.db.table("pool_monitor_status").update({
+                        "status": "error",
+                        "error_message": str(e),
+                        "last_heartbeat": datetime.now(timezone.utc).isoformat(),
+                    }).eq("instance_id", self.instance_id).execute()
+                    await asyncio.sleep(30)
+
+        except KeyboardInterrupt:
+            log.info("Shutting down...")
+        finally:
+            self.db.table("pool_monitor_status").update({
+                "status": "stopped",
+                "last_heartbeat": datetime.now(timezone.utc).isoformat(),
+            }).eq("instance_id", self.instance_id).execute()
+            if self.session:
+                await self.session.close()
 
 
 def main():

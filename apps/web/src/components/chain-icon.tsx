@@ -65,7 +65,34 @@ function RobinhoodIcon({ size }: { size: number }) {
   );
 }
 
-const ICONS: Record<Chain, (props: { size: number }) => ReactNode> = {
+/** Brand colors for each chain (circle fill). */
+const CHAIN_COLORS: Record<string, string> = {
+  solana: "#000", ethereum: "#627EEA", base: "#0052FF", bnb: "#F3BA2F", robinhood: "#00C805",
+  polygon: "#8247E5", arbitrum: "#2D374B", optimism: "#FF0420", avalanche: "#E84142",
+  linea: "#61DFFF", scroll: "#FFBE98", zksync: "#4E529A", gnosis: "#04795B", mantle: "#000",
+  sonic: "#6D28D9", celo: "#FCFF52", cronos: "#002D74", sei: "#990000", metis: "#00D2FF",
+  mode: "#DFFE00", berachain: "#7C3AED", ronin: "#1273EA", boba: "#CCFF00", opbnb: "#F3BA2F",
+  worldchain: "#000", unichain: "#FF007A", apechain: "#0054FA", astar: "#0070EB",
+  kaia: "#BFF009", zetachain: "#005F38", xlayer: "#000", soneium: "#FF5500",
+  abstract: "#0066FF", bob: "#F7931A", frax: "#000", flow: "#00EF8B",
+  hyperliquid: "#70E000", lens: "#00501E", monad: "#836EF9", megaeth: "#FF4500",
+  ink: "#7C3AED", zora: "#000",
+};
+
+/** First letter badge for chains without custom icons. */
+function GenericChainIcon({ chain, size }: { chain: string; size: number }) {
+  const fill = CHAIN_COLORS[chain] ?? "#555";
+  const letter = (chain[0] ?? "?").toUpperCase();
+  const textFill = ["#FCFF52", "#DFFE00", "#CCFF00", "#BFF009", "#FFBE98"].includes(fill) ? "#000" : "#fff";
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden>
+      <circle cx="12" cy="12" r="12" fill={fill} />
+      <text x="12" y="16.5" textAnchor="middle" fill={textFill} fontSize="13" fontWeight="bold" fontFamily="system-ui, sans-serif">{letter}</text>
+    </svg>
+  );
+}
+
+const ICONS: Partial<Record<string, (props: { size: number }) => ReactNode>> = {
   solana: SolanaIcon,
   ethereum: EthereumIcon,
   base: BaseIcon,
@@ -73,8 +100,9 @@ const ICONS: Record<Chain, (props: { size: number }) => ReactNode> = {
   robinhood: RobinhoodIcon,
 };
 
-/** Native SVG icon for a blockchain network. */
+/** Native SVG icon for a blockchain network. Falls back to a colored letter badge. */
 export function ChainIcon({ chain, size = 16 }: { chain: Chain; size?: number }) {
   const Icon = ICONS[chain];
-  return <span className="inline-flex shrink-0" style={{ width: size, height: size }}><Icon size={size} /></span>;
+  if (Icon) return <span className="inline-flex shrink-0" style={{ width: size, height: size }}><Icon size={size} /></span>;
+  return <span className="inline-flex shrink-0" style={{ width: size, height: size }}><GenericChainIcon chain={chain} size={size} /></span>;
 }

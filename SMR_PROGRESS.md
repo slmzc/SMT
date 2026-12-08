@@ -364,3 +364,6 @@ Pool Monitor feature complete — Python script + web dashboard
 
 ## Checkpoint v0.7.62 (2026-12-08)
 Explore page restored, BTC Analysis moved to /btc-analysis
+
+## Checkpoint v0.7.63 (2026-12-08)
+42-chain expansion + pool_monitor aiohttp rewrite

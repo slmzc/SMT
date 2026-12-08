@@ -34,9 +34,10 @@ async function readSolana(mint: string, key: string): Promise<HoldersData | null
 
 /** GoPlus lists the ten largest holders of an EVM token. Keyless; no Alchemy budget is used. */
 async function readEvm(chain: Exclude<Chain, "solana">, token: string): Promise<HoldersData | null> {
-  if (!(await getMarketSwitches()).goplus) return null;
+  const chainId = GOPLUS_CHAIN_ID[chain];
+  if (!(await getMarketSwitches()).goplus || !chainId) return null;
   try {
-    const res = await fetch(`https://api.gopluslabs.io/api/v1/token_security/${GOPLUS_CHAIN_ID[chain]}?contract_addresses=${encodeURIComponent(token)}`, { headers: { accept: "application/json" }, cache: "no-store", signal: AbortSignal.timeout(8_000) });
+    const res = await fetch(`https://api.gopluslabs.io/api/v1/token_security/${chainId}?contract_addresses=${encodeURIComponent(token)}`, { headers: { accept: "application/json" }, cache: "no-store", signal: AbortSignal.timeout(8_000) });
     if (!res.ok) throw new Error(`GoPlus ${res.status}`);
     return parseGoPlusHolders(chain, await res.json(), token);
   } catch (e) {

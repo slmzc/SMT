@@ -67,7 +67,7 @@ function PoolCard({ p, now, demo }: { p: Judged; now: number; demo: boolean }) {
       <div className="flex flex-wrap gap-2">
         <a className="btn btn-primary" href={exploreHref(here, [], as)}><T s={"Analyze"} /></a>
         <a className="btn" href={exploreHref(here, [], { ...as, risk: "1" })}><T s={"Check risks"} /></a>
-        {demo ? null : <a className="btn" href={`https://www.geckoterminal.com/${GECKO_NETWORK[p.chain]}/pools/${encodeURIComponent(p.pool)}`} target="_blank" rel="noopener noreferrer"><T s={"Chart"} /> ↗</a>}
+        {demo || !GECKO_NETWORK[p.chain] ? null : <a className="btn" href={`https://www.geckoterminal.com/${GECKO_NETWORK[p.chain]}/pools/${encodeURIComponent(p.pool)}`} target="_blank" rel="noopener noreferrer"><T s={"Chart"} /> ↗</a>}
       </div>
     </li>
   );

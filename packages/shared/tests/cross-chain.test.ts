@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildCrossChain, coinFamily, liquidityLevel, swapImpactPct, verifiedCounterparts, HISTORY_MAX, type MarketPair } from "../src";
+import { buildCrossChain, CHAINS, coinFamily, liquidityLevel, swapImpactPct, verifiedCounterparts, HISTORY_MAX, type MarketPair } from "../src";
 
 const A = "0x" + "a".repeat(40);
 const B = "0x" + "b".repeat(40);
@@ -39,7 +39,10 @@ describe("cross-network picture", () => {
     expect(by.solana!.compared).toBe(false);
     expect(d.spread).toMatchObject({ lowChain: "bnb", highChain: "ethereum", pct: 7.14, suspicious: false, referenceChain: "base" });
     expect(by.ethereum!.diffPct).toBe(5);
-    expect(d.missing).toEqual(["solana", "robinhood"]);
+    expect(d.missing).toContain("robinhood");
+    expect(d.missing).not.toContain("base");
+    expect(d.missing).not.toContain("ethereum");
+    expect(d.missing).not.toContain("bnb");
     expect(d.history).toHaveLength(1);
   });
 
@@ -58,7 +61,7 @@ describe("cross-network picture", () => {
     expect(d.rows).toHaveLength(1);
     expect(d.rows[0]).toMatchObject({ basis: "this", level: "unknown", pairs: 0 });
     expect(d.spread).toBeNull();
-    expect(d.missing).toHaveLength(5);
+    expect(d.missing.length).toBe(CHAINS.length);
   });
 
   it("keeps earlier readings, capped", () => {

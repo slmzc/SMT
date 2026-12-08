@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useT } from "@/components/lang";
 import { ActionForm } from "@/components/action-form";
 import { Badge, Stat, EmptyState } from "@/components/ui";
+import { CHAINS, CHAIN_NAMES } from "@smia/shared";
 import { addPoolWatchAction, removePoolWatchAction, togglePoolWatchAction, acknowledgeAlertAction } from "@/app/pools/actions";
 import type { PoolWatch, PoolDiscovery, PoolEvent, PoolAlert, PoolMonitorStatus } from "@/lib/supabase-pools";
 
@@ -61,6 +62,13 @@ const CHAIN_COLORS: Record<string, string> = {
   arbitrum: "bg-blue-600", optimism: "bg-red-500", avalanche: "bg-red-600", scroll: "bg-amber-500",
   linea: "bg-sky-500", zksync: "bg-indigo-500", gnosis: "bg-emerald-600", mantle: "bg-slate-500",
   sonic: "bg-violet-500", celo: "bg-lime-500", cronos: "bg-blue-800", sei: "bg-rose-500",
+  metis: "bg-cyan-500", mode: "bg-lime-400", berachain: "bg-violet-600", ronin: "bg-blue-500",
+  boba: "bg-lime-300", opbnb: "bg-yellow-400", worldchain: "bg-slate-700", unichain: "bg-pink-500",
+  apechain: "bg-blue-600", astar: "bg-blue-500", kaia: "bg-lime-500", zetachain: "bg-emerald-700",
+  xlayer: "bg-slate-600", soneium: "bg-orange-500", abstract: "bg-blue-600", bob: "bg-orange-400",
+  frax: "bg-slate-800", flow: "bg-green-400", hyperliquid: "bg-green-500", lens: "bg-green-800",
+  monad: "bg-purple-400", megaeth: "bg-orange-600", ink: "bg-violet-600", zora: "bg-slate-700",
+  solana: "bg-purple-600",
 };
 
 function ChainBadge({ chain }: { chain: string }) {
@@ -114,8 +122,8 @@ function AddWatchForm({ t }: { t: (s: string) => string }) {
           <div>
             <label className="text-xs text-muted">{t("Chain")}</label>
             <select name="chain" required className="w-full bg-card border border-muted rounded px-2 py-1.5 text-sm">
-              {["ethereum","base","bnb","polygon","arbitrum","optimism","avalanche","scroll","linea","zksync","gnosis","mantle","sonic","celo","cronos","sei","metis","mode","berachain","ronin","boba","opbnb","worldchain","unichain","astar","kaia","apechain"].map(c => (
-                <option key={c} value={c}>{c}</option>
+              {CHAINS.filter(c => c !== "solana").map(c => (
+                <option key={c} value={c}>{CHAIN_NAMES[c]}</option>
               ))}
             </select>
           </div>

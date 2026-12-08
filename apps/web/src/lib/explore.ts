@@ -1,6 +1,6 @@
 import "server-only";
 import {
-  EVM_CHAINS, EVM_NATIVE, SyntheticTokenProvider, WRAPPED_NATIVE, buildEntityIndex, extractEarlyBuyerObservations, leaseBudget, linkedAddresses,
+  EVM_CHAINS, EVM_NATIVE, SyntheticTokenProvider, WRAPPED_NATIVE, buildEntityIndex, extractEarlyBuyerObservations, isEvmChain, leaseBudget, linkedAddresses,
   normalizeEvmBatch, normalizeHeliusTransfers, normalizeTokenBuyers, syntheticAddress, transferHistory, utcDay, verifiedCoin, verifiedOnChain,
   type Chain, type EvmChain, type HistoryEntry, type LinkedAddress, type Trade, type Transfer,
 } from "@smia/shared";
@@ -123,6 +123,7 @@ export async function loadLinks(chain: Chain, address: string, o: ReadChoice): P
   return loadOrRead<LinksData>("links", chain, address, async () => {
     if (cfg.mode !== "live") return null;
     if (chain === "solana") return cfg.heliusKey ? readSolanaLinks(address, cfg.heliusKey) : null;
+    if (!isEvmChain(chain)) return null;
     return budgeted(chain, `links:${address}`, 4, (rpc, batch) => readEvmLinks(rpc, batch, chain, address));
   }, o.again);
 }

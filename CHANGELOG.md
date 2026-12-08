@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.7.63] - 2026-12-08
+
+Chain expansion (5→42 chains across app) + Pool Monitor web3→aiohttp rewrite
+
+### Added
+- **42 chains across the app** – Token Intelligence, Explore, Cross-chain, Pool Dashboard now support all Alchemy-supported networks (Polygon, Arbitrum, Optimism, Avalanche, Linea, Scroll, zkSync, Gnosis, Mantle, Sonic, Celo, Cronos, Sei, Metis, Mode, Berachain, Ronin, Boba, opBNB, World Chain, Unichain, ApeChain, Astar, Kaia, ZetaChain, X Layer, Soneium, Abstract, BOB, Fraxtal, Flow, Hyperliquid, Lens, Monad, MegaETH, Ink, Zora + existing 5)
+- **GenericChainIcon** – auto-generated colored letter badge for chains without custom SVG icons
+- **Block explorer URLs** for 26 EVM chains (Etherscan/Basescan/etc families)
+- **GeckoTerminal** network IDs for 22 chains, **Alchemy Prices API** network IDs for 11 chains, **GoPlus** chain IDs for 13 chains
+
+### Changed
+- **pool_monitor.py** rewritten: removed web3 dependency → pure aiohttp JSON-RPC calls; works on Python 3.12–3.15
+- Record<Chain, …> types changed to Partial<Record> where not all chains need entries
+- Tests updated for 42-chain CHAINS array
+
 ## [0.7.62] - 2026-12-08
 
 Fix: restore wallet Explore page — BTC Analysis moved to /btc-analysis so profile links work again

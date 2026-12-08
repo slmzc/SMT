@@ -5,10 +5,25 @@ import type { Chain } from "./types";
 export type MarketSource = "dexscreener" | "geckoterminal" | "alchemy";
 export const MARKET_SOURCE_NAMES: Record<MarketSource, string> = { dexscreener: "DexScreener", geckoterminal: "GeckoTerminal", alchemy: "Alchemy" };
 
-export const GECKO_NETWORK: Record<Chain, string> = { solana: "solana", ethereum: "eth", base: "base", bnb: "bsc", robinhood: "robinhood" };
-/** Alchemy Prices API network names; "robinhood-mainnet" is assumed from the RPC host name and not verified. */
-export const ALCHEMY_PRICE_NETWORK: Record<Exclude<Chain, "solana">, string> = { ethereum: "eth-mainnet", base: "base-mainnet", bnb: "bnb-mainnet", robinhood: "robinhood-mainnet" };
-export const GOPLUS_CHAIN_ID: Record<Exclude<Chain, "solana">, number> = { ethereum: 1, base: 8453, bnb: 56, robinhood: 4663 };
+export const GECKO_NETWORK: Partial<Record<Chain, string>> = {
+  solana: "solana", ethereum: "eth", base: "base", bnb: "bsc", robinhood: "robinhood",
+  polygon: "polygon_pos", arbitrum: "arbitrum", optimism: "optimism", avalanche: "avax",
+  linea: "linea", scroll: "scroll", zksync: "zksync", gnosis: "xdai", mantle: "mantle",
+  celo: "celo", cronos: "cronos", sei: "sei-network", metis: "metis",
+  mode: "mode", berachain: "berachain", ronin: "ronin", opbnb: "opbnb",
+  zora: "zora-network",
+};
+/** Alchemy Prices API network names. */
+export const ALCHEMY_PRICE_NETWORK: Partial<Record<Chain, string>> = {
+  ethereum: "eth-mainnet", base: "base-mainnet", bnb: "bnb-mainnet", robinhood: "robinhood-mainnet",
+  polygon: "polygon-mainnet", arbitrum: "arb-mainnet", optimism: "opt-mainnet", avalanche: "avax-mainnet",
+  linea: "linea-mainnet", scroll: "scroll-mainnet", zksync: "zksync-mainnet",
+};
+export const GOPLUS_CHAIN_ID: Partial<Record<Chain, number>> = {
+  ethereum: 1, base: 8453, bnb: 56, robinhood: 4663,
+  polygon: 137, arbitrum: 42161, optimism: 10, avalanche: 43114,
+  linea: 59144, scroll: 534352, gnosis: 100, cronos: 25, celo: 42220,
+};
 
 const positive = (v: unknown): number | null => {
   const n = typeof v === "string" || typeof v === "number" ? Number(v) : NaN;

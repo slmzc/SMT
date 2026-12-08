@@ -7,7 +7,8 @@ import { getRuntimeConfig } from "./runtime-settings";
 export async function alchemyPrices(chain: EvmChain, addresses: readonly string[]): Promise<Map<string, number>> {
   const cfg = await getRuntimeConfig();
   const key = cfg.alchemyKeys[chain];
-  if (cfg.mode !== "live" || !key || !addresses.length) return new Map();
+  const network = ALCHEMY_PRICE_NETWORK[chain];
+  if (cfg.mode !== "live" || !key || !network || !addresses.length) return new Map();
   const repo = await getRepository();
   const day = utcDay(new Date());
   const lease = await leaseBudget(repo, { provider: `alchemy:${chain}`, day, calls: 1, dailyCap: cfg.dailyApiCap });
@@ -16,7 +17,7 @@ export async function alchemyPrices(chain: EvmChain, addresses: readonly string[
     await lease.wallets(repo).addProviderUsage(`alchemy:${chain}`, day, 1);
     const res = await fetch(`https://api.g.alchemy.com/prices/v1/${encodeURIComponent(key)}/tokens/by-address`, {
       method: "POST", headers: { "content-type": "application/json" }, cache: "no-store", signal: AbortSignal.timeout(5_000),
-      body: JSON.stringify({ addresses: addresses.slice(0, 25).map((address) => ({ network: ALCHEMY_PRICE_NETWORK[chain], address })) }),
+      body: JSON.stringify({ addresses: addresses.slice(0, 25).map((address) => ({ network, address })) }),
     });
     if (!res.ok) throw new Error(`Alchemy prices ${res.status}`);
     return parseAlchemyPrices(await res.json());

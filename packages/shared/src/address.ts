@@ -48,18 +48,46 @@ export function shortAddress(address: string, head = 4, tail = 4): string {
   return `${address.slice(0, head)}…${address.slice(-tail)}`;
 }
 
-const EXPLORERS: Record<Chain, (a: string) => string> = {
+const EXPLORERS: Partial<Record<Chain, (a: string) => string>> = {
   solana: (a) => `https://solscan.io/account/${a}`,
-  base: (a) => `https://basescan.org/address/${a}`,
   ethereum: (a) => `https://etherscan.io/address/${a}`,
+  base: (a) => `https://basescan.org/address/${a}`,
   bnb: (a) => `https://bscscan.com/address/${a}`,
+  polygon: (a) => `https://polygonscan.com/address/${a}`,
+  arbitrum: (a) => `https://arbiscan.io/address/${a}`,
+  optimism: (a) => `https://optimistic.etherscan.io/address/${a}`,
+  avalanche: (a) => `https://snowscan.xyz/address/${a}`,
+  linea: (a) => `https://lineascan.build/address/${a}`,
+  scroll: (a) => `https://scrollscan.com/address/${a}`,
+  zksync: (a) => `https://era.zksync.network/address/${a}`,
+  gnosis: (a) => `https://gnosisscan.io/address/${a}`,
+  mantle: (a) => `https://mantlescan.xyz/address/${a}`,
+  sonic: (a) => `https://sonicscan.org/address/${a}`,
+  celo: (a) => `https://celoscan.io/address/${a}`,
+  cronos: (a) => `https://cronoscan.com/address/${a}`,
+  sei: (a) => `https://seitrace.com/address/${a}`,
+  metis: (a) => `https://andromeda-explorer.metis.io/address/${a}`,
+  mode: (a) => `https://explorer.mode.network/address/${a}`,
+  berachain: (a) => `https://berascan.com/address/${a}`,
+  ronin: (a) => `https://app.roninchain.com/address/${a}`,
+  boba: (a) => `https://bobascan.com/address/${a}`,
+  opbnb: (a) => `https://opbnb.bscscan.com/address/${a}`,
+  worldchain: (a) => `https://worldscan.org/address/${a}`,
+  zora: (a) => `https://explorer.zora.energy/address/${a}`,
   robinhood: (a) => `https://robinhoodchain.blockscout.com/address/${a}`,
 };
 
+function fallbackExplorerUrl(chain: Chain, address: string): string {
+  return `https://blockscan.com/address/${address}`;
+}
+
 export function explorerTxUrl(chain: Chain, signature: string): string {
-  return chain === "solana" ? `https://solscan.io/tx/${signature}` : `${EXPLORERS[chain]("x").replace(/\/(address|account)\/x$/, "")}/tx/${signature}`;
+  if (chain === "solana") return `https://solscan.io/tx/${signature}`;
+  const fn = EXPLORERS[chain];
+  if (fn) return `${fn("x").replace(/\/(address|account)\/x$/, "")}/tx/${signature}`;
+  return `https://blockscan.com/tx/${signature}`;
 }
 
 export function explorerUrl(chain: Chain, address: string): string {
-  return EXPLORERS[chain](address);
+  return (EXPLORERS[chain] ?? fallbackExplorerUrl)(chain, address);
 }
