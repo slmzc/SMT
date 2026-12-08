@@ -12,8 +12,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
-  CHAIN_NAMES, EVM_CHAINS, isEvmChain, nativeSymbol, buildEntityIndex, explorerUrl, matchThroughExchange, shortAddress, utcDay, LIFECYCLE_LABELS, type LifecycleHistoryEntry, type LifecycleState, type WalletLifecycleRecord } from "@smia/shared";
-import { ChainMark } from "@/components/chain-tag";
+  EVM_CHAINS, isEvmChain, nativeSymbol, buildEntityIndex, matchThroughExchange, shortAddress, utcDay, LIFECYCLE_LABELS, type LifecycleHistoryEntry, type LifecycleState, type WalletLifecycleRecord } from "@smia/shared";
 import { computeWalletUnrealizedPnl } from "@/lib/wallet-unrealized";
 import { computeWalletScoreV2 } from "@/lib/wallet-score-v2";
 import { getDiscoveryRepository, getRepository, getWalletLifecycleRepository } from "@/lib/repository";
@@ -22,7 +21,7 @@ import { LifecycleOverrideForm } from "@/components/lifecycle-override-form";
 import { toCandidateSummary, toProvenanceView, toStatusHistory } from "@/lib/provenance-view";
 import { getEvmTokenNames, getTokenNames } from "@/lib/token-names";
 import { getEvmBalances } from "@/lib/evm-read";
-import { EvmBalanceList, MultiChainBalanceList } from "@/components/evm-panels";
+import { MultiChainBalanceList } from "@/components/evm-panels";
 import { EvmMoneyPanel } from "@/components/evm-intel";
 import { ManageEntry } from "@/components/manage-entry";
 import { WalletSummary } from "@/components/wallet-summary";
@@ -34,14 +33,13 @@ import {
   addNoteAction,
   addTagAction,
   removeTagAction,
-  setLabelAction,
   reactivateWalletAction,
   reevaluateWalletAction,
   archiveWalletAction,
   excludeWalletAction,
   toggleFlagAction,
 } from "../actions";
-import { FlagButton, StatusButtons, LabelForm, TagSection, NoteSection, ReevaluateButton } from "@/components/wallet-controls";
+import { FlagButton, StatusButtons, TagSection, NoteSection, ReevaluateButton } from "@/components/wallet-controls";
 import { T } from "@/components/t";
 import { AiWalletSection } from "@/components/ai-wallet-section";
 import { isAiEnabled } from "@/lib/ai-service";
@@ -151,12 +149,10 @@ export default async function WalletProfilePage({ params, searchParams }: { para
           <>
             <LiveRefresh seconds={60} />
             <Link className="btn btn-primary" href={isEvmChain(w.chain) ? `/entity/${w.address}?chain=${w.chain}` : `/entity/${w.address}`}><T s={"Full profile"} /></Link>
-            <a className="btn" href={explorerUrl(w.chain, w.address)} target="_blank" rel="noopener noreferrer"><T s={"Open in explorer ↗"} /></a>
           </>
         }
       />
       <div className="mb-4 flex flex-wrap items-center gap-1.5">
-        <Badge><span className="inline-flex items-center gap-1"><ChainMark chain={w.chain} />{CHAIN_NAMES[w.chain]}</span></Badge>
         <Badge tone={w.status === "active" ? "good" : w.status === "excluded" ? "bad" : "warn"}>{w.status}</Badge>
         {w.isWatchlisted ? <Badge tone="info"><T s={"watching"} /></Badge> : null}
         {w.isMonitored ? <Badge tone="accent"><T s={"monitored"} /></Badge> : null}
@@ -172,6 +168,13 @@ export default async function WalletProfilePage({ params, searchParams }: { para
       ) : null}
 
       <WalletSummary trades={trades} edges={edges} address={w.address} tier={LIFECYCLE_LABELS[lifecycleState]} tokens={tokens} />
+
+      {/* ── DeBank-style portfolio — full width, right after summary ── */}
+      {isEvmChain(w.chain) && allChainBalances ? (
+        <section className="card card-pad mb-4">
+          <MultiChainBalanceList results={allChainBalances} />
+        </section>
+      ) : null}
 
       <AiWalletSection
         aiEnabled={isAiEnabled()}
@@ -272,7 +275,6 @@ export default async function WalletProfilePage({ params, searchParams }: { para
             <FlagButton id={w.id} flag="monitor" on={w.isMonitored} labelOn="Stop monitoring" labelOff="Monitor" action={toggleFlagAction} />
           </div>
           <StatusButtons id={w.id} status={w.status} reactivateAction={reactivateWalletAction} archiveAction={archiveWalletAction} excludeAction={excludeWalletAction} />
-          <LabelForm id={w.id} currentLabel={w.displayLabel} action={setLabelAction} />
         </section>
 
         {/* Tags */}
@@ -286,12 +288,6 @@ export default async function WalletProfilePage({ params, searchParams }: { para
           <h2 id="notes-h" className="mb-2 text-sm font-semibold"><T s={"Notes"} /></h2>
           <NoteSection id={w.id} notes={w.notes.map((n) => ({ id: n.id, body: n.body, createdAt: formatDateTime(n.createdAt) }))} addAction={addNoteAction} />
         </section>
-
-        {isEvmChain(w.chain) && allChainBalances ? (
-          <section className="card card-pad lg:col-span-3">
-            <MultiChainBalanceList results={allChainBalances} />
-          </section>
-        ) : null}
 
         {isEvmChain(w.chain) && !w.isSynthetic ? <EvmMoneyPanel chain={w.chain} walletId={w.id} address={w.address} show={showMoney} again={money === "again"} /> : null}
 
