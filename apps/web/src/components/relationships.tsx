@@ -15,7 +15,7 @@ import {
 } from "@smia/shared";
 import Link from "next/link";
 import { formatAmount, formatDateTime, formatPct } from "@/lib/format";
-import { addCounterpartyAction } from "@/app/wallets/actions";
+import { addCounterpartyPlain } from "@/app/wallets/actions";
 import { Badge, EvidenceBadge } from "./ui";
 import { T } from "@/components/t";
 
@@ -123,7 +123,7 @@ export function EdgeList({
                 <p className="rounded-md bg-warn/10 px-2 py-1.5 text-xs text-fg/85"><span className="font-medium"><T s={"Caveat:"} />{" "}</span>{CAVEATS[e.type]}</p>
                 <EvidenceTable edge={e} tokens={tokens} />
                 {addable ? (
-                  <form action={addCounterpartyAction} className="flex items-center gap-2">
+                  <form action={addCounterpartyPlain} className="flex items-center gap-2">
                     <input type="hidden" name="address" value={other!} />
                     <input type="hidden" name="from" value={perspective} />
                     <input type="hidden" name="chain" value={e.chain} />

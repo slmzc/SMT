@@ -188,6 +188,8 @@ export interface WalletStats {
   monitored: number;
   byChain: Record<Chain, number>;
   scored: number;
+  /** Score tier counts: elite (90+), strong (70–89), medium (50–69), weak (30–49), low (<30) */
+  scoreTiers: { elite: number; strong: number; medium: number; weak: number; low: number };
   lastDiscoveryAt: string | null;
 }
 

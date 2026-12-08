@@ -43,6 +43,7 @@ export interface ActionState {
   ok: boolean;
   message: string;
   walletId?: string;
+  at: number;
 }
 
 const idSchema = z.string().min(1).max(64);
@@ -62,7 +63,7 @@ export async function addWalletAction(_prev: ActionState | null, formData: FormD
     reason: (formData.get("reason") as string) || undefined,
     tag: (formData.get("tag") as string) || undefined,
   });
-  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Invalid input" };
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Invalid input", at: Date.now() };
   const { chain, reason, tag } = parsed.data;
   let { address } = parsed.data;
 
@@ -70,12 +71,12 @@ export async function addWalletAction(_prev: ActionState | null, formData: FormD
   const domain = parseDomain(address);
   let named: string | null = null;
   if (domain) {
-    if (chain !== "solana") return { ok: false, message: ".sol / .sns names are Solana wallets: choose chain solana." };
+    if (chain !== "solana") return { ok: false, message: ".sol / .sns names are Solana wallets: choose chain solana.", at: Date.now() };
     const found = await lookupDomain(domain);
-    if (!found.ok) return { ok: false, message: found.message };
+    if (!found.ok) return { ok: false, message: found.message, at: Date.now() };
     // A preview sends the address it showed, so what is saved is what the person saw.
     const shown = formData.get("expected");
-    if (shown && shown !== found.address) return { ok: false, message: "The owner of this name changed since it was shown. Search it again." };
+    if (shown && shown !== found.address) return { ok: false, message: "The owner of this name changed since it was shown. Search it again.", at: Date.now() };
     address = found.address;
     named = found.domain;
   }
@@ -84,7 +85,7 @@ export async function addWalletAction(_prev: ActionState | null, formData: FormD
   try {
     normalized = normalizeAddress(chain, address);
   } catch (e) {
-    return { ok: false, message: e instanceof Error ? e.message : "Invalid address" };
+    return { ok: false, message: e instanceof Error ? e.message : "Invalid address", at: Date.now() };
   }
   try {
     const repo = await getRepository();
@@ -112,67 +113,100 @@ export async function addWalletAction(_prev: ActionState | null, formData: FormD
       ok: true,
       walletId: res.walletId,
       message: res.walletCreated ? (named ? `Wallet added for ${named}. ${domainNotice(domain!)}`.trim() : "Wallet added.") : `Already in the database — provenance ${res.eventAdded ? "merged" : "unchanged"}.${note}`,
+      at: Date.now(),
     };
   } catch (e) {
     logger.error("addWalletAction failed", { error: e instanceof Error ? e.message : String(e) });
-    return { ok: false, message: "Could not save the wallet. Check the server logs." };
+    return { ok: false, message: "Could not save the wallet. Check the server logs.", at: Date.now() };
   }
 }
 
-async function changeStatus(formData: FormData, status: WalletStatus) {
-  const id = idSchema.parse(formData.get("id"));
-  const reason = ((formData.get("reason") as string) || "").slice(0, 300) || undefined;
-  await (await getRepository()).setStatus(id, status, reason);
-  refresh(id);
+async function changeStatus(formData: FormData, status: WalletStatus): Promise<ActionState> {
+  try {
+    const id = idSchema.parse(formData.get("id"));
+    const reason = ((formData.get("reason") as string) || "").slice(0, 300) || undefined;
+    await (await getRepository()).setStatus(id, status, reason);
+    refresh(id);
+    return { ok: true, message: `Wallet ${status === "active" ? "reactivated" : status}.`, at: Date.now() };
+  } catch (e) {
+    return { ok: false, message: e instanceof Error ? e.message : "Failed to change status.", at: Date.now() };
+  }
 }
 
 // One action per status: a submit button's name/value is not reliably included in FormData
 // for function actions, so the target status is bound to the action itself.
-export async function reactivateWalletAction(formData: FormData) {
-  await changeStatus(formData, "active");
+export async function reactivateWalletAction(_prev: ActionState | null, formData: FormData): Promise<ActionState> {
+  return changeStatus(formData, "active");
 }
-export async function archiveWalletAction(formData: FormData) {
-  await changeStatus(formData, "archived");
+export async function archiveWalletAction(_prev: ActionState | null, formData: FormData): Promise<ActionState> {
+  return changeStatus(formData, "archived");
 }
-export async function excludeWalletAction(formData: FormData) {
-  await changeStatus(formData, "excluded");
-}
-
-export async function toggleFlagAction(formData: FormData) {
-  const id = idSchema.parse(formData.get("id"));
-  const flag = z.enum(["watchlist", "monitor"]).parse(formData.get("flag"));
-  const value = formData.get("value") === "true";
-  await (await getRepository()).setFlags(id, flag === "watchlist" ? { isWatchlisted: value } : { isMonitored: value });
-  refresh(id);
+export async function excludeWalletAction(_prev: ActionState | null, formData: FormData): Promise<ActionState> {
+  return changeStatus(formData, "excluded");
 }
 
-export async function addTagAction(formData: FormData) {
-  const id = idSchema.parse(formData.get("id"));
-  const tag = tagSchema.safeParse(formData.get("tag"));
-  if (!tag.success) return;
-  await (await getRepository()).addTag(id, tag.data);
-  refresh(id);
+export async function toggleFlagAction(_prev: ActionState | null, formData: FormData): Promise<ActionState> {
+  try {
+    const id = idSchema.parse(formData.get("id"));
+    const flag = z.enum(["watchlist", "monitor"]).parse(formData.get("flag"));
+    const value = formData.get("value") === "true";
+    await (await getRepository()).setFlags(id, flag === "watchlist" ? { isWatchlisted: value } : { isMonitored: value });
+    refresh(id);
+    const label = flag === "watchlist" ? (value ? "Added to watchlist." : "Removed from watchlist.") : (value ? "Monitoring started." : "Monitoring stopped.");
+    return { ok: true, message: label, at: Date.now() };
+  } catch (e) {
+    return { ok: false, message: e instanceof Error ? e.message : "Failed.", at: Date.now() };
+  }
 }
 
-export async function removeTagAction(formData: FormData) {
-  const id = idSchema.parse(formData.get("id"));
-  const tag = tagSchema.parse(formData.get("tag"));
-  await (await getRepository()).removeTag(id, tag);
-  refresh(id);
+export async function addTagAction(_prev: ActionState | null, formData: FormData): Promise<ActionState> {
+  try {
+    const id = idSchema.parse(formData.get("id"));
+    const tag = tagSchema.safeParse(formData.get("tag"));
+    if (!tag.success) return { ok: false, message: tag.error.issues[0]?.message ?? "Invalid tag.", at: Date.now() };
+    await (await getRepository()).addTag(id, tag.data);
+    refresh(id);
+    return { ok: true, message: `Tag "${tag.data}" added.`, at: Date.now() };
+  } catch (e) {
+    return { ok: false, message: e instanceof Error ? e.message : "Failed.", at: Date.now() };
+  }
 }
 
-export async function addNoteAction(formData: FormData) {
-  const id = idSchema.parse(formData.get("id"));
-  const note = noteSchema.safeParse(formData.get("body"));
-  if (!note.success) return;
-  await (await getRepository()).addNote(id, note.data);
-  refresh(id);
+export async function removeTagAction(_prev: ActionState | null, formData: FormData): Promise<ActionState> {
+  try {
+    const id = idSchema.parse(formData.get("id"));
+    const tag = tagSchema.parse(formData.get("tag"));
+    await (await getRepository()).removeTag(id, tag);
+    refresh(id);
+    return { ok: true, message: `Tag "${tag}" removed.`, at: Date.now() };
+  } catch (e) {
+    return { ok: false, message: e instanceof Error ? e.message : "Failed.", at: Date.now() };
+  }
 }
 
-export async function setLabelAction(formData: FormData) {
-  const id = idSchema.parse(formData.get("id"));
-  await (await getRepository()).setLabel(id, ((formData.get("label") as string) || "").slice(0, 80) || null);
-  refresh(id);
+export async function addNoteAction(_prev: ActionState | null, formData: FormData): Promise<ActionState> {
+  try {
+    const id = idSchema.parse(formData.get("id"));
+    const note = noteSchema.safeParse(formData.get("body"));
+    if (!note.success) return { ok: false, message: note.error.issues[0]?.message ?? "Invalid note.", at: Date.now() };
+    await (await getRepository()).addNote(id, note.data);
+    refresh(id);
+    return { ok: true, message: "Note added.", at: Date.now() };
+  } catch (e) {
+    return { ok: false, message: e instanceof Error ? e.message : "Failed.", at: Date.now() };
+  }
+}
+
+export async function setLabelAction(_prev: ActionState | null, formData: FormData): Promise<ActionState> {
+  try {
+    const id = idSchema.parse(formData.get("id"));
+    const label = ((formData.get("label") as string) || "").slice(0, 80) || null;
+    await (await getRepository()).setLabel(id, label);
+    refresh(id);
+    return { ok: true, message: label ? `Label set to "${label}".` : "Label cleared.", at: Date.now() };
+  } catch (e) {
+    return { ok: false, message: e instanceof Error ? e.message : "Failed.", at: Date.now() };
+  }
 }
 
 // ---- M2: trade history refresh -------------------------------------------------------------
@@ -180,22 +214,22 @@ export async function setLabelAction(formData: FormData) {
 
 export async function refreshHistoryAction(_prev: ActionState | null, formData: FormData): Promise<ActionState> {
   const id = idSchema.safeParse(formData.get("id"));
-  if (!id.success) return { ok: false, message: "Invalid wallet." };
+  if (!id.success) return { ok: false, message: "Invalid wallet.", at: Date.now() };
   const cfg = await getRuntimeConfig();
-  if (cfg.mode !== "live") return { ok: false, message: "Live trade history is unavailable in demo mode (no provider connected)." };
+  if (cfg.mode !== "live") return { ok: false, message: "Live trade history is unavailable in demo mode (no provider connected).", at: Date.now() };
   try {
     const repo = await getRepository();
     const wallet = await repo.getWallet(id.data);
-    if (!wallet) return { ok: false, message: "Wallet not found." };
+    if (!wallet) return { ok: false, message: "Wallet not found.", at: Date.now() };
     if (isEvmChain(wallet.chain)) {
       const res = await refreshEvmWallet(repo, wallet, wallet.chain, cfg);
       if (res.ok) refresh(id.data);
-      return res;
+      return { ...res, at: Date.now() };
     }
-    if (!cfg.heliusKey) return { ok: false, message: "HELIUS_API_KEY is not set on the server. Add it in your hosting environment variables and redeploy." };
+    if (!cfg.heliusKey) return { ok: false, message: "HELIUS_API_KEY is not set on the server. Add it in your hosting environment variables and redeploy.", at: Date.now() };
     const day = utcDay(new Date());
     const used = await repo.getProviderUsage("helius", day);
-    if (used >= cfg.dailyApiCap) return { ok: false, message: `Daily API budget reached (${used}/${cfg.dailyApiCap} calls today). It resets at 05:30 am; try again then or raise SMIA_DAILY_API_CAP.` };
+    if (used >= cfg.dailyApiCap) return { ok: false, message: `Daily API budget reached (${used}/${cfg.dailyApiCap} calls today). It resets at 05:30 am; try again then or raise SMIA_DAILY_API_CAP.`, at: Date.now() };
     const res = await refreshWalletHistory(repo, new HeliusProvider(cfg.heliusKey), wallet, { maxPages: Math.min(cfg.heliusMaxPages, cfg.dailyApiCap - used) });
     await repo.addProviderUsage("helius", day, res.pagesFetched);
     refresh(id.data);
@@ -205,16 +239,17 @@ export async function refreshHistoryAction(_prev: ActionState | null, formData: 
         `Fetched ${res.transactionsFetched} swap transaction(s) in ${res.pagesFetched} page(s); ${res.tradesInserted} new trade(s) stored.` +
         (res.historyComplete ? "" : " History is PARTIAL — see coverage below.") +
         (res.unparsed > 0 ? ` ${res.unparsed} swap(s) could not be interpreted.` : ""),
+      at: Date.now(),
     };
   } catch (e) {
-    if (e instanceof RefreshRefusedError) return { ok: false, message: e.message };
+    if (e instanceof RefreshRefusedError) return { ok: false, message: e.message, at: Date.now() };
     // ProviderError messages are written to be safe (no URL/key). Anything else is logged, not shown.
     if (e instanceof Error && e.name === "ProviderError") {
       logger.warn("history refresh failed", { error: e.message });
-      return { ok: false, message: e.message };
+      return { ok: false, message: e.message, at: Date.now() };
     }
     logger.error("history refresh crashed", { error: e instanceof Error ? e.message : String(e) });
-    return { ok: false, message: "Refresh failed. Check the server logs." };
+    return { ok: false, message: "Refresh failed. Check the server logs.", at: Date.now() };
   }
 }
 
@@ -243,22 +278,22 @@ export async function traceRelationshipsAction(_prev: ActionState | null, formDa
     maxWallets: formData.get("maxWallets") || undefined,
     windowDays: formData.get("windowDays") || undefined,
   });
-  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Invalid input" };
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Invalid input", at: Date.now() };
   const cfg = await getRuntimeConfig();
-  if (cfg.mode !== "live") return { ok: false, message: "Live tracing is unavailable in demo mode (no provider connected)." };
+  if (cfg.mode !== "live") return { ok: false, message: "Live tracing is unavailable in demo mode (no provider connected).", at: Date.now() };
   try {
     const repo = await getRepository();
     const wallet = await repo.getWallet(parsed.data.id);
-    if (!wallet) return { ok: false, message: "Wallet not found." };
+    if (!wallet) return { ok: false, message: "Wallet not found.", at: Date.now() };
     const { id, ...limits } = parsed.data;
     let provider: TransferHistoryProvider;
     if (isEvmChain(wallet.chain)) {
       const key = cfg.alchemyKeys[wallet.chain];
-      if (!key) return { ok: false, message: `No Alchemy key is set for ${wallet.chain} on the server. Add it in your hosting environment variables and redeploy.` };
+      if (!key) return { ok: false, message: `No Alchemy key is set for ${wallet.chain} on the server. Add it in your hosting environment variables and redeploy.`, at: Date.now() };
       // The tracer counts its own calls against the cap; the extra margin covers contract and block-time checks.
       provider = new EvmTransferProvider(wallet.chain, new AlchemyProvider(wallet.chain, key, { maxCalls: 400 }));
     } else {
-      if (!cfg.heliusKey) return { ok: false, message: "HELIUS_API_KEY is not set on the server. Add it in your hosting environment variables and redeploy." };
+      if (!cfg.heliusKey) return { ok: false, message: "HELIUS_API_KEY is not set on the server. Add it in your hosting environment variables and redeploy.", at: Date.now() };
       provider = new HeliusProvider(cfg.heliusKey);
     }
     const s = await runTrace(repo, provider, wallet, { limits, dailyCap: cfg.dailyApiCap });
@@ -272,11 +307,11 @@ export async function traceRelationshipsAction(_prev: ActionState | null, formDa
       ...r.partialReasons,
       ...r.errors,
     ];
-    return { ok: r.status !== "failed", message: parts.join(" ") };
+    return { ok: r.status !== "failed", message: parts.join(" "), at: Date.now() };
   } catch (e) {
-    if (e instanceof TraceRefusedError) return { ok: false, message: e.message };
+    if (e instanceof TraceRefusedError) return { ok: false, message: e.message, at: Date.now() };
     logger.error("trace crashed", { error: e instanceof Error ? e.message : String(e) });
-    return { ok: false, message: "Trace failed. Check the server logs." };
+    return { ok: false, message: "Trace failed. Check the server logs.", at: Date.now() };
   }
 }
 
@@ -287,43 +322,58 @@ const entitySchema = z.object({
 });
 
 /** Registry changes are audited by the repository (audit_log). */
-export async function addKnownEntityAction(formData: FormData) {
-  const chain = chainSchema.catch("solana").parse(formData.get("chain") ?? "solana");
-  const parsed = entitySchema.safeParse({ address: formData.get("address"), kind: formData.get("kind"), label: formData.get("label") });
-  if (!parsed.success) return;
-  let address: string;
+export async function addKnownEntityAction(_prev: ActionState | null, formData: FormData): Promise<ActionState> {
   try {
-    address = normalizeAddress(chain, parsed.data.address);
-  } catch {
-    return;
+    const chain = chainSchema.catch("solana").parse(formData.get("chain") ?? "solana");
+    const parsed = entitySchema.safeParse({ address: formData.get("address"), kind: formData.get("kind"), label: formData.get("label") });
+    if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Invalid input.", at: Date.now() };
+    let address: string;
+    try {
+      address = normalizeAddress(chain, parsed.data.address);
+    } catch {
+      return { ok: false, message: "Invalid address.", at: Date.now() };
+    }
+    await (await getRepository()).upsertKnownEntity({ chain, address, kind: parsed.data.kind, label: parsed.data.label, source: "manual" });
+    refreshRel();
+    return { ok: true, message: `Entity "${parsed.data.label}" added.`, at: Date.now() };
+  } catch (e) {
+    return { ok: false, message: e instanceof Error ? e.message : "Failed.", at: Date.now() };
   }
-  await (await getRepository()).upsertKnownEntity({ chain, address, kind: parsed.data.kind, label: parsed.data.label, source: "manual" });
-  refreshRel();
 }
 
-export async function removeKnownEntityAction(formData: FormData) {
-  const address = z.string().min(1).max(64).parse(formData.get("address"));
-  const chain = chainSchema.catch("solana").parse(formData.get("chain") ?? "solana");
-  await (await getRepository()).removeKnownEntity(chain, address);
-  refreshRel();
+export async function removeKnownEntityAction(_prev: ActionState | null, formData: FormData): Promise<ActionState> {
+  try {
+    const address = z.string().min(1).max(64).parse(formData.get("address"));
+    const chain = chainSchema.catch("solana").parse(formData.get("chain") ?? "solana");
+    await (await getRepository()).removeKnownEntity(chain, address);
+    refreshRel();
+    return { ok: true, message: "Entity removed.", at: Date.now() };
+  } catch (e) {
+    return { ok: false, message: e instanceof Error ? e.message : "Failed.", at: Date.now() };
+  }
 }
 
 /** Adds a traced counterparty to the wallet database (explicit user action; tracing itself never adds wallets). */
-export async function addCounterpartyAction(formData: FormData) {
-  const chain = chainSchema.catch("solana").parse(formData.get("chain") ?? "solana");
-  const address = normalizeAddress(chain, String(formData.get("address") ?? ""));
-  const from = String(formData.get("from") ?? "").slice(0, 44);
-  const repo = await getRepository();
-  const known = buildEntityIndex(await repo.listKnownEntities(chain));
-  if (known.has(chain, address)) return; // infrastructure is never added as a wallet candidate
-  await repo.ingestDiscovery({
-    chain,
-    address,
-    source: "trace:counterparty",
-    reason: `Counterparty found by a relationship trace${from ? ` of ${from.slice(0, 4)}…${from.slice(-4)}` : ""} (not evidence of common ownership)`,
-    dedupeKey: `trace|${from}`,
-  });
-  refreshRel();
+export async function addCounterpartyAction(_prev: ActionState | null, formData: FormData): Promise<ActionState> {
+  try {
+    const chain = chainSchema.catch("solana").parse(formData.get("chain") ?? "solana");
+    const address = normalizeAddress(chain, String(formData.get("address") ?? ""));
+    const from = String(formData.get("from") ?? "").slice(0, 44);
+    const repo = await getRepository();
+    const known = buildEntityIndex(await repo.listKnownEntities(chain));
+    if (known.has(chain, address)) return { ok: false, message: "Infrastructure address: not added.", at: Date.now() };
+    await repo.ingestDiscovery({
+      chain,
+      address,
+      source: "trace:counterparty",
+      reason: `Counterparty found by a relationship trace${from ? ` of ${from.slice(0, 4)}…${from.slice(-4)}` : ""} (not evidence of common ownership)`,
+      dedupeKey: `trace|${from}`,
+    });
+    refreshRel();
+    return { ok: true, message: "Counterparty added to wallet database.", at: Date.now() };
+  } catch (e) {
+    return { ok: false, message: e instanceof Error ? e.message : "Failed.", at: Date.now() };
+  }
 }
 
 // ---- M8: bulk status actions -------------------------------------------------------------------------------
@@ -334,30 +384,42 @@ const bulkStatusSchema = z.object({
   reason: z.string().max(300).optional(),
 });
 
-export async function bulkWalletStatusAction(formData: FormData): Promise<void> {
-  const ids = formData.getAll("ids").map(String).filter(Boolean);
-  const status = z.enum(["active", "archived", "excluded"]).parse(formData.get("status"));
-  const reason = ((formData.get("reason") as string) || "").slice(0, 300) || undefined;
-  const parsed = bulkStatusSchema.safeParse({ ids, status, reason });
-  if (!parsed.success) return;
-  const repo = await getRepository();
-  for (const id of parsed.data.ids) {
-    try {
-      await repo.setStatus(id, parsed.data.status, parsed.data.reason);
-    } catch (e) {
-      logger.error("bulkWalletStatusAction failed for wallet", { walletId: id, error: e instanceof Error ? e.message : String(e) });
+export async function bulkWalletStatusAction(_prev: ActionState | null, formData: FormData): Promise<ActionState> {
+  try {
+    const ids = formData.getAll("ids").map(String).filter(Boolean);
+    const status = z.enum(["active", "archived", "excluded"]).parse(formData.get("status"));
+    const reason = ((formData.get("reason") as string) || "").slice(0, 300) || undefined;
+    const parsed = bulkStatusSchema.safeParse({ ids, status, reason });
+    if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Invalid input.", at: Date.now() };
+    const repo = await getRepository();
+    let done = 0;
+    for (const id of parsed.data.ids) {
+      try {
+        await repo.setStatus(id, parsed.data.status, parsed.data.reason);
+        done++;
+      } catch (e) {
+        logger.error("bulkWalletStatusAction failed for wallet", { walletId: id, error: e instanceof Error ? e.message : String(e) });
+      }
     }
+    refresh();
+    return { ok: true, message: `${done} of ${parsed.data.ids.length} wallet(s) ${status}.`, at: Date.now() };
+  } catch (e) {
+    return { ok: false, message: e instanceof Error ? e.message : "Bulk action failed.", at: Date.now() };
   }
-  refresh();
 }
 
 // ---- M8: scheduled re-evaluation -----------------------------------------------------------
 
-export async function reevaluateWalletAction(formData: FormData): Promise<void> {
-  const id = idSchema.parse(formData.get("id"));
-  const { reevaluateWallet } = await import("@/lib/wallet-lifecycle");
-  await reevaluateWallet(id);
-  refresh(id);
+export async function reevaluateWalletAction(_prev: ActionState | null, formData: FormData): Promise<ActionState> {
+  try {
+    const id = idSchema.parse(formData.get("id"));
+    const { reevaluateWallet } = await import("@/lib/wallet-lifecycle");
+    await reevaluateWallet(id);
+    refresh(id);
+    return { ok: true, message: "Wallet re-evaluated.", at: Date.now() };
+  } catch (e) {
+    return { ok: false, message: e instanceof Error ? e.message : "Re-evaluation failed.", at: Date.now() };
+  }
 }
 
 // ---- M7: lifecycle manual override (user action + audit note) --------------------------------
@@ -370,16 +432,16 @@ const lifecycleOverrideSchema = z.object({
 
 export async function overrideLifecycleAction(_prev: ActionState | null, formData: FormData): Promise<ActionState> {
   const parsed = lifecycleOverrideSchema.safeParse({ id: formData.get("id"), state: formData.get("state"), note: formData.get("note") });
-  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Invalid input" };
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Invalid input", at: Date.now() };
   try {
     const lifecycle = await getWalletLifecycleRepository();
     await overrideWalletLifecycle(lifecycle, parsed.data.id, parsed.data.state, { actor: "user", note: parsed.data.note });
     refresh(parsed.data.id);
-    return { ok: true, message: `State set to ${LIFECYCLE_LABELS[parsed.data.state]} and pinned.`, walletId: parsed.data.id };
+    return { ok: true, message: `State set to ${LIFECYCLE_LABELS[parsed.data.state]} and pinned.`, walletId: parsed.data.id, at: Date.now() };
   } catch (e) {
-    if (e instanceof LifecycleError) return { ok: false, message: e.message };
+    if (e instanceof LifecycleError) return { ok: false, message: e.message, at: Date.now() };
     logger.error("overrideLifecycleAction failed", { error: e instanceof Error ? e.message : String(e) });
-    return { ok: false, message: "Could not save the override." };
+    return { ok: false, message: "Could not save the override.", at: Date.now() };
   }
 }
 
@@ -387,16 +449,16 @@ const lifecycleClearSchema = z.object({ id: idSchema, note: lifecycleOverrideSch
 
 export async function clearLifecycleOverrideAction(_prev: ActionState | null, formData: FormData): Promise<ActionState> {
   const parsed = lifecycleClearSchema.safeParse({ id: formData.get("id"), note: formData.get("note") });
-  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Invalid input" };
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Invalid input", at: Date.now() };
   try {
     const lifecycle = await getWalletLifecycleRepository();
     await clearLifecycleOverride(lifecycle, parsed.data.id, { actor: "user", note: parsed.data.note });
     refresh(parsed.data.id);
-    return { ok: true, message: "Override cleared; automatic evaluation can move this wallet again.", walletId: parsed.data.id };
+    return { ok: true, message: "Override cleared; automatic evaluation can move this wallet again.", walletId: parsed.data.id, at: Date.now() };
   } catch (e) {
-    if (e instanceof LifecycleError) return { ok: false, message: e.message };
+    if (e instanceof LifecycleError) return { ok: false, message: e.message, at: Date.now() };
     logger.error("clearLifecycleOverrideAction failed", { error: e instanceof Error ? e.message : String(e) });
-    return { ok: false, message: "Could not clear the override." };
+    return { ok: false, message: "Could not clear the override.", at: Date.now() };
   }
 }
 
@@ -450,3 +512,10 @@ export async function findWalletNamesAction(): Promise<void> {
   }
   refresh();
 }
+
+// Plain server-action wrappers for use in server-component <form action={...}>.
+// These call the ActionState-based functions but discard the return value.
+export async function addKnownEntityPlain(formData: FormData): Promise<void> { await addKnownEntityAction(null, formData); }
+export async function removeKnownEntityPlain(formData: FormData): Promise<void> { await removeKnownEntityAction(null, formData); }
+export async function addCounterpartyPlain(formData: FormData): Promise<void> { await addCounterpartyAction(null, formData); }
+export async function bulkWalletStatusPlain(formData: FormData): Promise<void> { await bulkWalletStatusAction(null, formData); }

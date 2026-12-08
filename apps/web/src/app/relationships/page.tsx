@@ -10,7 +10,7 @@ import { EdgeList } from "@/components/relationships";
 import { RunLog } from "@/components/relationship-panel";
 import { FlowSection } from "@/components/flow-section";
 import { getEvmTokenNames, getTokenNames } from "@/lib/token-names";
-import { addKnownEntityAction, removeKnownEntityAction } from "../wallets/actions";
+import { addKnownEntityPlain, removeKnownEntityPlain } from "../wallets/actions";
 import { T, TOption } from "@/components/t";
 
 export const metadata: Metadata = { title: "Relationship Explorer" };
@@ -109,7 +109,7 @@ export default async function RelationshipsPage({ searchParams }: { searchParams
             add exchange, bridge, treasury and faucet addresses you have verified. Changes are audited.
             For labels from files or other sources, with provenance and conflict handling, use <Link href="/relationships/labels" className="underline"><T s={"Entity labels"} /></Link>.
           </p>
-          <form action={addKnownEntityAction} className="mb-3 grid gap-2 sm:grid-cols-[1fr_auto_auto]">
+          <form action={addKnownEntityPlain} className="mb-3 grid gap-2 sm:grid-cols-[1fr_auto_auto]">
             <input type="hidden" name="chain" value={chain} />
             <div className="sm:col-span-3 grid gap-2 sm:grid-cols-[2fr_1fr_1fr_auto]">
               <div><label className="label" htmlFor="e-addr"><T s={"Address"} /></label><input id="e-addr" name="address" required maxLength={64} className="input font-mono" placeholder={`${CHAIN_NAMES[chain]} address`} /></div>
@@ -128,7 +128,7 @@ export default async function RelationshipsPage({ searchParams }: { searchParams
                 <span className="ml-auto flex items-center gap-2 text-[11px] text-muted">
                   {e.source}
                   {e.source !== "builtin" ? (
-                    <form action={removeKnownEntityAction}><input type="hidden" name="chain" value={e.chain} /><input type="hidden" name="address" value={e.address} /><button className="text-bad hover:underline" aria-label={`Remove ${e.label}`}><T s={"remove"} /></button></form>
+                    <form action={removeKnownEntityPlain}><input type="hidden" name="chain" value={e.chain} /><input type="hidden" name="address" value={e.address} /><button className="text-bad hover:underline" aria-label={`Remove ${e.label}`}><T s={"remove"} /></button></form>
                   ) : null}
                 </span>
               </li>

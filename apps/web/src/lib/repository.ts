@@ -4,6 +4,7 @@ import { SupabaseAnalysisSnapshotRepository } from "./supabase-snapshots";
 import { MemoryPerpRepository, type PerpRepository } from "@smia/shared";
 import { SupabasePerpRepository } from "./supabase-perps";
 import { MemoryBtcRepository, type BtcRepository } from "@smia/shared";
+import { MemoryAiCaptureRepository, type AiCaptureRepository } from "@smia/shared";
 import { SupabaseBtcRepository } from "./supabase-btc";
 import { MemoryClusterRepository, type ClusterRepository, MemoryDiscoveryRepository, MemoryWalletRepository, seedSynthetic, type DiscoveryRepository, type WalletRepository } from "@smia/shared";
 import { loadConfig, type AppConfig } from "./env";
@@ -420,4 +421,11 @@ export function getPoolRepository(): SupabasePoolRepository | null {
   const gg = globalThis as unknown as { __smiaPool?: SupabasePoolRepository };
   gg.__smiaPool ??= new SupabasePoolRepository(cfg.supabaseUrl!, cfg.supabaseKey!);
   return gg.__smiaPool;
+}
+
+/** AI Auto-Capture repository. Uses in-memory for all modes (captures are session-scoped until a Supabase adapter is built). */
+export function getAiCaptureRepository(): AiCaptureRepository {
+  const gg = globalThis as unknown as { __smiaAiCapture?: AiCaptureRepository };
+  gg.__smiaAiCapture ??= new MemoryAiCaptureRepository();
+  return gg.__smiaAiCapture;
 }

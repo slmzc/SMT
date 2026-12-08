@@ -41,6 +41,7 @@ import {
   excludeWalletAction,
   toggleFlagAction,
 } from "../actions";
+import { FlagButton, StatusButtons, LabelForm, TagSection, NoteSection, ReevaluateButton } from "@/components/wallet-controls";
 import { T } from "@/components/t";
 import { AiWalletSection } from "@/components/ai-wallet-section";
 import { isAiEnabled } from "@/lib/ai-service";
@@ -262,70 +263,23 @@ export default async function WalletProfilePage({ params, searchParams }: { para
           <h2 id="ctl-h" className="text-sm font-semibold"><T s={"Controls"} /></h2>
           {isEvmChain(w.chain) ? <p className="text-xs text-warn"><T s={"EVM: press Monitor to have this wallet checked by the scheduled run. The buy radar on the home page includes it."} /></p> : null}
           <div className="flex flex-wrap gap-2">
-            <FlagButton id={w.id} flag="watchlist" on={w.isWatchlisted} labelOn="Remove from watchlist" labelOff="Add to watchlist" />
-            <FlagButton id={w.id} flag="monitor" on={w.isMonitored} labelOn="Stop monitoring" labelOff="Monitor" />
+            <FlagButton id={w.id} flag="watchlist" on={w.isWatchlisted} labelOn="Remove from watchlist" labelOff="Add to watchlist" action={toggleFlagAction} />
+            <FlagButton id={w.id} flag="monitor" on={w.isMonitored} labelOn="Stop monitoring" labelOff="Monitor" action={toggleFlagAction} />
           </div>
-          <form className="space-y-2">
-            <input type="hidden" name="id" value={w.id} />
-            <label className="label" htmlFor="st-reason"><T s={"Change status"} /></label>
-            <input id="st-reason" name="reason" placeholder="Reason (optional)" maxLength={300} className="input" />
-            <div className="flex flex-wrap gap-2">
-              {w.status !== "active" ? <button className="btn btn-primary" formAction={reactivateWalletAction}><T s={"Reactivate"} /></button> : null}
-              {w.status !== "archived" ? <button className="btn" formAction={archiveWalletAction}><T s={"Archive"} /></button> : null}
-              {w.status !== "excluded" ? <button className="btn btn-danger" formAction={excludeWalletAction}><T s={"Exclude"} /></button> : null}
-            </div>
-          </form>
-          <form action={setLabelAction} className="flex gap-2">
-            <input type="hidden" name="id" value={w.id} />
-            <label className="sr-only" htmlFor="lbl"><T s={"Label"} /></label>
-            <input id="lbl" name="label" defaultValue={w.displayLabel ?? ""} placeholder="Label" maxLength={80} className="input" />
-            <button className="btn"><T s={"Save"} /></button>
-          </form>
+          <StatusButtons id={w.id} status={w.status} reactivateAction={reactivateWalletAction} archiveAction={archiveWalletAction} excludeAction={excludeWalletAction} />
+          <LabelForm id={w.id} currentLabel={w.displayLabel} action={setLabelAction} />
         </section>
 
         {/* Tags */}
         <section className="card card-pad" aria-labelledby="tags-h">
           <h2 id="tags-h" className="mb-2 text-sm font-semibold"><T s={"Tags"} /></h2>
-          <div className="mb-3 flex flex-wrap gap-1.5">
-            {w.tags.length === 0 ? <span className="text-sm text-muted"><T s={"No tags"} /></span> : null}
-            {w.tags.map((t) => (
-              <form key={t.tag} action={removeTagAction} className="inline-flex items-center">
-                <input type="hidden" name="id" value={w.id} />
-                <input type="hidden" name="tag" value={t.tag} />
-                <Badge tone={t.origin === "auto" ? "neutral" : "accent"} title={t.origin === "auto" ? "Automatic tag" : "Your tag"}>
-                  {t.tag}
-                  <button className="ml-1.5 text-muted hover:text-bad" aria-label={`Remove tag ${t.tag}`}>×</button>
-                </Badge>
-              </form>
-            ))}
-          </div>
-          <form action={addTagAction} className="flex gap-2">
-            <input type="hidden" name="id" value={w.id} />
-            <label className="sr-only" htmlFor="new-tag"><T s={"New tag"} /></label>
-            <input id="new-tag" name="tag" placeholder="Add tag" maxLength={32} className="input" />
-            <button className="btn"><T s={"Add"} /></button>
-          </form>
+          <TagSection id={w.id} tags={w.tags.map((t) => ({ tag: t.tag, origin: t.origin }))} addAction={addTagAction} removeAction={removeTagAction} />
         </section>
 
         {/* Notes */}
         <section className="card card-pad" aria-labelledby="notes-h">
           <h2 id="notes-h" className="mb-2 text-sm font-semibold"><T s={"Notes"} /></h2>
-          <form action={addNoteAction} className="mb-3 flex flex-col gap-2 sm:flex-row">
-            <input type="hidden" name="id" value={w.id} />
-            <label className="sr-only" htmlFor="note"><T s={"Note"} /></label>
-            <textarea id="note" name="body" required maxLength={2000} rows={2} placeholder="Add an observation (kept as your own annotation, not evidence)" className="input py-2" />
-            <button className="btn btn-primary sm:self-start"><T s={"Add note"} /></button>
-          </form>
-          {w.notes.length === 0 ? <p className="text-sm text-muted"><T s={"No notes yet."} /></p> : (
-            <ul className="space-y-2">
-              {w.notes.map((n) => (
-                <li key={n.id} className="rounded-lg border border-line px-3 py-2 text-sm">
-                  <p className="whitespace-pre-wrap break-words">{n.body}</p>
-                  <p className="mt-1 text-xs text-muted">{formatDateTime(n.createdAt)}</p>
-                </li>
-              ))}
-            </ul>
-          )}
+          <NoteSection id={w.id} notes={w.notes.map((n) => ({ id: n.id, body: n.body, createdAt: formatDateTime(n.createdAt) }))} addAction={addNoteAction} />
         </section>
 
         {isEvmChain(w.chain) && evmBalances ? (
@@ -422,10 +376,7 @@ export default async function WalletProfilePage({ params, searchParams }: { para
         <div className="mb-4 card card-pad">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-sm font-semibold"><T s={"Qualification lifecycle"} /></h2>
-            <form action={reevaluateWalletAction}>
-              <input type="hidden" name="id" value={w.id} />
-              <button type="submit" className="btn"><T s={"Re-evaluate now"} /></button>
-            </form>
+            <ReevaluateButton id={w.id} action={reevaluateWalletAction} />
           </div>
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <Badge tone={LIFECYCLE_TONE[lifecycleState]}>{LIFECYCLE_LABELS[lifecycleState]}</Badge>
@@ -554,13 +505,3 @@ function Metric({ label, value, suffix, hint }: { label: string; value: React.Re
   );
 }
 
-function FlagButton({ id, flag, on, labelOn, labelOff }: { id: string; flag: "watchlist" | "monitor"; on: boolean; labelOn: string; labelOff: string }) {
-  return (
-    <form action={toggleFlagAction}>
-      <input type="hidden" name="id" value={id} />
-      <input type="hidden" name="flag" value={flag} />
-      <input type="hidden" name="value" value={String(!on)} />
-      <button className={`btn ${on ? "" : "btn-primary"}`}>{on ? labelOn : labelOff}</button>
-    </form>
-  );
-}

@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.7.64] - 2026-12-08
+
+Bitcoin Entity Page Enhancement + AI Auto-Capture Infrastructure
+
 ## [0.7.63] - 2026-12-08
 
 Chain expansion (5→42 chains across app) + Pool Monitor web3→aiohttp rewrite
@@ -154,12 +158,12 @@ Adding a wallet that is already followed names the existing entry (no duplicate,
 
 Smart money perps: follows the biggest long/short perpetual positions of Hyperliquid leaderboard traders (and wallets you add and name), tells opened/closed/increased/reduced/flipped/leverage changes, stores positions, events and readings (migration 0040), scheduler job, optional Telegram alerts (off by default).
 
-## [0.7.39] - 2026-12-03
+## [0.7.39] - 2026-12-08
 
 ### Added
 - **Exchanges and pools in Big holders**: holders are split into 'Exchanges and pools' and 'Other holders'. Names come from stored labels, the token's DEX pool addresses (DexScreener) or the source's tag; each row says which. Automatic names are saved as labels (lowest rank, with evidence and history), so later views show the name instead of the address. A removed name is never put back. Rename or remove a name in place ('edit name'); Settings chooses how many other holders and early buyers to list. Raydium AMM v4 / CPMM vault authorities added to the built-in registry (derived from the documented seeds). Every listed address links to its Explore profile. See docs/holder-names.md.
 
-## [0.7.38] - 2026-12-03
+## [0.7.38] - 2026-12-08
 
 ### Added
 - **Parts of a token page load by themselves** (Explore token page and saved token page): Early buyers, Big holders, Risk checks and Other networks fill in one by one while the page is already shown, using Suspense streaming; new setting *Settings → Data providers → autoLoadReads* (default on) switches this off. A read that gave nothing is not retried by itself for 10 minutes.
@@ -168,20 +172,20 @@ Smart money perps: follows the biggest long/short perpetual positions of Hyperli
 ### Changed
 - Demo reads of Big holders and Other networks are remembered by the server process so a refresh behaves like a saved result.
 
-## [0.7.37] - 2026-12-03
+## [0.7.37] - 2026-12-08
 
 ### Added
 - **Other networks**: for a saved or explored token, finds the same coin on the other supported networks and shows price, liquidity level, 24h volume, a rough $1,000-swap price impact and the price gap between networks. Each row says how it was matched (verified list / same address / same name and symbol / same symbol only / lookalike of a verified coin); only the stronger matches with pools of at least $5,000 enter the comparison. Saved as snapshot kind `cross_chain` (migration 0038) with a capped history of earlier readings. Keyless DexScreener, 2 to 4 calls. See docs/cross-chain.md.
 ### Fixed
 - Big holders: the 'not saved' hint named migration 0033 instead of 0037.
 
-## [0.7.36] - 2026-12-03
+## [0.7.36] - 2026-12-08
 
 ### Added
 - Big holders: the largest holders of a token (Solana: 20 largest token accounts grouped by owner; EVM chains: GoPlus top 10), read on request and saved (migration `0037_holders_snapshots.sql`).
 - Early buyers that are still among the big holders are marked in both lists, with a count and combined share. On saved token pages and Explore.
 
-## [0.7.35] - 2026-12-03
+## [0.7.35] - 2026-12-08
 
 ### Changed
 - Explore no longer shows the verified-coin list. Verified contracts are used to identify coins while tracing.
@@ -190,14 +194,14 @@ Smart money perps: follows the biggest long/short perpetual positions of Hyperli
 ### Added
 - Explore: recently explored addresses (kept in the browser) and a transfer history for wallets, with verified coins identified and other tokens kept apart.
 
-## [0.7.34] - 2026-12-03
+## [0.7.34] - 2026-12-08
 
 ### Added
 - Trending page: tokens starting to move, already running or falling back on all five chains (GeckoTerminal pool lists), with warnings and links to analyse them.
 - A remembered 48-hour list of what was noticed and the prices seen after. Migration `0036_momentum_snapshots.sql`.
 - Optional in-page notice, scheduler job "Trend detection", and Telegram trend alerts (all off until switched on; the scheduler starts paused).
 
-## [0.7.33] - 2026-12-03
+## [0.7.33] - 2026-12-08
 
 ### Added
 - Explore page: open any wallet or token on Solana and the four EVM chains without saving it, and walk from address to address; the path is kept.
@@ -207,7 +211,7 @@ Smart money perps: follows the biggest long/short perpetual positions of Hyperli
 ### Changed
 - Verified money coins (for example PYUSD, EURC) are now also left out of the buy radar, consensus, signal tracking, discovery targets and wallet results.
 
-## [0.7.32] - 2026-12-03
+## [0.7.32] - 2026-12-08
 
 ### Added
 - Verified coin contracts for Solana, Ethereum, Base, BNB and Robinhood Chain, each with the page it was checked against and marked native, wrapped, bridged or pegged (`docs/verified-coins.md`).
@@ -217,7 +221,7 @@ Smart money perps: follows the biggest long/short perpetual positions of Hyperli
 - Verified coins no longer count as investments in cluster coins and winner results. Trade reading is unchanged.
 - The look-alike mark also covers PYUSD, EURC and USDbC.
 
-## [0.7.31] - 2026-12-03
+## [0.7.31] - 2026-12-08
 
 ### Added
 - GeckoTerminal and Alchemy Prices as fallbacks to DexScreener, with the source shown beside EVM prices.
@@ -228,7 +232,7 @@ Smart money perps: follows the biggest long/short perpetual positions of Hyperli
 - Not verified against live GeckoTerminal, Alchemy Prices or GoPlus. GeckoTerminal has a low keyless request limit.
 - Prices from Alchemy have no liquidity figure and are not added to totals.
 
-## [0.7.30] - 2026-12-03
+## [0.7.30] - 2026-12-08
 
 ### Added
 - Clusters: every cluster lists the coins it is connected to (icon, name, chain, how many members won, bought early, created, traded or moved it) and the coins work as a filter.
@@ -241,7 +245,7 @@ Smart money perps: follows the biggest long/short perpetual positions of Hyperli
 - EVM winners need stored trade history. Main-wallet grouping and teams on that page remain Solana only.
 - Wallet histories for cluster coins are read for the first 12 clusters. Not verified against live providers.
 
-## [0.7.29] - 2026-12-03
+## [0.7.29] - 2026-12-08
 
 ### Fixed
 - EVM token icons were not shown; names and icons are now looked up, stored per chain and drawn in holdings, search, token and activity lists.
@@ -257,7 +261,7 @@ Smart money perps: follows the biggest long/short perpetual positions of Hyperli
 - Not verified against live Alchemy, DexScreener or Supabase. Some tokens have no icon anywhere.
 - EVM profiles do not group main and side wallets. Signal results, automatic discovery, campaigns, backtesting, Winners page and ENS remain Solana only.
 
-## [0.7.28] - 2026-12-03
+## [0.7.28] - 2026-12-08
 
 ### Fixed
 - EVM wallet holdings showed contract addresses only: tokens now carry symbol, name (with an on-chain fallback), amount and estimated USD value; priced tokens are listed first.

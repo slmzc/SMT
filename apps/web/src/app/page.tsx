@@ -33,6 +33,7 @@ import { DashboardHero } from "@/components/dashboard-hero";
 import { StatusStrip } from "@/components/status-strip";
 import { QuickNav } from "@/components/quick-nav";
 import { ActivityTicker } from "@/components/activity-ticker";
+import { ChainDistribution, ScoreTiers, CoverageGrid } from "@/components/dashboard-stats";
 
 export const dynamic = "force-dynamic";
 
@@ -132,6 +133,31 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Pr
         <SearchBox id="home-search" />
         <p className="mt-2 text-xs text-muted">{t("Paste a wallet or token address, or type a name the app already knows.")}</p>
       </section>
+
+      {/* ── Database insights ── */}
+      {walletStats.ok ? (
+        <section className="card-glass card-pad mb-5 animate-fade-in" aria-labelledby="insights-h">
+          <h2 id="insights-h" className="mb-4 text-sm font-bold">{t("Database insights")}</h2>
+          <div className="grid gap-5 lg:grid-cols-2">
+            <ChainDistribution byChain={walletStats.value.byChain} />
+            <ScoreTiers tiers={[
+              { label: t("Elite (90+)"), count: walletStats.value.scoreTiers.elite, tone: "bg-good" },
+              { label: t("Strong (70–89)"), count: walletStats.value.scoreTiers.strong, tone: "bg-accent" },
+              { label: t("Medium (50–69)"), count: walletStats.value.scoreTiers.medium, tone: "bg-info" },
+              { label: t("Weak (30–49)"), count: walletStats.value.scoreTiers.weak, tone: "bg-warn" },
+              { label: t("Low (<30)"), count: walletStats.value.scoreTiers.low, tone: "bg-bad/60" },
+            ]} />
+          </div>
+          <div className="mt-4">
+            <CoverageGrid items={[
+              { label: t("Scored"), value: formatInt(walletStats.value.scored), hint: `${walletStats.value.total > 0 ? Math.round((walletStats.value.scored / walletStats.value.total) * 100) : 0}% ${t("of total")}` },
+              { label: t("Monitored"), value: formatInt(walletStats.value.monitored), tone: "text-good" },
+              { label: t("Watchlisted"), value: formatInt(walletStats.value.watchlisted), tone: "text-accent" },
+              { label: t("Last seen"), value: walletStats.value.lastDiscoveryAt ? timeAgo(walletStats.value.lastDiscoveryAt) : t("never") },
+            ]} />
+          </div>
+        </section>
+      ) : null}
 
       {/* ── Radar panels ── */}
       {radar.ok ? <BuyRadarPanel data={radar.value} window={radarWindow} extras={extras?.ok ? extras.value : null} hideBots={hideBots} /> : <div className="mb-5"><Notice tone="warn" title={t("The buy radar is unavailable")}>{radar.error}</Notice></div>}

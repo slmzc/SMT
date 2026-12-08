@@ -626,6 +626,21 @@ export class SupabaseWalletRepository implements WalletRepository, EntityLabelRe
     ]);
     const { data, error } = await this.db.from("wallets").select("last_seen_at").order("last_seen_at", { ascending: false }).limit(1);
     fail(error, "stats last seen");
+    // Score tier breakdown from latest scores
+    const { data: scores, error: scErr } = await this.db
+      .from("wallet_overview")
+      .select("latest_score")
+      .not("latest_score", "is", null);
+    fail(scErr, "score tiers");
+    const scoreTiers = { elite: 0, strong: 0, medium: 0, weak: 0, low: 0 };
+    for (const row of (scores ?? []) as { latest_score: number }[]) {
+      const s = Math.round(row.latest_score);
+      if (s >= 90) scoreTiers.elite++;
+      else if (s >= 70) scoreTiers.strong++;
+      else if (s >= 50) scoreTiers.medium++;
+      else if (s >= 30) scoreTiers.weak++;
+      else scoreTiers.low++;
+    }
     return {
       total,
       active,
@@ -634,6 +649,7 @@ export class SupabaseWalletRepository implements WalletRepository, EntityLabelRe
       watchlisted,
       monitored,
       scored,
+      scoreTiers,
       byChain: Object.fromEntries(CHAINS.map((c, i) => [c, chains[i]!])) as Record<Chain, number>,
       lastDiscoveryAt: (data as Row[])[0]?.last_seen_at ?? null,
     };

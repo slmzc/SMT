@@ -4,7 +4,7 @@ import { CANDIDATE_STATUSES, CHAINS, WALLET_SORT_KEYS, WALLET_STATUSES, parseWal
 import { getRepository } from "@/lib/repository";
 import { AddWalletForm } from "@/components/add-wallet-form";
 import { ImportWallets } from "@/components/import-wallets";
-import { bulkWalletStatusAction, findWalletNamesAction } from "./actions";
+import { bulkWalletStatusPlain, findWalletNamesAction } from "./actions";
 import { WalletTable } from "@/components/wallet-table";
 import { PageHeader } from "@/components/ui";
 import { T, TOption } from "@/components/t";
@@ -97,7 +97,7 @@ export default async function WalletsPage({ searchParams }: { searchParams: Prom
           </p>
         ) : null}
 
-        <form action={bulkWalletStatusAction} className="space-y-2">
+        <form action={bulkWalletStatusPlain} className="space-y-2">
           <WalletTable data={data} q={q} />
           <div className="flex flex-wrap items-center gap-2">
             <select name="status" className="input w-40" defaultValue="archived" aria-label="Bulk status">

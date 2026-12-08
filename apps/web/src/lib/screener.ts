@@ -21,7 +21,7 @@ export interface ScreenerRow {
 }
 
 export type ScreenerSortField =
-  | "symbol" | "chain" | "priceUsd" | "marketCapUsd" | "liquidityUsd"
+  | "symbol" | "chain" | "priceUsd" | "marketCapUsd" | "fdvUsd" | "liquidityUsd"
   | "volume24hUsd" | "earlyBuyerCount" | "ageDays" | "intakeCount" | "lastSeenAt";
 
 export type SortDir = "asc" | "desc";
@@ -114,6 +114,7 @@ function getSortValue(row: ScreenerRow, field: ScreenerSortField): string | numb
     case "chain": return row.token.chain;
     case "priceUsd": return row.priceUsd;
     case "marketCapUsd": return row.marketCapUsd;
+    case "fdvUsd": return row.fdvUsd;
     case "liquidityUsd": return row.liquidityUsd;
     case "volume24hUsd": return row.volume24hUsd;
     case "earlyBuyerCount": return row.earlyBuyerCount;

@@ -6,11 +6,11 @@ import { EvmSearch } from "@/components/evm-panels";
 import { QuickAdd } from "@/components/quick-add";
 import { previewAddress } from "@/lib/address-preview";
 import { redirect } from "next/navigation";
-import { VERIFIED_COINS, exploreHref, explorerUrl, isValidAddress, normalizeAddress, parseDomain, saveWalletName, shortAddress, type ParsedDomain, type TokenIdentity } from "@smia/shared";
+import { exploreHref, explorerUrl, isValidAddress, normalizeAddress, parseDomain, saveWalletName, shortAddress, type ParsedDomain, type TokenIdentity } from "@smia/shared";
 import { domainNotice, lookupDomain } from "@/lib/sns";
 import { TokenLabel } from "@/components/token-label";
 import { SearchBox } from "@/components/search-box";
-import { VerifiedList } from "@/components/verified-list";
+
 import { Badge, EmptyState, PageHeader } from "@/components/ui";
 import { getRepository, getTokenIdentityRepository, getTokenRepository, getWalletMonitorRepository } from "@/lib/repository";
 import { getTokenNames } from "@/lib/token-names";
@@ -172,8 +172,6 @@ export default async function SearchPage({ searchParams }: { searchParams?: Prom
     // EVM entries are cached as "<chain>:<address>"; the search shows the address.
     safe(async () => (await (await getTokenIdentityRepository()).search(q, 10)).map((x) => ({ ...x, mint: x.mint.slice(x.mint.indexOf(":") + 1) })), []),
   ]);
-  const text = q.toLowerCase();
-  const verified = text.length < 2 ? [] : VERIFIED_COINS.filter((c) => c.symbol.toLowerCase().includes(text) || c.name.toLowerCase().includes(text));
   const listed = new Set(tokens.map((t) => t.address));
   const others = named.filter((t) => !listed.has(t.mint));
   const names = new Map(others.map((t) => [t.mint, t]));
@@ -181,14 +179,8 @@ export default async function SearchPage({ searchParams }: { searchParams?: Prom
     <>
       <PageHeader title={`Results for “${q}”`} subtitle={<T s={"Token names are not verified: several different tokens can share one name."} />} />
       <SearchBox initial={q} />
-      {wallets.length + tokens.length + others.length + verified.length === 0 ? (
+      {wallets.length + tokens.length + others.length === 0 ? (
         <div className="mt-4"><EmptyState title={<T s={"Nothing found"} />}><T s={"Names are only found for wallets and tokens the app has already seen. Pasting the full address always works."} /></EmptyState></div>
-      ) : null}
-      {verified.length ? (
-        <section className="mt-4 card card-pad">
-          <h2 className="mb-2 text-sm font-semibold"><T s={"Verified coins"} /></h2>
-          <VerifiedList coins={verified} />
-        </section>
       ) : null}
       {tokens.length + others.length ? (
         <section className="mt-4 card card-pad">

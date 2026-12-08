@@ -367,3 +367,6 @@ Explore page restored, BTC Analysis moved to /btc-analysis
 
 ## Checkpoint v0.7.63 (2026-12-08)
 42-chain expansion + pool_monitor aiohttp rewrite
+
+## Checkpoint v0.7.64 (2026-12-03)
+Bitcoin wallet detail page with stats, entity relations, chain badge, improved layout; AI Auto-Capture system with types, repository, migration, dashboard page, presets, server actions; 1844 Tamil translations

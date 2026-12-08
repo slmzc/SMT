@@ -11,7 +11,21 @@ export type EvmChain = (typeof EVM_CHAINS)[number];
 export const isEvmChain = (c: string): c is EvmChain => (EVM_CHAINS as readonly string[]).includes(c);
 
 export const NATIVE_SYMBOL: Record<EvmChain, string> = { ethereum: "ETH", base: "ETH", bnb: "BNB", robinhood: "ETH" };
-export const nativeSymbol = (chain: string): string => (isEvmChain(chain) ? NATIVE_SYMBOL[chain] : "SOL");
+
+/** Native gas-token symbol for ANY chain (not just EVM_CHAINS). */
+const ALL_NATIVE: Record<string, string> = {
+  solana: "SOL", ethereum: "ETH", base: "ETH", bnb: "BNB", robinhood: "ETH",
+  polygon: "POL", arbitrum: "ETH", optimism: "ETH", avalanche: "AVAX",
+  linea: "ETH", scroll: "ETH", zksync: "ETH", gnosis: "xDAI", mantle: "MNT",
+  sonic: "S", celo: "CELO", cronos: "CRO", sei: "SEI", metis: "METIS",
+  mode: "ETH", berachain: "BERA", ronin: "RON", boba: "ETH", opbnb: "BNB",
+  worldchain: "ETH", unichain: "ETH", apechain: "APE", astar: "ASTR",
+  kaia: "KAIA", zetachain: "ZETA", xlayer: "OKB", soneium: "ETH",
+  abstract: "ETH", bob: "ETH", frax: "frxETH", flow: "FLOW",
+  hyperliquid: "HYPE", lens: "GHO", monad: "MON", megaeth: "ETH",
+  ink: "ETH", zora: "ETH",
+};
+export const nativeSymbol = (chain: string): string => ALL_NATIVE[chain] ?? (isEvmChain(chain) ? NATIVE_SYMBOL[chain] : "SOL");
 /** `quoteMint` stored for the native coin (wrapped native is counted as the same coin). */
 export const EVM_NATIVE = "native";
 export const EVM_SOURCE = "evm-transfers";

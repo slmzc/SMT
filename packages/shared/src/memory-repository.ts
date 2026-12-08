@@ -477,6 +477,17 @@ export class MemoryWalletRepository implements WalletRepository, EntityLabelRepo
       byChain[r.chain]++;
       if (!last || r.lastSeenAt > last) last = r.lastSeenAt;
     }
+    const scoreTiers = { elite: 0, strong: 0, medium: 0, weak: 0, low: 0 };
+    for (const r of rows) {
+      if (r.scores.length === 0) continue;
+      const latest = r.scores.reduce((a, b) => (a.calculatedAt > b.calculatedAt ? a : b));
+      const s = Math.round(latest.score);
+      if (s >= 90) scoreTiers.elite++;
+      else if (s >= 70) scoreTiers.strong++;
+      else if (s >= 50) scoreTiers.medium++;
+      else if (s >= 30) scoreTiers.weak++;
+      else scoreTiers.low++;
+    }
     return {
       total: rows.length,
       active: rows.filter((r) => r.status === "active").length,
@@ -486,6 +497,7 @@ export class MemoryWalletRepository implements WalletRepository, EntityLabelRepo
       monitored: rows.filter((r) => r.isMonitored).length,
       byChain,
       scored: rows.filter((r) => r.scores.length > 0).length,
+      scoreTiers,
       lastDiscoveryAt: last,
     };
   }

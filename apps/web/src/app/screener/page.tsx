@@ -1,14 +1,13 @@
 import type { Metadata } from "next";
 import { CHAINS, CHAIN_NAMES, type Chain } from "@smia/shared";
 import { loadScreenerData, type ScreenerSortField, type SortDir } from "@/lib/screener";
-import { TokenCard } from "@/components/token-card";
-import { ChainTag } from "@/components/chain-tag";
 import { getEvmTokenNames, getTokenNames } from "@/lib/token-names";
 import { isEvmChain, makeIdentity, type TokenIdentity, type TokenRecord } from "@smia/shared";
 import { EmptyState, PageHeader, Stat } from "@/components/ui";
 import { T, TOption } from "@/components/t";
 import { getT } from "@/lib/lang-server";
 import { ScreenerTable } from "./screener-table";
+import { ScreenerPresets } from "./screener-presets";
 import Link from "next/link";
 
 export const metadata: Metadata = { title: "Token Screener" };
@@ -61,6 +60,9 @@ export default async function ScreenerPage({ searchParams }: { searchParams: Pro
   const withMcap = rows.filter((r) => r.marketCapUsd != null);
   const totalLiq = rows.reduce((s, r) => s + (r.liquidityUsd ?? 0), 0);
   const totalBuyers = rows.reduce((s, r) => s + r.earlyBuyerCount, 0);
+  const avgMcap = withMcap.length > 0 ? withMcap.reduce((s, r) => s + (r.marketCapUsd ?? 0), 0) / withMcap.length : 0;
+  const totalVol = rows.reduce((s, r) => s + (r.volume24hUsd ?? 0), 0);
+  const newTokens = rows.filter((r) => r.ageDays <= 7).length;
 
   return (
     <>
@@ -71,13 +73,18 @@ export default async function ScreenerPage({ searchParams }: { searchParams: Pro
       <div className="space-y-5">
         {/* Stats */}
         {rows.length > 0 && (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
             <Stat label={<T s={"Matching"} />} value={rows.length} hint={<T s={"Token"} />} />
             <Stat label={<T s={"With Market Data"} />} value={withMcap.length} />
             <Stat label={<T s={"Total Liquidity"} />} value={totalLiq > 0 ? `$${fmtCompact(totalLiq)}` : "—"} />
-            <Stat label={<T s={"Early Buyers"} />} value={totalBuyers} />
+            <Stat label={<T s={"Total Volume"} />} value={totalVol > 0 ? `$${fmtCompact(totalVol)}` : "—"} />
+            <Stat label={<T s={"Avg Market Cap"} />} value={avgMcap > 0 ? `$${fmtCompact(avgMcap)}` : "—"} />
+            <Stat label={<T s={"New Tokens"} />} value={newTokens} hint={<T s={"< 7 days"} />} />
           </div>
         )}
+
+        {/* Quick Filter Presets */}
+        <ScreenerPresets />
 
         {/* Filter Form */}
         <form method="get" className="card card-pad space-y-3">
@@ -97,6 +104,7 @@ export default async function ScreenerPage({ searchParams }: { searchParams: Pro
               <label className="label" htmlFor="s-sort"><T s={"Sort by"} /></label>
               <select id="s-sort" name="sort" defaultValue={filters.sort} className="input">
                 <TOption value="marketCapUsd" s={"Market Cap"} />
+                <TOption value="fdvUsd" s={"FDV"} />
                 <TOption value="liquidityUsd" s={"Liquidity"} />
                 <TOption value="volume24hUsd" s={"Volume 24h"} />
                 <TOption value="priceUsd" s={"Price"} />
@@ -167,6 +175,7 @@ export default async function ScreenerPage({ searchParams }: { searchParams: Pro
               marketCapUsd: r.marketCapUsd,
               liquidityUsd: r.liquidityUsd,
               volume24hUsd: r.volume24hUsd,
+              fdvUsd: r.fdvUsd,
               earlyBuyerCount: r.earlyBuyerCount,
               ageDays: r.ageDays,
               intakeCount: r.token.intakeCount,
