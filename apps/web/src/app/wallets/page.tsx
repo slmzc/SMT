@@ -8,6 +8,7 @@ import { bulkWalletStatusPlain, findWalletNamesAction } from "./actions";
 import { WalletTable } from "@/components/wallet-table";
 import { PageHeader } from "@/components/ui";
 import { T, TOption } from "@/components/t";
+import { LiveRefresh } from "@/components/live-refresh";
 
 export const metadata: Metadata = { title: "Wallet Database" };
 export const dynamic = "force-dynamic";
@@ -27,6 +28,7 @@ export default async function WalletsPage({ searchParams }: { searchParams: Prom
       <PageHeader
         title={<T s={"Wallet Database"} />}
         subtitle={<T s={"One canonical record per chain + address. Every wallet keeps its discovery provenance, tags, notes and score history. Archived or excluded wallets never reactivate automatically."} />}
+        actions={<LiveRefresh seconds={60} />}
       />
       <div className="space-y-4">
         <AddWalletForm />

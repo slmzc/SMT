@@ -42,7 +42,7 @@ export function AddressChip({ address, lookup, entities, perspective, chain = "s
       ) : isSynthSig(address) ? (
         <span className="font-mono text-xs" title={address}>{short}</span>
       ) : (
-        <a href={explorerUrl(chain, address)} target="_blank" rel="noopener noreferrer" className="font-mono text-xs hover:text-accent" title={address}>{short} ↗</a>
+        <Link href={`/search?q=${address}`} className="font-mono text-xs text-accent hover:underline" title={address}>{short}</Link>
       )}
     </span>
   );

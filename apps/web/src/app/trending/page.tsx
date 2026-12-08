@@ -45,7 +45,7 @@ function PoolCard({ p, now, demo }: { p: Judged; now: number; demo: boolean }) {
         <TokenIcon url={p.logoUrl} text={p.symbol ?? "?"} size={36} />
         <div className="min-w-0 flex-1">
           <p className="truncate font-semibold"><a className="hover:text-accent hover:underline" href={exploreHref(here, [], as)}>{p.symbol ?? shortAddress(p.token, 4, 4)}</a> <span className="text-xs font-normal text-muted">{p.name}</span></p>
-          <p className="flex flex-wrap items-center gap-1.5 text-[11px] text-muted"><ChainTag chain={p.chain} /> <span className="font-mono">{shortAddress(p.token, 4, 4)}</span> <CopyButton value={p.token} label="Copy token address" /></p>
+          <p className="flex flex-wrap items-center gap-1.5 text-[11px] text-muted"><ChainTag chain={p.chain} /> <a className="font-mono text-accent hover:underline" href={exploreHref(here, [], as)}>{shortAddress(p.token, 4, 4)}</a> <CopyButton value={p.token} label="Copy token address" /></p>
         </div>
         <div className="w-24 shrink-0 text-right">
           <p className="text-lg font-semibold tabular-nums">{m.strength}</p>

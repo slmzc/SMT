@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.7.65] - 2026-12-08
+
+Task #122: Universal wallet profile links — all addresses/contracts across all pages now link to wallet profile (/search or /explore). AddressLink component, updated evm-intel, verified-list, relationship-panel, token-targets-panel, radar/history, relationships, relationships/labels, trending, radar, winners pages.
+Task #123: Auto-scan all chain balances on wallet profile open — EVM wallets now scan all 4 chains in parallel with MultiChainBalanceList component showing grand total. Fixed Token Intelligence add-token 'Saving...' forever bug with timeout + router.refresh().
+Task #124: App-wide inline refresh — Replaced ReloadForm window.location.reload() with router.refresh() + useTransition spinner. Added LiveRefresh to tokens, wallets, relationships, radar, pools pages. Created SectionRefresh component for manual inline refresh.
+
 ## [0.7.64] - 2026-12-08
 
 Bitcoin Entity Page Enhancement + AI Auto-Capture Infrastructure

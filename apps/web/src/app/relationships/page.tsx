@@ -12,6 +12,7 @@ import { FlowSection } from "@/components/flow-section";
 import { getEvmTokenNames, getTokenNames } from "@/lib/token-names";
 import { addKnownEntityPlain, removeKnownEntityPlain } from "../wallets/actions";
 import { T, TOption } from "@/components/t";
+import { LiveRefresh } from "@/components/live-refresh";
 
 export const metadata: Metadata = { title: "Relationship Explorer" };
 export const dynamic = "force-dynamic";
@@ -49,6 +50,7 @@ export default async function RelationshipsPage({ searchParams }: { searchParams
       <PageHeader
         title={<T s={"Relationship Explorer"} />}
         subtitle={<T s={"See who sent money to whom, as a picture. Every line is backed by transactions you can open."} />}
+        actions={<LiveRefresh seconds={60} />}
       />
       <div className="mb-4">
         <Notice tone="warn" title={<T s={"Relationships are leads, not conclusions"} />}><T s={"A transfer, a shared funder or a shared counterparty does not show that one person controls several wallets. Observed edges and inferences are labelled separately, confidence is evidence strength only, and shared exchanges, routers and hubs never form relationships on their own."} /></Notice>
@@ -124,7 +126,7 @@ export default async function RelationshipsPage({ searchParams }: { searchParams
               <li key={e.address} className="flex flex-wrap items-center gap-2 rounded-lg border border-line px-3 py-1.5">
                 <Badge tone="warn">{ENTITY_KIND_LABEL[e.kind]}</Badge>
                 <span>{e.label}</span>
-                <span className="font-mono text-xs text-muted" title={e.address}>{shortAddress(e.address, 5, 5)}</span>
+                <Link className="font-mono text-xs text-accent hover:underline" href={`/search?q=${e.address}`} title={e.address}>{shortAddress(e.address, 5, 5)}</Link>
                 <span className="ml-auto flex items-center gap-2 text-[11px] text-muted">
                   {e.source}
                   {e.source !== "builtin" ? (

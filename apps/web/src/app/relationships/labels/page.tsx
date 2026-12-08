@@ -77,7 +77,7 @@ export default async function LabelsPage() {
             {conflicts.slice(0, 50).map((r) => (
               <li key={`${r.chain}|${r.address}`} className="rounded-lg border border-line px-3 py-2">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono text-xs" title={r.address}>{shortAddress(r.address, 6, 6)}</span>
+                  <Link className="font-mono text-xs text-accent hover:underline" href={`/search?q=${r.address}`} title={r.address}>{shortAddress(r.address, 6, 6)}</Link>
                   <Badge tone="warn">in effect: {r.effective.label}</Badge>
                   <span className="text-xs text-muted">{RANK_LABEL[r.effective.rankName]} · {r.effective.source} · {formatPct(r.effective.confidence)}</span>
                   {r.contested ? <Badge tone="bad" title="Same rank, different infrastructure category: no label is applied until a person retracts one."><T s={"contested — not applied"} /></Badge> : null}
@@ -102,7 +102,7 @@ export default async function LabelsPage() {
               <tbody>
                 {shown.map((l) => (
                   <tr key={`${l.chain}|${l.address}|${l.source}|${l.sourceId}`} className="border-t border-line align-top">
-                    <td className="py-1.5 pr-3"><span className="font-mono text-xs" title={`${l.chain}: ${l.address}`}>{shortAddress(l.address, 5, 5)}</span><div className="text-[11px] text-muted">{l.chain}</div></td>
+                    <td className="py-1.5 pr-3"><Link className="font-mono text-xs text-accent hover:underline" href={`/search?q=${l.address}`} title={`${l.chain}: ${l.address}`}>{shortAddress(l.address, 5, 5)}</Link><div className="text-[11px] text-muted">{l.chain}</div></td>
                     <td className="pr-3"><div>{l.label}</div><div className="mt-0.5 flex flex-wrap gap-1"><Badge>{catLabel(l.category)}</Badge>{l.entityName ? <Badge title="Entity claimed by the source">{l.entityName}</Badge> : null}</div>{l.aliases.length ? <div className="text-[11px] text-muted">aka {l.aliases.join(", ")}</div> : null}</td>
                     <td className="pr-3 text-xs"><div>{l.source}</div><div className="text-muted">{RANK_LABEL[l.sourceClass]}{l.sourceId ? ` · ${l.sourceId}` : ""}</div></td>
                     <td className="pr-3 tabular-nums">{formatPct(l.confidence)}</td>
@@ -130,7 +130,7 @@ export default async function LabelsPage() {
           <h2 id="his-h" className="text-sm font-semibold"><T s={"Recent changes (append-only)"} /></h2>
           {history.length === 0 ? <p className="mt-1 text-xs text-muted"><T s={"No changes yet."} /></p> : (
             <ul className="mt-2 space-y-1 text-xs">
-              {history.map((h, i) => <li key={i}><Badge>{h.action}</Badge> <span className="font-mono">{shortAddress(h.address, 4, 4)}</span> · {h.source} · {h.actor} · {formatDateTime(h.at)}{h.note ? <span className="text-muted"> — {h.note}</span> : null}</li>)}
+              {history.map((h, i) => <li key={i}><Badge>{h.action}</Badge> <Link className="font-mono text-accent hover:underline" href={`/search?q=${h.address}`}>{shortAddress(h.address, 4, 4)}</Link> · {h.source} · {h.actor} · {formatDateTime(h.at)}{h.note ? <span className="text-muted"> — {h.note}</span> : null}</li>)}
             </ul>
           )}
         </section>

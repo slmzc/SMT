@@ -1,19 +1,19 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { PERP_EVENT_KINDS, aggregateByCoin, perpEntityCards, type PerpEvent, type PerpEventKind, type PerpTrader } from "@smia/shared";
+import { PERP_EVENT_KINDS, aggregateByCoin, perpEntityCards, perpEventText, type PerpEvent, type PerpEventKind, type PerpTrader } from "@smia/shared";
 import { ActionForm, SubmitButton } from "@/components/action-form";
 import { AutoCheck } from "@/components/auto-check";
 import { CardFilter } from "@/components/card-filter";
 import { CopyButton } from "@/components/copy-button";
 import { EntityCard } from "@/components/entity-card";
-import { EventRow, nameOf } from "@/components/perp-parts";
+import { nameOf } from "@/components/perp-parts";
 import { T } from "@/components/t";
 import { Badge, Notice, PageHeader, Stat } from "@/components/ui";
 import { formatDateTime } from "@/lib/format";
 import { getT } from "@/lib/lang-server";
 import { seedDemoPerps } from "@/lib/perps";
 import { getConfig, getPerpRepository } from "@/lib/repository";
-import { addTraderAction, autoCheckPerpsAction, checkNowAction, refreshLeaderboardAction, traderAction } from "./actions";
+import { addTraderAction, autoCheckPerpsAction, checkNowAction, getPinnedCoins, pinCoinAction, refreshLeaderboardAction, traderAction } from "./actions";
 
 export const metadata: Metadata = { title: "Top position holders" };
 export const dynamic = "force-dynamic";
@@ -23,6 +23,7 @@ const px = (n: number | null) => (n === null ? "—" : `$${n >= 100 ? n.toLocale
 const FULL_CARDS = 10;
 const SHOWN_CHANGES = 5;
 const SHOWN_POSITIONS = 10;
+const KIND_TONE = { opened: "good", closed: "neutral", increased: "good", reduced: "warn", flipped: "warn", leverage: "info" } as const;
 
 type Pos = ReturnType<typeof perpEntityCards>[number]["positions"][number];
 
@@ -54,19 +55,67 @@ function PositionsTable({ rows, multi, t, bare }: { rows: Pos[]; multi: boolean;
   );
 }
 
-/** The newest changes of one entity, five shown, the rest folded away. */
-function ChangesBlock({ events, byAddr, fallback, t }: { events: PerpEvent[]; byAddr: Map<string, PerpTrader>; fallback: PerpTrader; t: (s: string) => string }) {
-  const row = (e: PerpEvent) => <EventRow key={e.id} e={e} name={nameOf(byAddr.get(e.address) ?? fallback)} t={t} />;
+/** Sort events: pinned coins first, then BTC, then ETH, then rest by time. */
+function sortChanges(events: PerpEvent[], pinned: string[]): PerpEvent[] {
+  const pinnedSet = new Set(pinned.map((c) => c.toUpperCase()));
+  const priority = (coin: string): number => {
+    const c = coin.toUpperCase();
+    if (pinnedSet.has(c)) return 0;
+    if (c === "BTC") return 1;
+    if (c === "ETH") return 2;
+    return 3;
+  };
+  return [...events].sort((a, b) => priority(a.coin) - priority(b.coin) || b.observedAt.localeCompare(a.observedAt));
+}
+
+/** The newest changes of one entity: BTC & ETH first, pinned coins on top, rest folded. */
+function ChangesBlock({ events, byAddr, fallback, pinned, t }: { events: PerpEvent[]; byAddr: Map<string, PerpTrader>; fallback: PerpTrader; pinned: string[]; t: (s: string) => string }) {
+  const pinnedSet = new Set(pinned.map((c) => c.toUpperCase()));
+  const sorted = sortChanges(events, pinned);
+  const btcEth = sorted.filter((e) => e.coin === "BTC" || e.coin === "ETH" || pinnedSet.has(e.coin.toUpperCase()));
+  const rest = sorted.filter((e) => e.coin !== "BTC" && e.coin !== "ETH" && !pinnedSet.has(e.coin.toUpperCase()));
+  const row = (e: PerpEvent) => (
+    <li key={e.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-line py-2 text-sm first:border-t-0">
+      <Badge tone={KIND_TONE[e.kind]}>{t(e.kind.toUpperCase())}</Badge>
+      <Link className="font-medium hover:text-accent hover:underline" href={`/perps/${e.address}`}>{nameOf(byAddr.get(e.address) ?? fallback)}</Link>
+      <span className="font-mono text-xs">{perpEventText(e)}</span>
+      {e.leverageAfter !== null ? <span className="text-xs text-muted">{e.leverageAfter}×</span> : null}
+      {e.kind === "closed" && e.lastUnrealizedPnl !== null ? <span className="text-xs text-muted">{t("last unrealized")} {usd(e.lastUnrealizedPnl)}</span> : null}
+      {e.nearLiquidation ? <Badge tone="warn" title={t("The position was close to its liquidation price at the last reading, so it may have been liquidated rather than closed.")}>{t("near liquidation")}</Badge> : null}
+      <span title={pinnedSet.has(e.coin.toUpperCase()) ? t("Unpin") : t("Pin this coin")}>
+        <ActionForm quiet action={pinCoinAction} className="inline-flex">
+          <input type="hidden" name="coin" value={e.coin} />
+          <SubmitButton className="text-xs text-muted hover:text-accent">
+            {pinnedSet.has(e.coin.toUpperCase()) ? "📌" : "📍"}
+          </SubmitButton>
+        </ActionForm>
+      </span>
+      <span className="ml-auto text-xs text-muted">{formatDateTime(e.observedAt)}</span>
+    </li>
+  );
   return (
     <div className="mb-3 rounded-lg bg-raised/50 px-3 py-2">
       <h4 className="text-xs font-semibold uppercase text-muted">{t("Position changes")} ({events.length})</h4>
       {events.length ? (
         <>
-          <ul>{events.slice(0, SHOWN_CHANGES).map(row)}</ul>
-          {events.length > SHOWN_CHANGES ? (
-            <details>
-              <summary className="cursor-pointer py-1 text-xs font-medium text-accent">{t("Show earlier changes")} ({events.length - SHOWN_CHANGES})</summary>
-              <ul>{events.slice(SHOWN_CHANGES, 60).map(row)}</ul>
+          {btcEth.length ? (
+            <div className="mb-1">
+              <span className="text-[10px] font-semibold uppercase text-accent">
+                {pinned.length ? `${t("Pinned")} · ` : ""}{t("BTC & ETH changes")}
+              </span>
+              <ul>{btcEth.slice(0, SHOWN_CHANGES).map(row)}</ul>
+              {btcEth.length > SHOWN_CHANGES ? (
+                <details>
+                  <summary className="cursor-pointer py-1 text-xs font-medium text-accent">{t("Show earlier changes")} ({btcEth.length - SHOWN_CHANGES})</summary>
+                  <ul>{btcEth.slice(SHOWN_CHANGES, 60).map(row)}</ul>
+                </details>
+              ) : null}
+            </div>
+          ) : <p className="py-1 text-xs text-muted">{t("No BTC or ETH changes yet.")}</p>}
+          {rest.length ? (
+            <details className="mt-1 border-t border-line pt-1">
+              <summary className="cursor-pointer text-[10px] font-semibold uppercase text-muted">{t("Other changes")} ({rest.length})</summary>
+              <ul>{rest.slice(0, 30).map(row)}</ul>
             </details>
           ) : null}
         </>
@@ -81,6 +130,7 @@ export default async function PerpsPage({ searchParams }: { searchParams?: Promi
   const demo = getConfig().mode !== "live";
   const repo = getPerpRepository();
   if (demo) await seedDemoPerps(repo);
+  const pinned = await getPinnedCoins();
   const kind = (PERP_EVENT_KINDS as readonly string[]).includes(sp.kind ?? "") ? (sp.kind as PerpEventKind) : undefined;
   let traders: PerpTrader[] = [], positions: Awaited<ReturnType<typeof repo.listPositions>> = [], events: PerpEvent[] = [], problem: string | null = null;
   try {
@@ -115,7 +165,7 @@ export default async function PerpsPage({ searchParams }: { searchParams?: Promi
           ...(c.addresses.length > 6 ? [<span key="more" className="text-xs text-muted">+{c.addresses.length - 6}</span>] : []),
         ]}
         subtitle={`${t("Positions")} ${usd(c.totalNotional)} · ${t("Unrealized")} ${usd(c.unrealizedPnl)} · ${t("checked")} ${x.lastCheckedAt ? formatDateTime(x.lastCheckedAt) : "—"}`}>
-        <ChangesBlock events={mine} byAddr={byAddr} fallback={x} t={t} />
+        <ChangesBlock events={mine} byAddr={byAddr} fallback={x} pinned={pinned} t={t} />
         {c.positions.length ? (
           <>
             <PositionsTable rows={c.positions.slice(0, SHOWN_POSITIONS)} multi={c.addresses.length > 1} t={t} />
@@ -162,6 +212,9 @@ export default async function PerpsPage({ searchParams }: { searchParams?: Promi
           <span className="text-xs text-muted">{t("Show changes")}:</span>
           <Link className={`btn ${kind ? "" : "btn-primary"}`} href="/perps">{t("All")}</Link>
           {PERP_EVENT_KINDS.map((k) => <Link key={k} className={`btn ${kind === k ? "btn-primary" : ""}`} href={`/perps?kind=${k}`}>{t(k.toUpperCase())}</Link>)}
+          {pinned.length ? (
+            <span className="ml-2 text-xs text-muted">📌 {t("Pinned")}: {pinned.join(", ")}</span>
+          ) : null}
         </div>
         {cards.slice(0, FULL_CARDS).map(card)}
         {cards.length > FULL_CARDS ? (

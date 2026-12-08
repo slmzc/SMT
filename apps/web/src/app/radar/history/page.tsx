@@ -116,7 +116,7 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
                     {load.rejections.map((r) => (
                       <tr key={r.id} className="border-t border-line align-top">
                         <td className="py-1 pr-2 whitespace-nowrap tabular-nums">{formatDateTime(r.seenAt)}</td>
-                        <td className="py-1 pr-2 font-mono">{r.rawAddress.length > 12 ? shortAddress(r.rawAddress.slice(0, 64)) : r.rawAddress}</td>
+                        <td className="py-1 pr-2 font-mono"><Link className="text-accent hover:underline" href={`/search?q=${r.rawAddress}`}>{r.rawAddress.length > 12 ? shortAddress(r.rawAddress.slice(0, 64)) : r.rawAddress}</Link></td>
                         <td className="py-1 pr-2">{r.source}</td>
                         <td className="py-1 pr-2"><Badge tone="warn">{r.reasonCode}</Badge></td>
                         <td className="py-1 text-muted">{r.reason}</td>

@@ -65,12 +65,14 @@ export async function intakeTokenAction(_prev: TokenIntakeState | null, formData
         logger.warn("auto-group after intake failed", { error: e instanceof Error ? e.message : String(e) });
       }
     }
-    // Resolve identity + market data immediately (best effort). The token is saved either way; failures can be retried with "Refresh research".
+    // Resolve identity + market data (best effort, 15 s cap). The token is saved either way; failures can be retried with "Refresh research".
     let resolved = "";
     if (cfg.mode === "live") {
       try {
-        const r = await refreshTokenResearchById(res.token.id);
-        await evaluateTokenQualificationById(res.token.id).catch((e) => logger.warn("auto qualification failed", { error: e instanceof Error ? e.message : String(e) }));
+        const raceTimeout = <T2>(p: Promise<T2>, ms: number): Promise<T2> =>
+          Promise.race([p, new Promise<never>((_, rej) => setTimeout(() => rej(new Error("timeout")), ms))]);
+        const r = await raceTimeout(refreshTokenResearchById(res.token.id), 15_000);
+        await raceTimeout(evaluateTokenQualificationById(res.token.id), 10_000).catch((e) => logger.warn("auto qualification failed", { error: e instanceof Error ? e.message : String(e) }));
         const fresh = await (await getTokenRepository()).getToken(res.token.id);
         const label = [fresh?.symbol, fresh?.name].filter(Boolean).join(" · ");
         resolved = label ? ` Resolved: ${label}${fresh?.decimals != null ? ` (${fresh.decimals} decimals)` : ""}.` : r.errors.length ? ` Details could not be resolved automatically (${r.errors[0]}); open the token and use Refresh research to retry.` : " No provider has data for this token yet; retry later with Refresh research.";

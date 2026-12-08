@@ -12,7 +12,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
-  CHAIN_NAMES, isEvmChain, nativeSymbol, buildEntityIndex, explorerUrl, matchThroughExchange, shortAddress, utcDay, LIFECYCLE_LABELS, type LifecycleHistoryEntry, type LifecycleState, type WalletLifecycleRecord } from "@smia/shared";
+  CHAIN_NAMES, EVM_CHAINS, isEvmChain, nativeSymbol, buildEntityIndex, explorerUrl, matchThroughExchange, shortAddress, utcDay, LIFECYCLE_LABELS, type LifecycleHistoryEntry, type LifecycleState, type WalletLifecycleRecord } from "@smia/shared";
 import { ChainMark } from "@/components/chain-tag";
 import { computeWalletUnrealizedPnl } from "@/lib/wallet-unrealized";
 import { computeWalletScoreV2 } from "@/lib/wallet-score-v2";
@@ -22,7 +22,7 @@ import { LifecycleOverrideForm } from "@/components/lifecycle-override-form";
 import { toCandidateSummary, toProvenanceView, toStatusHistory } from "@/lib/provenance-view";
 import { getEvmTokenNames, getTokenNames } from "@/lib/token-names";
 import { getEvmBalances } from "@/lib/evm-read";
-import { EvmBalanceList } from "@/components/evm-panels";
+import { EvmBalanceList, MultiChainBalanceList } from "@/components/evm-panels";
 import { EvmMoneyPanel } from "@/components/evm-intel";
 import { ManageEntry } from "@/components/manage-entry";
 import { WalletSummary } from "@/components/wallet-summary";
@@ -106,7 +106,12 @@ export default async function WalletProfilePage({ params, searchParams }: { para
   })();
   // Most recent first: these are the tokens the page shows.
   // Invented demo wallets are never looked up (reads happen in live mode only).
-  const evmBalances = isEvmChain(w.chain) && !w.isSynthetic ? await getEvmBalances(w.chain, w.address) : null;
+  // Scan ALL EVM chains in parallel so the profile shows holdings everywhere.
+  const allChainBalances = isEvmChain(w.chain) && !w.isSynthetic
+    ? await Promise.all(EVM_CHAINS.map(async (chain) => ({ chain, balances: await getEvmBalances(chain, w.address) })))
+    : null;
+  // Keep a single-chain shortcut for the token-name section below (the wallet's own chain).
+  const evmBalances = allChainBalances?.find((r) => r.chain === w.chain)?.balances ?? null;
   const tokens = isEvmChain(w.chain)
     // Most traded tokens first, so the summary at the top is always named.
     ? await getEvmTokenNames(w.chain, [...mostTraded(trades), ...trades.slice(0, 200).map((t) => t.quoteMint), ...edges.flatMap((e) => e.evidence.map((x) => x.asset))])
@@ -282,10 +287,10 @@ export default async function WalletProfilePage({ params, searchParams }: { para
           <NoteSection id={w.id} notes={w.notes.map((n) => ({ id: n.id, body: n.body, createdAt: formatDateTime(n.createdAt) }))} addAction={addNoteAction} />
         </section>
 
-        {isEvmChain(w.chain) && evmBalances ? (
+        {isEvmChain(w.chain) && allChainBalances ? (
           <section className="card card-pad lg:col-span-3 space-y-2">
-            <h2 className="text-sm font-semibold"><T s={"Current balances"} /></h2>
-            <EvmBalanceList chain={w.chain} value={evmBalances} />
+            <h2 className="text-sm font-semibold"><T s={"All chains balances"} /></h2>
+            <MultiChainBalanceList results={allChainBalances} />
           </section>
         ) : null}
 

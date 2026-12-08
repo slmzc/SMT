@@ -24,6 +24,7 @@ import { withTokenNames } from "@/lib/token-names";
 import { InvestigateQueue } from "@/components/investigate-queue";
 import { AutomationPanel } from "@/components/automation-panel";
 import { T } from "@/components/t";
+import { LiveRefresh } from "@/components/live-refresh";
 
 export const metadata: Metadata = { title: "Smart Money Radar" };
 export const dynamic = "force-dynamic";
@@ -62,7 +63,7 @@ export default async function RadarPage() {
       <PageHeader
         title={<T s={"Smart Money Radar"} />}
         subtitle={<T s={"Discovery sources feed one candidate queue. Review candidates, check run history and tune limits from the sections above."} />}
-        actions={<><Link href="/radar/candidates" className="btn"><T s={"Candidate list →"} /></Link><Link href="/radar/history" className="btn"><T s={"History →"} /></Link><Link href="/radar/settings" className="btn"><T s={"Settings →"} /></Link><Badge tone="accent" title="Sub-milestone in progress toward v0.4.0">{v.subMilestone ? `${v.subMilestone} · in progress` : "SMR 2.0"}</Badge></>}
+        actions={<><LiveRefresh seconds={60} /><Link href="/radar/candidates" className="btn"><T s={"Candidate list →"} /></Link><Link href="/radar/history" className="btn"><T s={"History →"} /></Link><Link href="/radar/settings" className="btn"><T s={"Settings →"} /></Link><Badge tone="accent" title="Sub-milestone in progress toward v0.4.0">{v.subMilestone ? `${v.subMilestone} · in progress` : "SMR 2.0"}</Badge></>}
       />
       <div className="mb-4">
         <Notice tone="warn" title={<T s={"A candidate is a lead, not a recommendation"} />}><T s={"Discovery only finds addresses worth checking. It is not a score and never means “smart money”. Seed lists are supplied by you; counterparties and funders come from stored transfer evidence, and a transfer or funding event is not proof of common ownership."} /></Notice>
@@ -111,7 +112,7 @@ export default async function RadarPage() {
               <li key={t.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
                 <div className="min-w-0">
                   <Link href={`/tokens/${t.id}`} className="font-medium hover:underline">{t.symbol ?? t.name ?? shortAddress(t.address)}</Link>
-                  <div className="font-mono text-xs text-muted">{shortAddress(t.address, 6, 6)}</div>
+                  <Link href={`/search?q=${t.address}`} className="font-mono text-xs text-accent hover:underline">{shortAddress(t.address, 6, 6)}</Link>
                 </div>
                 <div className="flex items-center gap-2 text-xs text-muted">
                   <Badge tone={t.status === "active" ? "good" : "neutral"}>{t.status}</Badge>
@@ -205,7 +206,7 @@ export default async function RadarPage() {
               <tbody>
                 {decided.map(({ c, address }) => (
                   <tr key={c.id} className="border-t border-line align-top">
-                    <td className="py-1 pr-2 font-mono">{address ? shortAddress(address) : "—"}</td>
+                    <td className="py-1 pr-2 font-mono">{address ? <Link href={`/search?q=${address}`} className="text-accent hover:underline">{shortAddress(address)}</Link> : "—"}</td>
                     <td className="py-1 pr-2"><Badge tone={c.status === "qualified" ? "good" : "warn"}>{c.status === "qualified" ? "preliminary screen passed" : "rejected"}</Badge></td>
                     <td className="py-1 pr-2">{c.reasonCode ?? "—"}</td>
                     <td className="py-1 text-muted">{c.reason}</td>

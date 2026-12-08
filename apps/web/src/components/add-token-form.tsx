@@ -10,8 +10,12 @@ export function AddTokenForm() {
   const [state, action, pending] = useActionState<TokenIntakeState | null, FormData>(intakeTokenAction, null);
   const router = useRouter();
   // A newly added Solana token goes straight to its page, which starts finding early buyers.
+  // For other chains, refresh the list so the new token appears without a full page reload.
   useEffect(() => {
-    if (state?.ok && state.tokenId && state.analyze) router.push(`/tokens/${state.tokenId}?analyze=1`);
+    if (state?.ok && state.tokenId) {
+      if (state.analyze) router.push(`/tokens/${state.tokenId}?analyze=1`);
+      else router.refresh();
+    }
   }, [state, router]);
   return (
     <form action={action} className="card card-pad grid gap-3 sm:grid-cols-2 lg:grid-cols-[160px_1.4fr_120px_120px_1fr_auto] lg:items-end">

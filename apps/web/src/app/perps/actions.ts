@@ -1,12 +1,16 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
 import { isPerpAddress } from "@smia/shared";
 import { throttledScan } from "@/lib/auto-scan";
 import { logger } from "@/lib/logger";
 import { addManualTraders, refreshLeaderboard, runPerpScan } from "@/lib/perps";
 import { getConfig, getPerpRepository } from "@/lib/repository";
 import { getSettingValues } from "@/lib/runtime-settings";
+
+const PINNED_COOKIE = "smia-pinned-coins";
+const PINNED_MAX_AGE = 60 * 60 * 24 * 365; // 1 year
 
 /** What a form gets back: the page redraws in place and shows the message; nothing navigates. */
 export interface ActionState { ok: boolean; message: string; at: number }
@@ -80,4 +84,33 @@ export async function autoCheckPerpsAction(): Promise<{ ran: boolean; checked: n
     logger.warn("perps: automatic check failed", { error: e instanceof Error ? e.name : "error" });
     return { ran: false, checked: 0, changes: 0 };
   }
+}
+
+/** Read the pinned-coins cookie. */
+export async function getPinnedCoins(): Promise<string[]> {
+  const jar = await cookies();
+  const raw = jar.get(PINNED_COOKIE)?.value ?? "";
+  return raw ? raw.split(",").map((s) => s.trim()).filter(Boolean) : [];
+}
+
+/** Toggle a coin in the pinned list. */
+export async function pinCoinAction(_prev: ActionState | null, formData: FormData): Promise<ActionState> {
+  const coin = String(formData.get("coin") ?? "").trim().toUpperCase();
+  if (!coin || coin.length > 20) return reply(false, "Invalid coin.");
+  const jar = await cookies();
+  const current = await getPinnedCoins();
+  const idx = current.indexOf(coin);
+  if (idx >= 0) {
+    current.splice(idx, 1);
+  } else {
+    current.push(coin);
+  }
+  jar.set(PINNED_COOKIE, current.join(","), {
+    httpOnly: false,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+    maxAge: PINNED_MAX_AGE,
+  });
+  return reply(true, idx >= 0 ? `${coin} unpinned` : `${coin} pinned`);
 }

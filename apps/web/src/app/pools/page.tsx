@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { PageHeader, Badge } from "@/components/ui";
 import { T } from "@/components/t";
+import { LiveRefresh } from "@/components/live-refresh";
 import { getRuntimeConfig } from "@/lib/runtime-settings";
 import { getPoolRepository } from "@/lib/repository";
 import { getDemoPoolData } from "@/lib/supabase-pools";
@@ -47,6 +48,7 @@ export default async function PoolMonitorPage() {
           </span>
         }
         subtitle={<T s={"Dark pool discovery, liquidity monitoring & flash crash detection across 30+ chains"} />}
+        actions={<LiveRefresh seconds={60} />}
       />
       <PoolDashboard {...props} />
     </div>

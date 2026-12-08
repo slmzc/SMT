@@ -188,7 +188,7 @@ export default async function WinnersPage({ searchParams }: { searchParams: Prom
                       <Link className="font-mono font-semibold underline" href={`/wallets/${w.walletId}`}>{w.walletLabel}</Link>
                       <Badge tone={list.length > 1 ? "good" : "neutral"}>{list.length} token{list.length > 1 ? "s" : ""} won</Badge>
                       {r ? <Badge tone={TONE[r.grade]} title={GRADE_TEXT[r.grade].help}>{GRADE_TEXT[r.grade].label}</Badge> : null}
-                      {ops.trails.has(w.wallet) ? <Badge tone="accent" title="Paid by this wallet before buying (inferred)">← {shortAddress(ops.trails.get(w.wallet)!.main, 4, 4)}</Badge> : null}
+                      {ops.trails.has(w.wallet) ? <Badge tone="accent" title="Paid by this wallet before buying (inferred)">← <Link href={`/search?q=${ops.trails.get(w.wallet)!.main}`} className="underline">{shortAddress(ops.trails.get(w.wallet)!.main, 4, 4)}</Link></Badge> : null}
                       {devs.has(w.wallet) ? <Badge tone="warn" title="Created an analyzed token (inferred)">★ DEV</Badge> : null}
                       <ActivityBadge status={activity.get(w.wallet)} />
                       {team ? <Badge tone="warn" title="Its wins may not be independent of the other team members">team {team}</Badge> : null}

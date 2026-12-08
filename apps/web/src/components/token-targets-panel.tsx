@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import Link from "next/link";
 import { shortAddress, type DiscoveryTarget } from "@smia/shared";
 import {
   addTokenTargetAction,
@@ -87,7 +88,7 @@ export function TokenTargetsPanel({
                   <tr key={t.id} className="border-t border-line align-middle">
                     <td className="px-2 py-1.5">
                       <div className="font-medium">{t.label ?? shortAddress(t.mint)}</div>
-                      <div className="font-mono text-[11px] text-muted" title={t.mint}>{shortAddress(t.mint, 6, 6)}</div>
+                      <Link className="font-mono text-[11px] text-muted hover:text-accent hover:underline" href={`/search?q=${t.mint}`} title={t.mint}>{shortAddress(t.mint, 6, 6)}</Link>
                     </td>
                     <td className="px-2 py-1.5">
                       <Badge tone={t.enabled ? "good" : "neutral"}>{t.enabled ? <T s={"Enabled"} /> : <T s={"Disabled"} />}</Badge>

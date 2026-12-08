@@ -1,3 +1,4 @@
+import Link from "next/link";
 import {
   ENTITY_KIND_LABEL,
   isEvmChain,
@@ -96,7 +97,7 @@ export function RelationshipPanel({
               <ul className="mt-2 space-y-1 text-xs text-muted">
                 {cov.map((c) => (
                   <li key={c.address} className="flex flex-wrap gap-2">
-                    <span className="font-mono">{shortAddress(c.address, 5, 5)}</span>
+                    <Link className="font-mono text-accent hover:underline" href={`/search?q=${c.address}`}>{shortAddress(c.address, 5, 5)}</Link>
                     <Badge tone={!c.fetched ? "bad" : c.historyComplete ? "good" : "warn"}>{!c.fetched ? "failed" : c.historyComplete ? "complete history" : "partial history"}</Badge>
                     {c.error ? <span>{c.error}</span> : null}
                   </li>

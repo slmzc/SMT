@@ -5,6 +5,7 @@ import { FallbackMarketProvider, pairSource } from "@/lib/market-fallback";
 import { formatAmount } from "@/lib/format";
 import { getRuntimeConfig } from "@/lib/runtime-settings";
 import { logger } from "@/lib/logger";
+import { ChainMark } from "./chain-tag";
 import { QuickAdd } from "./quick-add";
 import { TokenIcon } from "./token-icon";
 import { VerifiedBadge } from "./verified-badge";
@@ -13,6 +14,26 @@ import { T } from "./t";
 export const CHAIN_NAME: Record<EvmChain, string> = CHAIN_NAMES;
 
 const usdText = (n: number) => `$${new Intl.NumberFormat("en-US", { notation: n >= 10_000 ? "compact" : "standard", maximumFractionDigits: 2 }).format(n)}`;
+
+/** All-chain balance summary: shows balances across every EVM chain in a grid. */
+export function MultiChainBalanceList({ results }: { results: { chain: EvmChain; balances: EvmBalances | null }[] }) {
+  const filled = results.filter((r): r is { chain: EvmChain; balances: EvmBalances } => r.balances !== null);
+  if (!filled.length) return <p className="text-sm text-muted"><T s={"No EVM balances found"} /></p>;
+  const grandTotal = filled.reduce((sum, r) => sum + countedUsd(r.balances), 0);
+  return (
+    <div className="space-y-3">
+      {grandTotal > 0 ? <p className="text-lg font-semibold tabular-nums">≈ {usdText(grandTotal)} <span className="text-xs font-normal text-muted"><T s={"Total across all chains"} /></span></p> : null}
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {results.map(({ chain, balances }) => (
+          <div key={chain} className="rounded-lg border border-line p-3 space-y-2">
+            <h3 className="text-sm font-semibold flex items-center gap-1"><ChainMark chain={chain} />{CHAIN_NAMES[chain]}</h3>
+            {balances ? <EvmBalanceList chain={chain} value={balances} /> : <p className="text-xs text-muted"><T s={"No balances found on this chain"} /></p>}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 export function EvmBalanceList({ chain, value }: { chain: EvmChain; value: EvmBalances }) {
   const total = countedUsd(value);

@@ -370,3 +370,6 @@ Explore page restored, BTC Analysis moved to /btc-analysis
 
 ## Checkpoint v0.7.64 (2026-12-03)
 Bitcoin wallet detail page with stats, entity relations, chain badge, improved layout; AI Auto-Capture system with types, repository, migration, dashboard page, presets, server actions; 1844 Tamil translations
+
+## Checkpoint v0.7.65 (2026-12-03)
+All 4 upgrade tasks (121-124) complete. CI green: 957+233 tests pass.

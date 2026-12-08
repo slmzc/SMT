@@ -11,6 +11,7 @@ import { Badge, EmptyState, PageHeader, Stat } from "@/components/ui";
 import { formatDateTime, formatSupply } from "@/lib/format";
 import { getTokenSupplies } from "@/lib/token-supply";
 import { T, TOption } from "@/components/t";
+import { LiveRefresh } from "@/components/live-refresh";
 
 export const metadata: Metadata = { title: "Token Intelligence" };
 export const dynamic = "force-dynamic";
@@ -115,6 +116,7 @@ export default async function TokensPage({ searchParams }: { searchParams: Promi
       <PageHeader
         title={<T s={"Token Intelligence"} />}
         subtitle={<T s={"Manual token intake creates a persistent Token/Asset research record. A contract or mint address is never stored as a wallet."} />}
+        actions={<LiveRefresh seconds={60} />}
       />
       <div className="space-y-5">
         {/* Stats Row */}

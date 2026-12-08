@@ -72,12 +72,12 @@ export async function EvmLaunchPanel({ chain, tokenId, token, show, again = fals
     <section className="card card-pad space-y-3" aria-labelledby="eb-h">
       <h2 id="eb-h" className="text-sm font-semibold"><T s={"Early buyers"} /> ({l.buyers.length})</h2>
       <ReadAt at={stored.observedAt} saved={stored.saved} again={`/tokens/${tokenId}?buyers=again`} />
-      {l.firstMintTo ? <p className="text-sm"><T s={"First receiver of the minted supply (possibly the dev, not proof)"} />: <span className="break-all font-mono text-xs">{l.firstMintTo}</span></p> : null}
+      {l.firstMintTo ? <p className="text-sm"><T s={"First receiver of the minted supply (possibly the dev, not proof)"} />: <Link className="break-all font-mono text-xs text-accent hover:underline" href={`/search?q=${l.firstMintTo}`}>{l.firstMintTo}</Link></p> : null}
       {l.poolGuessed ? <p className="text-xs text-warn"><T s={"The market address was guessed from the transfers; check these buyers in the explorer."} /></p> : null}
       {l.groups.length ? (
         <div className="rounded-lg border border-warn/40 p-2 text-sm">
           <p className="font-medium"><T s={"Early buyers funded first by the same address"} /></p>
-          {l.groups.map((g) => <p key={g.funder} className="font-mono text-xs">{shortAddress(g.funder, 6, 6)} → {g.wallets.map((w) => shortAddress(w, 4, 4)).join(", ")}</p>)}
+          {l.groups.map((g) => <p key={g.funder} className="font-mono text-xs"><Link className="text-accent hover:underline" href={`/search?q=${g.funder}`}>{shortAddress(g.funder, 6, 6)}</Link> → {g.wallets.map((w) => <span key={w}><Link className="text-accent hover:underline" href={`/search?q=${w}`}>{shortAddress(w, 4, 4)}</Link>{" "}</span>)}</p>)}
           <p className="text-xs text-muted"><T s={"An inference only: an exchange wallet funds many unrelated people."} /></p>
         </div>
       ) : null}

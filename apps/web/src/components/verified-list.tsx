@@ -1,4 +1,5 @@
 import { CHAINS, CHAIN_NAMES, VERIFIED_CHECKED_AT, shortAddress, type VerifiedCoin } from "@smia/shared";
+import Link from "next/link";
 import { ChainTag } from "./chain-tag";
 import { CopyButton } from "./copy-button";
 import { VerifiedBadge } from "./verified-badge";
@@ -19,7 +20,7 @@ export function VerifiedList({ coins, href = link }: { coins: readonly VerifiedC
                 <li key={c.address} className="flex flex-wrap items-center gap-x-2 gap-y-0.5 py-1">
                   <a className="font-semibold hover:text-accent hover:underline" href={href(c)}>{c.symbol}</a>
                   <VerifiedBadge chain={c.chain} address={c.address} />
-                  <span className="font-mono text-[11px] text-muted" title={c.address}>{shortAddress(c.address, 4, 4)}</span>
+                  <Link className="font-mono text-[11px] text-muted hover:text-accent hover:underline" href={`/search?q=${c.address}`} title={c.address}>{shortAddress(c.address, 4, 4)}</Link>
                   <CopyButton value={c.address} label="Copy token address" />
                   <a className="text-[11px] text-muted underline" href={c.source} target="_blank" rel="noopener noreferrer">{c.issuer} ↗</a>
                 </li>
