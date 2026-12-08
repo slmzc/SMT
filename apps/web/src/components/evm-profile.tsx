@@ -1,10 +1,10 @@
-import { countedUsd } from "@/lib/evm-read";
+import { countedUsd, getEvmBalances } from "@/lib/evm-read";
 import Link from "next/link";
 import {
-  CHAIN_NAMES, EVM_CHAINS, exploreHref, GRADE_TEXT, NATIVE_SYMBOL, explorerTxUrl, explorerUrl, shortAddress, type EvmChain,
+  CHAIN_NAMES, EVM_CHAINS, GRADE_TEXT, NATIVE_SYMBOL, explorerTxUrl, shortAddress, type EvmChain,
 } from "@smia/shared";
 import { ChainMark } from "./chain-tag";
-import { addNoteAction, addTagAction, followAction, nameEntityAction, removeTagAction } from "@/app/entity/[address]/actions";
+import { addNoteAction, addTagAction, followAction, removeTagAction } from "@/app/entity/[address]/actions";
 import { loadEvmEntity } from "@/lib/evm-entity";
 import { formatAmount, formatDateTime, formatSigned } from "@/lib/format";
 import { getRuntimeConfig } from "@/lib/runtime-settings";
@@ -12,7 +12,7 @@ import { ActivityBadge } from "./activity-badge";
 import { VERDICT, pct } from "./buyer-results";
 import { CopyButton } from "./copy-button";
 import { EvmMoneyPanel } from "./evm-intel";
-import { EvmBalanceList } from "./evm-panels";
+import { MultiChainBalanceList } from "./evm-panels";
 import { FlowSection } from "./flow-section";
 import { Identicon } from "./identicon";
 import { QuickAdd } from "./quick-add";
@@ -33,14 +33,13 @@ export async function EvmProfile({ chain, address, money }: { chain: EvmChain; a
   const refreshOff = cfg.mode !== "live" ? "Demo mode: no live provider is connected, so history cannot be fetched."
     : !cfg.alchemyKeys[chain] ? "The live data key is not set on the server." : w?.status === "excluded" ? "Excluded wallets are not scanned. Change its status first." : null;
   const counts = (Object.keys(VERDICT) as (keyof typeof VERDICT)[]).map((v) => [v, e.results.filter((x) => x.verdict === v).length] as const);
-  const value = e.balances ? countedUsd(e.balances) : null;
+  // Every EVM chain at once, so the portfolio is one list and not one chain at a time.
+  const all = cfg.mode === "live" ? await Promise.all(EVM_CHAINS.map(async (c) => ({ chain: c, balances: c === chain ? e.balances : await getEvmBalances(c, address) }))) : [{ chain, balances: e.balances }];
+  const value = all.some((r) => r.balances) ? all.reduce((n, r) => n + (r.balances ? countedUsd(r.balances) : 0), 0) : null;
   const maxHour = Math.max(1, ...e.hours);
   const hidden = (name: string, v: string) => <input type="hidden" name={name} value={v} />;
   return (
     <div className="min-w-0 space-y-4 [&>*]:min-w-0">
-      <nav aria-label="Chain" className="flex flex-wrap gap-2">
-        {EVM_CHAINS.map((c) => <Link key={c} className={`btn ${c === chain ? "btn-primary" : ""}`} href={`/entity/${address}?chain=${c}`}><span className="inline-flex items-center gap-1"><ChainMark chain={c} />{CHAIN_NAMES[c]}</span></Link>)}
-      </nav>
       <header className="card card-pad space-y-3">
         <div className="flex flex-wrap items-start gap-3">
           <Identicon value={address} />
@@ -62,18 +61,11 @@ export async function EvmProfile({ chain, address, money }: { chain: EvmChain; a
                 {hidden("id", w.id)}{hidden("value", String(!w.isWatchlisted))}
                 <button className={`btn ${w.isWatchlisted ? "" : "btn-primary"}`}><T s={w.isWatchlisted ? "Stop following" : "Follow"} /></button>
               </ReloadForm>
-            ) : <QuickAdd chain={chain} address={address} mode="wallet" label="Add this wallet" primary />}
+            ) : <QuickAdd chain={chain} address={address} mode="wallet" label="Add this wallet" primary withName />}
             {w ? <RefreshHistoryForm walletId={w.id} disabledReason={refreshOff} /> : null}
-            <Link className="btn" href={exploreHref({ chain, address })}><T s={"Explore"} /></Link>
-            <a className="btn" href={explorerUrl(chain, address)} target="_blank" rel="noopener noreferrer"><T s={"Open in explorer"} /> ↗</a>
             {w ? <Link className="btn" href={`/wallets/${w.id}`}><T s={"Manage"} /></Link> : null}
           </div>
         </div>
-        <ReloadForm action={nameEntityAction} className="flex max-w-sm gap-1">
-          {hidden("address", address)}{hidden("chain", chain)}
-          <input className="input min-w-0 flex-1" name="label" maxLength={80} defaultValue={w?.displayLabel ?? ""} placeholder="Name" aria-label="Name" />
-          <button type="submit" className="btn"><T s={"Save"} /></button>
-        </ReloadForm>
       </header>
 
       <section aria-label="Summary" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -97,11 +89,11 @@ export async function EvmProfile({ chain, address, money }: { chain: EvmChain; a
         </section>
       ) : null}
 
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2 [&>*]:min-w-0">
-        <section className="card card-pad space-y-2">
-          <h2 className="font-semibold"><T s={"Token holdings"} /></h2>
-          {e.balances ? <EvmBalanceList chain={chain} value={e.balances} /> : <p className="text-sm text-muted"><T s={"Balances were not read: no live provider, or today’s budget is used up."} /></p>}
-        </section>
+      <section className="card card-pad" aria-label="Portfolio">
+        {all.some((r) => r.balances) ? <MultiChainBalanceList results={all} address={address} activeChain={chain} /> : <p className="text-sm text-muted"><T s={"Balances were not read: no live provider, or today’s budget is used up."} /></p>}
+      </section>
+
+      <div className="grid grid-cols-1 gap-4 [&>*]:min-w-0">
         <section className="card card-pad space-y-2">
           <h2 className="font-semibold"><T s={"Results by token"} /></h2>
           {e.results.length === 0 ? <p className="text-sm text-muted"><T s={"No trades loaded. Load history on the wallet page."} /></p> : (

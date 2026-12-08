@@ -108,8 +108,6 @@ export default async function WalletProfilePage({ params, searchParams }: { para
   const allChainBalances = isEvmChain(w.chain) && !w.isSynthetic
     ? await Promise.all(EVM_CHAINS.map(async (chain) => ({ chain, balances: await getEvmBalances(chain, w.address) })))
     : null;
-  // Keep a single-chain shortcut for the token-name section below (the wallet's own chain).
-  const evmBalances = allChainBalances?.find((r) => r.chain === w.chain)?.balances ?? null;
   const tokens = isEvmChain(w.chain)
     // Most traded tokens first, so the summary at the top is always named.
     ? await getEvmTokenNames(w.chain, [...mostTraded(trades), ...trades.slice(0, 200).map((t) => t.quoteMint), ...edges.flatMap((e) => e.evidence.map((x) => x.asset))])

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { exploreHref, EVM_CHAINS, GRADE_TEXT, explorerUrl, isValidAddress, normalizeAddress, shortAddress, type EvmChain } from "@smia/shared";
+import { EVM_CHAINS, GRADE_TEXT, isValidAddress, normalizeAddress, shortAddress, type EvmChain } from "@smia/shared";
 import { EvmProfile } from "@/components/evm-profile";
 import { getRepository } from "@/lib/repository";
 import { ActivityBadge } from "@/components/activity-badge";
@@ -25,7 +25,7 @@ import { loadEntity } from "@/lib/entity";
 import { formatAmount, formatDateTime } from "@/lib/format";
 import { ago } from "@/lib/lang";
 import { getT } from "@/lib/lang-server";
-import { addNoteAction, addTagAction, followAction, nameEntityAction, removeTagAction } from "./actions";
+import { addNoteAction, addTagAction, followAction, removeTagAction } from "./actions";
 
 export const metadata: Metadata = { title: "Profile" };
 export const dynamic = "force-dynamic";
@@ -85,19 +85,12 @@ export default async function EntityPage({ params, searchParams }: { params: Pro
                   <input type="hidden" name="value" value={String(!w.isWatchlisted)} />
                   <button className={`btn ${w.isWatchlisted ? "" : "btn-primary"}`}>{w.isWatchlisted ? t("Stop following") : t("Follow")}</button>
                 </ReloadForm>
-              ) : <QuickAdd chain="solana" address={e.main} expected={e.main} mode="wallet" label={t("Add this wallet")} primary />}
+              ) : <QuickAdd chain="solana" address={e.main} expected={e.main} mode="wallet" label={t("Add this wallet")} primary withName />}
               <WatchMainButton address={e.main} watched={e.watched.has(e.main)} />
               {w ? <RefreshHistoryForm walletId={w.id} disabledReason={refreshOff} /> : null}
-              <Link className="btn" href={exploreHref({ chain: "solana", address: e.main })}>{t("Explore")}</Link>
-              <a className="btn" href={explorerUrl("solana", e.main)} target="_blank" rel="noopener noreferrer">{t("Open in explorer")} ↗</a>
               {w ? <Link className="btn" href={`/wallets/${w.id}`}>{t("Manage")}</Link> : null}
             </div>
           </div>
-          <ReloadForm action={nameEntityAction} className="flex max-w-sm gap-1">
-            <input type="hidden" name="address" value={e.main} />
-            <input className="input min-w-0 flex-1" name="label" maxLength={80} defaultValue={e.label ?? ""} placeholder={t("Give it a name")} aria-label={t("Give it a name")} />
-            <button type="submit" className="btn">{t("Save")}</button>
-          </ReloadForm>
         </header>
 
         <nav aria-label={t("Sections of this profile")} className="sticky top-[53px] z-10 flex gap-1 overflow-x-auto rounded-lg border border-line bg-panel/95 p-1 backdrop-blur lg:top-2">

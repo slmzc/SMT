@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import {
-  CHAIN_NAMES, EVM_CHAINS, exploreHref, explorerUrl, isEvmChain, isValidAddress, normalizeAddress, parseDomain, parseTrail, shortAddress, trailWith, verifiedCoin,
+  CHAIN_NAMES, EVM_CHAINS, exploreHref, isEvmChain, isValidAddress, normalizeAddress, parseDomain, parseTrail, shortAddress, trailWith, verifiedCoin,
   type Chain, type ExploreRef,
 } from "@smia/shared";
-import { ChainMark, ChainTag } from "@/components/chain-tag";
+import { ChainTag } from "@/components/chain-tag";
 import { CopyButton } from "@/components/copy-button";
 import { ExploreHistory, RememberVisit } from "@/components/explore-history";
 import { ExploreToken } from "@/components/explore-token";
@@ -133,32 +133,18 @@ export default async function ExplorePage({ searchParams }: { searchParams?: Pro
             <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
               <Badge tone="info"><T s={kind} /></Badge>
               {given ? <Badge tone="warn" title={`${given.source}${given.sourceId ? ` · ${given.sourceId}` : ""}`}>{given.category}</Badge> : null}
-              <ChainTag chain={chain} />
+              {solana || kind !== "wallet" ? <ChainTag chain={chain} /> : null}
               <VerifiedBadge chain={chain} address={address} />
               {wallet || token ? <Badge tone="accent"><T s={"saved"} /></Badge> : <Badge><T s={"not saved"} /></Badge>}
               {cfg.mode === "demo" ? <Badge tone="bad"><T s={"synthetic"} /></Badge> : null}
             </div>
           </div>
-          <div className="flex flex-wrap items-start gap-2">
-            {token ? <a className="btn" href={`/tokens/${token.id}`}><T s={"Open the saved token"} /></a>
-              : wallet ? <a className="btn" href={`/entity/${address}?chain=${chain}`}><T s={"Full profile"} /></a>
-              : <QuickAdd chain={chain} address={address} mode={kind === "token" ? "token" : "wallet"} label={t("Save")} primary />}
-            <a className="btn" href={explorerUrl(chain, address)} target="_blank" rel="noopener noreferrer"><T s={"Open in explorer ↗"} /></a>
-          </div>
+          {wallet || token ? null : (
+            <div className="flex flex-wrap items-start gap-2">
+              <QuickAdd chain={chain} address={address} mode={kind === "token" ? "token" : "wallet"} label={t(kind === "token" ? "Add this token" : "Add this wallet")} primary withName={kind !== "token"} />
+            </div>
+          )}
         </div>
-        {solana ? null : (
-          <nav aria-label="Chain" className="flex flex-wrap gap-2">
-            {EVM_CHAINS.map((c) => {
-              const p = presence.find((x) => x.chain === c);
-              return (
-                <a key={c} className={`btn ${c === chain ? "btn-primary" : ""}`} href={exploreHref({ chain: c, address }, trail)}>
-                  <span className="inline-flex items-center gap-1"><ChainMark chain={c} />{CHAIN_NAMES[c]}</span>{p?.answered ? <span className="ml-1 text-[11px] opacity-75">{p.contract ? "◆" : p.sent || p.coin ? "●" : "○"}</span> : null}
-                </a>
-              );
-            })}
-          </nav>
-        )}
-        {!solana && presence.some((p) => p.answered) ? <p className="text-[11px] text-muted"><T s={"● used · ◆ contract · ○ nothing sent and no coin on that chain"} /></p> : null}
         {kind === "contract" ? <p className="text-sm text-warn"><T s={"This is a contract (for example a pool, router or smart wallet), not one person’s account."} /></p> : null}
       </header>
 

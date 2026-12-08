@@ -1865,4 +1865,6 @@ export const TA: Readonly<Record<string, string>> = {
   "Wallet Holdings": "வாலட் வைத்திருப்புகள்",
   "Chain Distribution": "செயின் விநியோகம்",
   "no holdings": "வைத்திருப்புகள் இல்லை",
+  "Add this token": "இந்த token ஐச் சேர்",
+  "Name (optional)": "பெயர் (விருப்பம்)",
 };

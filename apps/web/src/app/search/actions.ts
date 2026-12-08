@@ -26,6 +26,8 @@ export async function quickAddAction(_prev: QuickAddState | null, formData: Form
   } else if (mode === "wallet" || mode === "wallet-follow") {
     const res = await addWalletAction(null, fd);
     if (!res.ok || !res.walletId) return { message: res.message };
+    const name = String(formData.get("label") ?? "").trim().slice(0, 80);
+    if (name) { try { await (await getRepository()).setLabel(res.walletId, name); } catch (e) { logger.error("name after quick add failed", { error: e instanceof Error ? e.message : String(e) }); } }
     if (mode === "wallet-follow") {
       try {
         const repo = await getRepository();

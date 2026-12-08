@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.7.67] - 2026-12-08
+
+DeBank-style everywhere: one merged all-chain portfolio (Explore, entity, search, wallet profile) with a network icon on every coin; removed chain tabs, explorer/Explore duplicate buttons, name form and Add buttons on saved items; Add this wallet now takes a name
+
 ## [0.7.66] - 2026-12-08
 
 DeBank-style portfolio view redesign — chain distribution bar, consolidated holdings table with chain icons on tokens, grand total at top

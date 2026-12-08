@@ -1,13 +1,15 @@
 import {
-  GRADE_TEXT, NATIVE_SYMBOL, SOL_MINT, exploreHref, explorerTxUrl, isEvmChain, judgeTrader,
+  EVM_CHAINS, GRADE_TEXT, NATIVE_SYMBOL, SOL_MINT, exploreHref, explorerTxUrl, isEvmChain, judgeTrader,
   type Chain, type EvmChain, type Trade, type TokenIdentity,
 } from "@smia/shared";
 import { previewAddress, type WalletPreview } from "@/lib/address-preview";
-import { countedUsd, getEvmBalances } from "@/lib/evm-read";
+import { getEvmBalances } from "@/lib/evm-read";
 import { loadEvmTrades } from "@/lib/explore";
 import { formatAmount, formatDateTime, formatSigned } from "@/lib/format";
 import { getQuotes } from "@/lib/market";
 import { getRuntimeConfig } from "@/lib/runtime-settings";
+import { MultiChainBalanceList } from "./evm-panels";
+import { ChainMark } from "./chain-tag";
 import { ExploreLinks, namesFor } from "./explore-links";
 import { ReadBar, type Here } from "./explore-parts";
 import { TokenLabel } from "./token-label";
@@ -89,18 +91,23 @@ async function SolanaWallet({ here }: { here: Here }) {
 
 async function EvmWallet({ here, chain, show, again }: { here: Here; chain: EvmChain; show: boolean; again: boolean }) {
   const cfg = await getRuntimeConfig();
-  const [balances, stored] = await Promise.all([cfg.mode === "live" ? getEvmBalances(chain, here.address) : null, loadEvmTrades(chain, here.address, { read: show, again })]);
+  const live = cfg.mode === "live";
+  // Every EVM chain is read at once: the person sees one portfolio, not one chain at a time.
+  const [all, stored] = await Promise.all([
+    Promise.all(EVM_CHAINS.map(async (c) => ({ chain: c, balances: live ? await getEvmBalances(c, here.address) : null }))),
+    loadEvmTrades(chain, here.address, { read: show, again }),
+  ]);
   const trades = stored?.data.trades ?? [];
-  const names = await namesFor(chain, [...(balances?.tokens.map((t) => t.address) ?? []), ...trades.map((t) => t.tokenMint)]);
+  const names = await namesFor(chain, trades.map((t) => t.tokenMint));
   const record = trades.length ? judgeTrader(trades) : null;
   return (
     <>
-      <Holdings here={here} rows={(balances?.tokens ?? []).map((t) => ({ mint: t.address, amount: t.amount, valueUsd: t.priceSource === "alchemy" ? null : t.valueUsd }))} names={names}
-        native={balances?.native ?? null} nativeUsd={balances?.nativeUsd ?? null} total={balances ? countedUsd(balances) || null : null}
-        hidden={Math.max(0, (balances?.tokenCount ?? 0) - (balances?.tokens.length ?? 0))}
-        note={balances ? undefined : <p className="text-sm text-muted"><T s={"Balances were not read: no live provider, or today’s budget is used up."} /></p>} />
+      <section className="card card-pad xl:col-span-2" aria-label="Portfolio">
+        {all.some((r) => r.balances) ? <MultiChainBalanceList results={all} address={here.address} trail={here.trail} activeChain={chain} />
+          : <p className="text-sm text-muted"><T s={"Balances were not read: no live provider, or today’s budget is used up."} /></p>}
+      </section>
       <section className="card card-pad space-y-2">
-        <h2 className="flex flex-wrap items-center gap-2 font-semibold"><T s={"Recent trades"} />{record ? <Badge title={GRADE_TEXT[record.grade].help}><T s={GRADE_TEXT[record.grade].label} /></Badge> : null}</h2>
+        <h2 className="flex flex-wrap items-center gap-2 font-semibold"><ChainMark chain={chain} size={16} /><T s={"Recent trades"} />{record ? <Badge title={GRADE_TEXT[record.grade].help}><T s={GRADE_TEXT[record.grade].label} /></Badge> : null}</h2>
         {stored ? (
           <>
             <Trades here={here} trades={trades} names={names} demo={cfg.mode === "demo"} />
@@ -123,11 +130,9 @@ export async function ExploreWallet({ here, flags }: { here: Here; flags: Record
   const chain: Chain = here.chain;
   return (
     <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2 [&>*]:min-w-0">
-      <div className="space-y-4">
-        {isEvmChain(chain)
-          ? <EvmWallet here={here} chain={chain} show={flags.trades === "1"} again={flags.trades === "again"} />
-          : <SolanaWallet here={here} />}
-      </div>
+      {isEvmChain(chain)
+        ? <EvmWallet here={here} chain={chain} show={flags.trades === "1"} again={flags.trades === "again"} />
+        : <div className="space-y-4 xl:col-span-2"><SolanaWallet here={here} /></div>}
       <ExploreLinks here={here} show={flags.links === "1"} again={flags.links === "again"} />
     </div>
   );

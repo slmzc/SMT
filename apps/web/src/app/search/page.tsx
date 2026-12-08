@@ -2,11 +2,10 @@ import { EVM_CHAINS } from "@smia/shared";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PreviewCard } from "@/components/address-preview";
-import { EvmSearch } from "@/components/evm-panels";
 import { QuickAdd } from "@/components/quick-add";
 import { previewAddress } from "@/lib/address-preview";
 import { redirect } from "next/navigation";
-import { exploreHref, explorerUrl, isValidAddress, normalizeAddress, parseDomain, saveWalletName, shortAddress, type ParsedDomain, type TokenIdentity } from "@smia/shared";
+import { exploreHref, isValidAddress, normalizeAddress, parseDomain, saveWalletName, shortAddress, type ParsedDomain, type TokenIdentity } from "@smia/shared";
 import { domainNotice, lookupDomain } from "@/lib/sns";
 import { TokenLabel } from "@/components/token-label";
 import { SearchBox } from "@/components/search-box";
@@ -64,7 +63,6 @@ async function DomainResult({ q, domain }: { q: string; domain: ParsedDomain }) 
             <div className="flex flex-wrap items-start gap-2">
               <QuickAdd chain="solana" address={q} expected={address} mode="wallet" label="Add this wallet" primary />
               <QuickAdd chain="solana" address={q} expected={address} mode="wallet-follow" label="Add and follow" />
-              <a className="btn" href={explorerUrl("solana", address)} target="_blank" rel="noopener noreferrer"><T s={"Open in explorer ↗"} /></a>
             </div>
             <PreviewCard preview={preview!} tokens={names} />
           </>
@@ -103,19 +101,8 @@ export default async function SearchPage({ searchParams }: { searchParams?: Prom
     const token = tokens.find((t) => t.address === address);
     if (token) redirect(`/tokens/${token.id}`);
 
-    if (!solana) {
-      return (
-        <>
-          <PageHeader title="Address" subtitle={<span className="break-all font-mono">{address}</span>} />
-          <SearchBox initial={q} />
-          <div className="mt-2 space-y-3">
-            <p className="text-sm text-muted"><T s={"Not saved in the app yet."} /></p>
-            <Link className="btn btn-primary" href={exploreHref({ address })}><T s={"Explore without saving"} /></Link>
-            <EvmSearch address={address} />
-          </div>
-        </>
-      );
-    }
+    // A 0x address is looked up on every EVM chain at once, in the Explore view: no chain is chosen.
+    if (!solana) redirect(exploreHref({ address }));
 
     const preview = await previewAddress(address);
     const mints = preview.kind === "wallet" ? [...preview.holdings.map((h) => h.mint), ...preview.trades.map((t) => t.tokenMint)] : [];
@@ -137,7 +124,6 @@ export default async function SearchPage({ searchParams }: { searchParams?: Prom
             {kind === "token" ? <QuickAdd chain={chain} address={address} mode="token" label="Add token only" /> : null}
             {kind !== "token" ? <QuickAdd chain={chain} address={address} mode="wallet" label="Add as wallet" primary={kind === "wallet"} /> : null}
             {kind !== "token" ? <QuickAdd chain={chain} address={address} mode="wallet-follow" label="Add wallet and follow" /> : null}
-            <a className="btn" href={explorerUrl(chain, address)} target="_blank" rel="noopener noreferrer"><T s={"Open in explorer ↗"} /></a>
           </div>
           {kind !== "wallet" ? <p className="text-xs text-muted"><T s={"“Find winners” reads the early buyers and can use about 100 provider calls from today’s budget."} /></p> : null}
           <PreviewCard preview={preview} tokens={names} />
