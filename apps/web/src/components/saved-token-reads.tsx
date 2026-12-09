@@ -1,10 +1,8 @@
 import { isEvmChain, type BuyerRef, type Chain } from "@smia/shared";
 import { isLive, readAsk } from "@/lib/auto-read";
 import { launchOf } from "@/lib/cached-reads";
-import { loadCrossChain } from "@/lib/cross-chain";
 import { loadHolders } from "@/lib/holders";
 import { BigHolders } from "./big-holders";
-import { CrossChain } from "./cross-chain";
 import { EvmLaunchPanel, EvmRiskCard } from "./evm-intel";
 import { GoPlusCard } from "./goplus-card";
 import { LiveLinks } from "./live-links";
@@ -12,12 +10,6 @@ import { Defer, LiveRegion } from "./live-region";
 
 type Flags = Record<string, string | undefined>;
 interface Props { tokenId: string; chain: Chain; address: string; flags: Flags; /** Early buyers already known from the saved analysis (Solana). */ savedBuyers: BuyerRef[] }
-
-async function Cross({ tokenId, chain, address, flags }: Props) {
-  const a = await readAsk(flags, "cross", `${chain}|${address}`);
-  const stored = await loadCrossChain(chain, address, { read: a.read, again: a.again });
-  return <CrossChain chain={chain} stored={stored} asked={a.read} readHref={`/tokens/${tokenId}?cross=1`} againHref={`/tokens/${tokenId}?cross=again`} />;
-}
 
 async function Holders({ tokenId, chain, address, flags, savedBuyers }: Props) {
   const b = isEvmChain(chain) ? await readAsk(flags, "buyers", `${chain}|${address}`) : null;
@@ -54,7 +46,6 @@ export function SavedTokenReads(p: Props) {
         </>
       ) : null}
       <Defer live={live} title="Big holders"><Holders {...p} /></Defer>
-      <Defer live={live} title="Other networks"><Cross {...p} /></Defer>
     </LiveRegion>
     </>
   );

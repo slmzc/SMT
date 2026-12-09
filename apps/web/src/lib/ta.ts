@@ -1873,4 +1873,5 @@ export const TA: Readonly<Record<string, string>> = {
   "networks scanned": "networks ஸ்கேன் செய்யப்பட்டன",
   "Recent trades and connections are read for Ethereum, Base, BNB Smart Chain and Robinhood Chain only.": "சமீபத்திய trades மற்றும் இணைப்புகள் Ethereum, Base, BNB Smart Chain, Robinhood Chain ஆகியவற்றுக்கு மட்டுமே படிக்கப்படும்.",
   "All networks": "எல்லா networks",
+  "Updating prices…": "விலைகள் புதுப்பிக்கப்படுகின்றன…",
 };

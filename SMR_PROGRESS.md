@@ -385,3 +385,9 @@ multi-chain scan + in-place sections
 
 ## Checkpoint v0.7.69 (2026-12-03)
 explore tabs + network filter
+
+## Checkpoint v0.7.70 (2026-12-03)
+token numbers one source
+
+## Checkpoint v0.7.71 (2026-12-03)
+token auto refresh on open

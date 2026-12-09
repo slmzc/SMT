@@ -54,3 +54,24 @@ async function fillFromChain(tokenId: string): Promise<void> {
   if (decimals === undefined && !found) return;
   await tokens.applyResolvedIdentity(tokenId, { decimals, symbol: found?.symbol ?? undefined, name: found?.name ?? undefined });
 }
+
+/** A reading younger than this is not taken again: opening the page twice in a row costs one request. */
+const MARKET_MAX_AGE_MS = 60_000;
+
+/**
+ * Price, liquidity, volume and market cap, read again from the keyless market source. Used each time a token page is
+ * opened. It does not touch the metadata provider, so no Helius budget is spent. true = a new reading was stored.
+ */
+export async function refreshTokenMarketById(tokenId: string): Promise<boolean> {
+  const market = getProviders(getConfig()).market;
+  if (!market) return false;
+  const token = await (await getTokenRepository()).getToken(tokenId);
+  if (!token || token.status !== "active") return false;
+  const research = await getTokenResearchRepository();
+  const [last] = await research.listMarketSnapshots(tokenId, 1);
+  if (last && Date.now() - new Date(last.fetchedAt).getTime() < MARKET_MAX_AGE_MS) return false;
+  const snapshot = await market.fetchMarketLiquidity(token.chain, token.address);
+  if (!snapshot) return false;
+  await research.recordMarketSnapshot(tokenId, snapshot);
+  return true;
+}

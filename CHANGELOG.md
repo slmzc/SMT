@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.7.71] - 2026-12-08
+
+Token page: price, liquidity, 24h volume and market cap are read again automatically each time the page is opened (keyless market source only, no metadata budget used, at most one reading a minute), and only the changed figures are redrawn
+
+## [0.7.70] - 2026-12-08
+
+Token page: removed the Other networks section and the unlabelled per-network price/liquidity lines (older snapshots from other days that disagreed with the header); price, liquidity, volume and market cap now show one reading with its source and time
+
 ## [0.7.69] - 2026-12-08
 
 Explore: tabs (Portfolio, Recent trades, Connected addresses, Transfer history); a network card now filters the coin list to that network instantly, with an All networks card; trades and connections follow the chosen network and redraw alone

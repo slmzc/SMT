@@ -8,7 +8,6 @@ import { loadEvmLaunch, loadEvmRisk, loadGoPlus } from "@/lib/evm-intel";
 import { getEvmSupply } from "@/lib/evm-read";
 import { loadOrRead, storedResult } from "@/lib/evm-snapshot";
 import { isLive, readAsk } from "@/lib/auto-read";
-import { loadCrossChain } from "@/lib/cross-chain";
 import { getListLimits, savedNames } from "@/lib/holder-names";
 import { loadHolders } from "@/lib/holders";
 import { describeAddresses, loadSolanaBuyers } from "@/lib/explore";
@@ -24,7 +23,6 @@ import { PreviewCard } from "./address-preview";
 import { LiveLinks } from "./live-links";
 import { Defer, LiveRegion } from "./live-region";
 import { BigHolders } from "./big-holders";
-import { CrossChain } from "./cross-chain";
 import { ReadBar, type Here } from "./explore-parts";
 import { Badge } from "./ui";
 import { T } from "./t";
@@ -193,7 +191,6 @@ const buyersOf = cache(async (chain: Chain, address: string, read: boolean, agai
   ? loadEvmLaunch(chain, address, { read, again })
   : loadSolanaBuyers(address, { read, again })));
 const holdersOf = cache(async (chain: Chain, address: string, read: boolean, again: boolean, seed: string) => loadHolders(chain, address, { read, again, seed: seed ? seed.split(",") : [] }));
-const crossOf = cache(async (chain: Chain, address: string, read: boolean, again: boolean) => loadCrossChain(chain, address, { read, again }));
 
 type Flags = Record<string, string>;
 const refsOf = (buyers: Awaited<ReturnType<typeof buyersOf>>): BuyerRef[] => (buyers
@@ -213,13 +210,6 @@ async function both(here: Here, flags: Flags) {
 const Card = ({ id, title, children }: { id: string; title: string; children: ReactNode }) => (
   <section className="card card-pad space-y-2" aria-labelledby={id}><h2 id={id} className="font-semibold"><T s={title} /></h2>{children}</section>
 );
-
-async function CrossSection({ here, flags }: { here: Here; flags: Flags }) {
-  const a = await ask(flags, "cross", `${here.chain}|${here.address}`);
-  const stored = await crossOf(here.chain, here.address, a.read, a.again);
-  return <CrossChain chain={here.chain} stored={stored} asked={a.read} trail={here.next}
-    readHref={exploreHref(here, here.trail, { as: "token", cross: "1" })} againHref={exploreHref(here, here.trail, { as: "token", cross: "again" })} />;
-}
 
 async function BuyersSection({ here, flags }: { here: Here; flags: Flags }) {
   const { b, buyers, holdersStored } = await both(here, flags);
@@ -262,7 +252,6 @@ export async function ExploreToken({ here, flags }: { here: Here; flags: Flags }
         {isEvmChain(chain) ? <EvmFacts here={here} chain={chain} /> : <PreviewCard preview={solanaPreview!} tokens={new Map()} />}
       </section>
       <LiveRegion id="reads" className="space-y-4">
-        <Defer live={live} title="Other networks"><CrossSection here={here} flags={flags} /></Defer>
         {coin ? <p className="text-sm text-muted"><T s={"This is a verified coin, used as money. Its earliest buyers say nothing useful, so they are not read."} /></p> : (
           <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2 [&>*]:min-w-0">
             <Defer live={live} title="Early buyers"><BuyersSection here={here} flags={flags} /></Defer>
