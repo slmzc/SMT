@@ -1,4 +1,4 @@
-import { exploreHref, isEvmChain, liquidityChange, poolHealth, shortAddress, type Chain, type HealthFlag, type LiquidityFlag, type LpVerdict } from "@smia/shared";
+import { CHAIN_NAMES, exploreHref, isEvmChain, liquidityChange, poolHealth, shortAddress, type Chain, type HealthFlag, type LiquidityFlag, type LpVerdict } from "@smia/shared";
 import { getPoolAnalysis, type PoolAnalysisData, type PoolRead } from "@/lib/pool-chain";
 import { formatDateTime } from "@/lib/format";
 import { Badge } from "./ui";
@@ -150,5 +150,67 @@ export async function PoolAnalysis({ chain, address, history = [], asOf }: { cha
       {isEvmChain(chain) ? <ChainPart data={data} chain={chain} /> : <p className="text-xs text-muted"><T s={"Direct pool reads cover EVM networks only."} /></p>}
       <p className="text-xs text-muted"><T s={"Observed figures from the pool contracts and market readings. This is not a safety verdict: a locked pool can still be risky and an unlocked one can be fine."} />{asOf ? ` ${formatDateTime(asOf)}` : ""}</p>
     </section>
+  );
+}
+
+interface GroupMember { tokenId: string; chain: Chain; address: string }
+
+const BEST_LP: LpVerdict[] = ["burned", "locked", "burned_or_locked", "spread", "one_holder", "not_assessable"];
+
+function lpOf(pools: PoolRead[]): LpVerdict | null {
+  const found = pools.flatMap((p) => (p.lp ? [p.lp.verdict] : []));
+  return BEST_LP.find((v) => found.includes(v)) ?? null;
+}
+
+/**
+ * The same coin on several networks (a group the user linked). Every network's pools are read on their own and shown side by
+ * side; prices stay in each network's own pair token and nothing is added up across networks except the value column.
+ */
+export async function PoolGroupAnalysis({ members, currentTokenId, history }: { members: GroupMember[]; currentTokenId: string; history: PoolHistoryPoint[] }) {
+  const reads = await Promise.all(members.map(async (m) => ({ m, data: isEvmChain(m.chain) ? await getPoolAnalysis(m.chain, m.address) : null })));
+  const total = reads.reduce((s, r) => s + (r.data?.pools.reduce((a, p) => a + (p.tvlUsd ?? 0), 0) ?? 0), 0);
+  const current = members.find((m) => m.tokenId === currentTokenId) ?? members[0]!;
+  return (
+    <div className="space-y-4">
+      <section className="card card-pad space-y-3" aria-labelledby="pg-h">
+        <h2 id="pg-h" className="text-sm font-semibold"><T s={"Pools on all linked networks"} /></h2>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="text-left text-[11px] font-semibold uppercase text-muted">
+                <th className="pb-1 pr-3"><T s={"Chain"} /></th><th className="pb-1 pr-3 text-right"><T s={"Pools"} /></th>
+                <th className="pb-1 pr-3 text-right"><T s={"Value"} /></th><th className="pb-1 pr-3"><T s={"Price check"} /></th><th className="pb-1"><T s={"Liquidity tokens"} /></th>
+              </tr>
+            </thead>
+            <tbody>
+              {reads.map(({ m, data }) => {
+                const lp = data ? lpOf(data.pools) : null;
+                const value = data ? data.pools.reduce((a, p) => a + (p.tvlUsd ?? 0), 0) : 0;
+                return (
+                  <tr key={m.tokenId} className="border-t border-line">
+                    <td className="py-1.5 pr-3 font-medium">{CHAIN_NAMES[m.chain]}{m.tokenId === currentTokenId ? <> <Badge tone="info"><T s={"current"} /></Badge></> : null}</td>
+                    <td className="py-1.5 pr-3 text-right tabular-nums">{data ? data.pools.length : "—"}</td>
+                    <td className="py-1.5 pr-3 text-right tabular-nums">{data && value > 0 ? money(value) : "—"}</td>
+                    <td className="py-1.5 pr-3">{data?.verify ? <Badge tone={data.verify.status === "match" ? "good" : data.verify.status === "differs" ? "bad" : "neutral"}><T s={data.verify.status === "match" ? "matches" : data.verify.status === "differs" ? "differs" : "unknown"} /></Badge> : "—"}</td>
+                    <td className="py-1.5">{lp ? <Badge tone={LP[lp].tone}><T s={LP[lp].text} /></Badge> : "—"}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        <p className="text-xs text-muted">
+          {total > 0 ? <><T s={"Total value of the pools that could be valued"} />: {money(total)}. </> : null}
+          <T s={"Networks are read separately. Prices are not compared across networks because each network's pair token differs."} />
+        </p>
+      </section>
+      <PoolAnalysis chain={current.chain} address={current.address} history={history} />
+      {members.filter((m) => m.tokenId !== currentTokenId).map((m) => (
+        <details key={m.tokenId} className="card card-pad">
+          <summary className="cursor-pointer text-sm font-semibold">{CHAIN_NAMES[m.chain]} · <T s={"Pool analysis"} /></summary>
+          <div className="mt-3"><PoolAnalysis chain={m.chain} address={m.address} /></div>
+        </details>
+      ))}
+    </div>
   );
 }

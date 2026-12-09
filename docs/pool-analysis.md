@@ -18,3 +18,6 @@ Shown on the saved token page and on the Explore token page (EVM networks). Ever
 - Not verified against a live provider in the build environment.
 - Needs live mode, the chain's Alchemy key and daily budget; otherwise only the stored-readings part shows.
 - Not covered yet: Solana pools (Raydium/Orca), Uniswap v4, automatic alerts on liquidity pulls, a lock-contract registry.
+
+## The same coin on several networks
+A saved token that you linked to other networks (Cross-chain group on the token page) shows **Pools on all linked networks**: one row per network (pools found, value of the pools that could be valued, price check, liquidity-token verdict) and the full Pool analysis of each network below it. Networks are read separately and each costs its own Alchemy budget (about 90 calls, cached 5 minutes). Prices are never compared across networks (each network has its own pair token); the only figure added up is the value of pools that could be valued. The link itself is yours: the app trusts the group you confirmed and does not guess.

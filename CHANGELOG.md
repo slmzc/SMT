@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.7.74] - 2026-12-09
+
+Pool analysis follows the cross-chain group you linked: one summary row per network (pools, value, price check, liquidity-token verdict) plus each network's full analysis; networks are read separately and never mixed
+
 ## [0.7.73] - 2026-12-09
 
 Pool analysis on the token and Explore token pages: pools found from factory creation events (Uniswap v2/v3, PancakeSwap v2/v3), price read from the pool and compared with the market source, pool value and price gaps, liquidity-token burn/lock holders (v2), liquidity change over 24 hours and trading-health flags from stored readings. See docs/pool-analysis.md

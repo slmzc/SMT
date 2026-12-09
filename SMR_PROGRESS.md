@@ -397,3 +397,6 @@ app-wide soft navigation
 
 ## Checkpoint v0.7.73 (2026-12-09)
 Pool analysis (shared pure logic with keccak-checked constants, server chain reads, UI on token and Explore pages). Not verified live.
+
+## Checkpoint v0.7.74 (2026-12-09)
+Group-aware pool analysis (PoolGroupAnalysis) using existing token groups. Not verified live.
