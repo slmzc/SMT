@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.7.73] - 2026-12-09
+
+Pool analysis on the token and Explore token pages: pools found from factory creation events (Uniswap v2/v3, PancakeSwap v2/v3), price read from the pool and compared with the market source, pool value and price gaps, liquidity-token burn/lock holders (v2), liquidity change over 24 hours and trading-health flags from stored readings. See docs/pool-analysis.md
+
 ## [0.7.72] - 2026-12-09
 
 App-wide: ordinary internal links and GET filter/search forms no longer reload the browser page; one soft-navigation layer turns them into router moves (shell, scroll position and typed input stay, a thin bar shows while loading). Sign-in, API links, downloads, new-tab links and moves between two Explore addresses keep their full load

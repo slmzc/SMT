@@ -6,10 +6,11 @@ import { BigHolders } from "./big-holders";
 import { EvmLaunchPanel, EvmRiskCard } from "./evm-intel";
 import { GoPlusCard } from "./goplus-card";
 import { LiveLinks } from "./live-links";
+import { PoolAnalysis, type PoolHistoryPoint } from "./pool-analysis";
 import { Defer, LiveRegion } from "./live-region";
 
 type Flags = Record<string, string | undefined>;
-interface Props { tokenId: string; chain: Chain; address: string; flags: Flags; /** Early buyers already known from the saved analysis (Solana). */ savedBuyers: BuyerRef[] }
+interface Props { tokenId: string; chain: Chain; address: string; flags: Flags; /** Early buyers already known from the saved analysis (Solana). */ savedBuyers: BuyerRef[]; /** Stored market readings, newest first. */ history?: PoolHistoryPoint[] }
 
 async function Holders({ tokenId, chain, address, flags, savedBuyers }: Props) {
   const b = isEvmChain(chain) ? await readAsk(flags, "buyers", `${chain}|${address}`) : null;
@@ -45,6 +46,7 @@ export function SavedTokenReads(p: Props) {
           <Defer live={live} title="Early buyers"><Launch {...p} /></Defer>
         </>
       ) : null}
+      <Defer live={live} title="Pool analysis"><PoolAnalysis chain={p.chain} address={p.address} history={p.history} /></Defer>
       <Defer live={live} title="Big holders"><Holders {...p} /></Defer>
     </LiveRegion>
     </>

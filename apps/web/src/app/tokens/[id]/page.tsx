@@ -173,7 +173,7 @@ export default async function TokenDetailPage({ params, searchParams }: { params
         </section>
         <CrossChainLinkForm tokenId={token.id} currentChain={token.chain} group={tokenGroup} suggestions={crossChainSuggestions} />
         {isEvmChain(token.chain) ? null : <AnalyzeToken tokenId={token.id} autoStart={autoStart} hasBuyers={views.length > 0} topN={topN} />}
-        <SavedTokenReads tokenId={token.id} chain={token.chain} address={token.address} flags={flags} savedBuyers={savedBuyers} />
+        <SavedTokenReads tokenId={token.id} chain={token.chain} address={token.address} flags={flags} savedBuyers={savedBuyers} history={market.map((m) => ({ fetchedAt: m.fetchedAt, liquidityUsd: m.liquidityUsd ?? null, volume24hUsd: m.volume24hUsd ?? null, metadata: m.metadata }))} />
         {extractionProgress?.lastError ? <p className="text-xs text-warn">Last queue extraction error: {extractionProgress.lastError}</p> : null}
         {dev ? <DevCard dev={dev} tokens={tokenNames} /> : views.length ? <p className="text-xs text-muted"><T s={"The creator (dev) has not been identified. Press “Update / continue analysis”; it needs the token's very first transaction."} /></p> : null}
         {views.length ? (

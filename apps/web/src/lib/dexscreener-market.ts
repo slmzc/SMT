@@ -7,6 +7,8 @@ export interface DexPair {
   pairAddress?: string;
   pairCreatedAt?: number;
   priceUsd?: string;
+  /** Price of the base token in units of the quote token. */
+  priceNative?: string;
   liquidity?: { usd?: number };
   volume?: { h24?: number };
   txns?: { h24?: { buys?: number; sells?: number } };

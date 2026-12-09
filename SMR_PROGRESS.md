@@ -394,3 +394,6 @@ token auto refresh on open
 
 ## Checkpoint v0.7.72 (2026-12-03)
 app-wide soft navigation
+
+## Checkpoint v0.7.73 (2026-12-09)
+Pool analysis (shared pure logic with keccak-checked constants, server chain reads, UI on token and Explore pages). Not verified live.

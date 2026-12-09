@@ -20,6 +20,7 @@ import { getRepository } from "@/lib/repository";
 import { getRuntimeConfig } from "@/lib/runtime-settings";
 import { SolanaTokenRiskProvider } from "@/lib/token-risk";
 import { PreviewCard } from "./address-preview";
+import { PoolAnalysis } from "./pool-analysis";
 import { LiveLinks } from "./live-links";
 import { Defer, LiveRegion } from "./live-region";
 import { BigHolders } from "./big-holders";
@@ -256,6 +257,7 @@ export async function ExploreToken({ here, flags }: { here: Here; flags: Flags }
           <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2 [&>*]:min-w-0">
             <Defer live={live} title="Early buyers"><BuyersSection here={here} flags={flags} /></Defer>
             <Defer live={live} title="Risk checks"><RiskSection here={here} flags={flags} /></Defer>
+            {isEvmChain(chain) ? <div className="xl:col-span-2"><Defer live={live} title="Pool analysis"><PoolAnalysis chain={chain} address={here.address} /></Defer></div> : null}
             <div className="xl:col-span-2"><Defer live={live} title="Big holders"><HoldersSection here={here} flags={flags} /></Defer></div>
           </div>
         )}
