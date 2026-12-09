@@ -391,3 +391,6 @@ token numbers one source
 
 ## Checkpoint v0.7.71 (2026-12-03)
 token auto refresh on open
+
+## Checkpoint v0.7.72 (2026-12-03)
+app-wide soft navigation

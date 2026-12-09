@@ -7,6 +7,7 @@ import { MODULES } from "@/lib/modules";
 import { LangToggle, useT } from "./lang";
 import { ThemeToggle } from "./theme-toggle";
 import { SearchBox } from "./search-box";
+import { SoftNav } from "./soft-nav";
 import { Toaster } from "./toaster";
 import { logoutAction } from "@/app/login/actions";
 
@@ -187,6 +188,7 @@ export function Shell({ children, footer, version }: { children: ReactNode; foot
             <div className="mt-6 px-3 text-[11px] text-muted/70">{footer}</div>
           </div>
         ) : null}
+        <SoftNav />
         <main id="main" className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
           {path === "/" || path === "/search" || path === "/explore" ? null : <div className="mb-5"><SearchBox id="top-search" key={path} /></div>}
           {children}

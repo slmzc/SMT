@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.7.72] - 2026-12-09
+
+App-wide: ordinary internal links and GET filter/search forms no longer reload the browser page; one soft-navigation layer turns them into router moves (shell, scroll position and typed input stay, a thin bar shows while loading). Sign-in, API links, downloads, new-tab links and moves between two Explore addresses keep their full load
+
 ## [0.7.71] - 2026-12-08
 
 Token page: price, liquidity, 24h volume and market cap are read again automatically each time the page is opened (keyless market source only, no metadata budget used, at most one reading a minute), and only the changed figures are redrawn
