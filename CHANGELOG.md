@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.7.75] - 2026-12-09
+
+Pool analysis: v3 pool value from the pool's own balances, the factory a pool reports, refused factory searches reported instead of '0 pools found', minutes instead of '0 hours' for close readings
+
 ## [0.7.74] - 2026-12-09
 
 Pool analysis follows the cross-chain group you linked: one summary row per network (pools, value, price check, liquidity-token verdict) plus each network's full analysis; networks are read separately and never mixed

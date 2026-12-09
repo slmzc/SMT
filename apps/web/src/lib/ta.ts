@@ -1924,4 +1924,9 @@ export const TA: Readonly<Record<string, string>> = {
   "differs": "வேறுபடுகிறது",
   "Total value of the pools that could be valued": "மதிப்பிட முடிந்த pools-ன் மொத்த மதிப்பு",
   "Networks are read separately. Prices are not compared across networks because each network's pair token differs.": "Networks தனித்தனியாகப் படிக்கப்படுகின்றன. ஒவ்வொரு network-ன் pair token வேறுபடுவதால் networks-இடையே விலைகள் ஒப்பிடப்படுவதில்லை.",
+  "minutes": "நிமிடங்கள்",
+  "market source": "சந்தை மூலம்",
+  "factory": "factory",
+  "No factory is scanned for this network, so only the market source's pool was read.": "இந்த network-க்கு ஸ்கேன் செய்யும் factory இல்லை, எனவே சந்தை மூலத்தின் pool மட்டும் படிக்கப்பட்டது.",
+  "factory searches were refused by the provider (a block-range or result limit), so pools may be missing.": "factory தேடல்களை provider மறுத்தது (block வரம்பு அல்லது முடிவு வரம்பு), எனவே சில pools விடுபட்டிருக்கலாம்.",
 };

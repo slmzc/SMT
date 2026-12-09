@@ -400,3 +400,6 @@ Pool analysis (shared pure logic with keccak-checked constants, server chain rea
 
 ## Checkpoint v0.7.74 (2026-12-09)
 Group-aware pool analysis (PoolGroupAnalysis) using existing token groups. Not verified live.
+
+## Checkpoint v0.7.75 (2026-12-09)
+Fixes from first live screenshot of Pool analysis.

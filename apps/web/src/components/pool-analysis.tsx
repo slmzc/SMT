@@ -55,7 +55,7 @@ function FromReadings({ history }: { history: PoolHistoryPoint[] }) {
         <div className="text-[11px] font-semibold uppercase text-muted"><T s={"Liquidity change"} /></div>
         <Badge tone={CHANGE[change.flag].tone}><T s={CHANGE[change.flag].text} /></Badge>
         {change.fromUsd !== null && change.toUsd !== null ? (
-          <p className="text-xs text-muted">{money(change.fromUsd)} → {money(change.toUsd)} ({signed(change.changePct)}), {Math.round(change.hours ?? 0)} <T s={"hours"} /></p>
+          <p className="text-xs text-muted">{money(change.fromUsd)} → {money(change.toUsd)} ({signed(change.changePct)}), {(change.hours ?? 0) < 1 ? <>{Math.max(1, Math.round((change.hours ?? 0) * 60))} <T s={"minutes"} /></> : <>{Math.round(change.hours ?? 0)} <T s={"hours"} /></>}</p>
         ) : <p className="text-xs text-muted"><T s={"Needs at least two readings within a day."} /></p>}
       </div>
       <div className="space-y-1 rounded-lg border border-line p-3 text-sm">
@@ -78,11 +78,15 @@ function PoolRow({ p, chain }: { p: PoolRead; chain: Chain }) {
       <td className="py-1.5 pr-3">
         <a className="font-mono text-xs hover:text-accent hover:underline" title={p.pool} href={exploreHref({ chain, address: p.pool })}>{shortAddress(p.pool, 6, 4)}</a>
         <div className="text-[11px] text-muted">{p.dex}{p.fee !== null ? ` · ${p.fee / 10000}%` : ""}</div>
+        {p.factory ? <div className="text-[11px] text-muted"><T s={"factory"} /> <span className="font-mono" title={p.factory}>{shortAddress(p.factory, 6, 4)}</span></div> : null}
         {p.isMain ? <Badge tone="accent"><T s={"market source's pool"} /></Badge> : null}
       </td>
       <td className="py-1.5 pr-3 text-xs">{p.kind}</td>
       <td className="py-1.5 pr-3 text-right tabular-nums">{price(p.priceInQuote)}</td>
-      <td className="py-1.5 pr-3 text-right tabular-nums">{money(p.tvlUsd)}</td>
+      <td className="py-1.5 pr-3 text-right tabular-nums">
+        {money(p.tvlUsd ?? p.sourceLiquidityUsd)}
+        {p.tvlUsd === null && p.sourceLiquidityUsd !== null ? <div className="text-[11px] text-muted"><T s={"market source"} /></div> : null}
+      </td>
       <td className="py-1.5 pr-3 text-right tabular-nums">{signed(p.gapVsMainPct)}</td>
       <td className="py-1.5 text-xs">
         {p.kind === "v3" ? <span className="text-muted"><T s={"Position NFTs (no liquidity tokens)"} /></span> : p.lp ? (
@@ -132,7 +136,9 @@ function ChainPart({ data, chain }: { data: PoolAnalysisData | null; chain: Chai
           </table>
         </div>
       ) : <p className="text-sm text-muted"><T s={"No pool found for this token."} /></p>}
-      <p className="text-xs text-muted">{data.found} <T s={"pools found from factory creation events; the first 8 are read."} /></p>
+      {data.search.queries === 0 ? <p className="text-xs text-muted"><T s={"No factory is scanned for this network, so only the market source's pool was read."} /></p>
+        : data.search.failed > 0 ? <p className="text-xs text-warn">{data.search.failed}/{data.search.queries} <T s={"factory searches were refused by the provider (a block-range or result limit), so pools may be missing."} /></p>
+        : <p className="text-xs text-muted">{data.found} <T s={"pools found from factory creation events; the first 8 are read."} /></p>}
     </div>
   );
 }

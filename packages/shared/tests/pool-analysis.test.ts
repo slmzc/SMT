@@ -41,7 +41,7 @@ describe("constants", () => {
     expect(`0x${keccak256("PoolCreated(address,address,uint24,int24,address)")}`).toBe(POOL_TOPICS.poolCreated);
   });
   it("selectors", () => {
-    const sig: Record<keyof typeof POOL_SELECTORS, string> = { token0: "token0()", token1: "token1()", getReserves: "getReserves()", slot0: "slot0()", liquidity: "liquidity()", fee: "fee()", totalSupply: "totalSupply()", balanceOf: "balanceOf(address)", decimals: "decimals()" };
+    const sig: Record<keyof typeof POOL_SELECTORS, string> = { token0: "token0()", token1: "token1()", getReserves: "getReserves()", slot0: "slot0()", liquidity: "liquidity()", fee: "fee()", totalSupply: "totalSupply()", balanceOf: "balanceOf(address)", decimals: "decimals()", factory: "factory()" };
     for (const k of Object.keys(sig) as (keyof typeof sig)[]) expect(`0x${keccak256(sig[k]).slice(0, 8)}`).toBe(POOL_SELECTORS[k]);
   });
   it("factories exist for the three scanned networks", () => {

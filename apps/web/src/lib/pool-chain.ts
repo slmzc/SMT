@@ -13,7 +13,7 @@ type Rpc = AlchemyProvider["rpc"];
 const MAX_POOLS = 8;
 const LP_POOLS = 3;
 const MINT_HOLDERS = 6;
-const CALLS = 90;
+const CALLS = 95;
 
 export interface PoolRead {
   pool: string;
@@ -25,11 +25,15 @@ export interface PoolRead {
   quote: string;
   /** Price of the token in units of the quote token, from the pool's own state. */
   priceInQuote: number | null;
-  /** Whole-pool value in USD; only for v2 pools whose quote token is the one the market source prices. */
+  /** Whole-pool value in USD from the chain (v2: twice the pair-token reserve; v3: the pool's token balances); only when the pair token is the one the market source prices. */
   tvlUsd: number | null;
   isMain: boolean;
   /** Price gap to the main pool (same quote token only). */
   gapVsMainPct: number | null;
+  /** The factory contract the pool says it belongs to (v3 pools only). */
+  factory: string | null;
+  /** Value the market source reports for this pool (only set for its own pool). */
+  sourceLiquidityUsd: number | null;
   /** Where the liquidity tokens sit. Only v2 pools have them; v3 positions are NFTs. */
   lp: LpReport | null;
   topHolderIsContract: boolean | null;
@@ -44,6 +48,8 @@ export interface PoolAnalysisData {
   verify: { pool: string; status: "match" | "differs" | "unknown"; gapPct: number | null; chainPrice: number | null; sourcePrice: number | null } | null;
   /** The market source's best pool is not one of the scanned factories' pools. */
   mainOutsideScan: string | null;
+  /** Factory event searches made, and how many the provider refused. */
+  search: { queries: number; failed: number };
 }
 
 const lower = (a: string) => a.toLowerCase();
@@ -60,12 +66,13 @@ async function call(rpc: Rpc, to: string, data: string): Promise<string | null> 
   }
 }
 
-async function logs(rpc: Rpc, address: string, topics: (string | null)[]): Promise<Record<string, string>[]> {
+/** null when the provider refused the query (for example a block-range or result-size limit), [] when there is simply nothing. */
+async function logs(rpc: Rpc, address: string, topics: (string | null)[]): Promise<Record<string, string>[] | null> {
   try {
     const r = await rpc("eth_getLogs", [{ fromBlock: "0x0", toBlock: "latest", address, topics }]);
     return Array.isArray(r) ? (r as Record<string, string>[]) : [];
   } catch {
-    return [];
+    return null;
   }
 }
 
@@ -73,18 +80,24 @@ async function logs(rpc: Rpc, address: string, topics: (string | null)[]): Promi
 async function findPools(rpc: Rpc, chain: EvmChain, token: string) {
   const t = addressTopic(token);
   const out: (ReturnType<typeof decodeCreatedLog> & { dex: string })[] = [];
+  let failed = 0;
+  let queries = 0;
   await Promise.all(factoriesFor(chain).flatMap((f) => {
     const sig = f.kind === "v2" ? POOL_TOPICS.pairCreated : POOL_TOPICS.poolCreated;
     return [[sig, t], [sig, null, t]].map(async (topics) => {
-      for (const l of await logs(rpc, f.address, topics as (string | null)[])) {
+      queries++;
+      const got = await logs(rpc, f.address, topics as (string | null)[]);
+      if (got === null) { failed++; return; }
+      for (const l of got) {
         const d = decodeCreatedLog(f.kind, l);
         if (d) out.push({ ...d, dex: f.dex });
       }
     });
   }));
   const dexOf = new Map(out.map((p) => [p!.pool, p!.dex]));
-  return uniquePools(out.filter((p): p is NonNullable<typeof p> => p !== null)).map((p) => ({ ...p, dex: dexOf.get(p.pool) ?? "" }))
+  const pools = uniquePools(out.filter((p): p is NonNullable<typeof p> => p !== null)).map((p) => ({ ...p, dex: dexOf.get(p.pool) ?? "" }))
     .sort((a, b) => (b.block ?? 0) - (a.block ?? 0));
+  return { pools, failed, queries };
 }
 
 /** Who holds a v2 pool's liquidity tokens: burn addresses plus the first minters (the pool provider). */
@@ -105,10 +118,11 @@ async function readLp(rpc: Rpc, pool: string): Promise<{ lp: LpReport; topIsCont
 
 export async function readPoolAnalysis(rpc: Rpc, chain: EvmChain, token: string): Promise<PoolAnalysisData> {
   const tok = lower(token);
-  const [dex, found] = await Promise.all([
+  const [dex, search] = await Promise.all([
     new DexScreenerMarketProvider().fetchPair(chain, token).catch(() => null),
     findPools(rpc, chain, token),
   ]);
+  const found = search.pools;
   const mainAddr = dex?.pairAddress && /^0x[0-9a-fA-F]{40}$/.test(dex.pairAddress) ? lower(dex.pairAddress) : null;
   const dexBase = lower(dex?.baseToken?.address ?? "") === tok;
   const dexQuote = lower(dex?.quoteToken?.address ?? "");
@@ -163,13 +177,23 @@ export async function readPoolAnalysis(rpc: Rpc, chain: EvmChain, token: string)
       }
     }
     if (!kind) return null;
+    let factory: string | null = null;
+    if (kind === "v3") {
+      factory = asAddr(await call(rpc, c.pool, POOL_SELECTORS.factory));
+      if (quoteUsd !== null && quote === dexQuote && priceInQuote !== null) {
+        const [bt, bq] = await Promise.all([asBig(await call(rpc, token, POOL_SELECTORS.balanceOf + word(c.pool))), asBig(await call(rpc, quote, POOL_SELECTORS.balanceOf + word(c.pool)))]);
+        const dTok = tokenIs0 ? d0 : d1;
+        const dQuo = tokenIs0 ? d1 : d0;
+        if (bt !== null && bq !== null) tvlUsd = (Number(bq) / 10 ** dQuo + (Number(bt) / 10 ** dTok) * priceInQuote) * quoteUsd;
+      }
+    }
     let lp: LpReport | null = null;
     let topHolderIsContract: boolean | null = null;
     if (kind === "v2" && i < LP_POOLS) {
       const r = await readLp(rpc, c.pool);
       if (r) { lp = r.lp; topHolderIsContract = r.topIsContract; }
     }
-    return { pool: c.pool, dex: c.dex, kind, fee: c.fee, block: c.block, quote, priceInQuote, tvlUsd, isMain: c.pool === mainAddr, gapVsMainPct: null, lp, topHolderIsContract };
+    return { pool: c.pool, dex: c.dex, kind, fee: c.fee, block: c.block, quote, priceInQuote, tvlUsd, isMain: c.pool === mainAddr, gapVsMainPct: null, factory, sourceLiquidityUsd: c.pool === mainAddr && typeof dex?.liquidity?.usd === "number" ? dex.liquidity.usd : null, lp, topHolderIsContract };
   }));
   const pools = settled.flatMap((s) => (s.status === "fulfilled" && s.value ? [s.value] : []));
 
@@ -184,6 +208,7 @@ export async function readPoolAnalysis(rpc: Rpc, chain: EvmChain, token: string)
     found: found.length,
     verify: main && cmp ? { pool: main.pool, status: cmp.status, gapPct: cmp.gapPct, chainPrice: main.priceInQuote, sourcePrice: native } : null,
     mainOutsideScan,
+    search: { queries: search.queries, failed: search.failed },
   };
 }
 

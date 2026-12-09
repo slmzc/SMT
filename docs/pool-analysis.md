@@ -21,3 +21,9 @@ Shown on the saved token page and on the Explore token page (EVM networks). Ever
 
 ## The same coin on several networks
 A saved token that you linked to other networks (Cross-chain group on the token page) shows **Pools on all linked networks**: one row per network (pools found, value of the pools that could be valued, price check, liquidity-token verdict) and the full Pool analysis of each network below it. Networks are read separately and each costs its own Alchemy budget (about 90 calls, cached 5 minutes). Prices are never compared across networks (each network has its own pair token); the only figure added up is the value of pools that could be valued. The link itself is yours: the app trusts the group you confirmed and does not guess.
+
+## Notes from the first live read
+- A v3 pool's value is now read from the pool's own token balances (token and pair token) when the pair token is the one the market source prices; otherwise the market source's figure is shown and labelled.
+- A pool that is not from a scanned factory shows the factory it reports (`factory()`), so it can be identified.
+- A factory search the provider refuses (block-range or result-size limits) is reported as such instead of "0 pools found".
+- The liquidity-change reading shows minutes when the two readings are less than an hour apart.

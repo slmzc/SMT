@@ -19,6 +19,7 @@ export const POOL_SELECTORS = {
   totalSupply: "0x18160ddd",
   balanceOf: "0x70a08231",
   decimals: "0x313ce567",
+  factory: "0xc45a0155",
 } as const;
 
 /** Addresses whose LP tokens can never move again. */
